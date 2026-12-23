@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>3D canvas</title>
+<meta name="claude:search" content="A full-screen 3D storybook island for touch screens: green meadows, black sand beaches and terraces of basalt columns in gentle rain, with a low golden sun shining through a narrow gap between grey cloud and the sea, in the style of a hand-painted animated film. Fly over it like a drone with two on-screen thumb sticks, or by tilting the phone; drag to look around, pinch to zoom.">
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #141824; }
+  body { font: 15px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: #eef1f8;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 78% 72% at 50% 46%, transparent 55%, rgba(22, 18, 52, .34) 100%); }
+  header { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: calc(env(safe-area-inset-left) + 16px); right: calc(env(safe-area-inset-right) + 16px); pointer-events: none; }
+  h1 { margin: 0; font-size: 17px; }
+  #status { margin: 2px 0 0; font-size: 13px; }
+  header { color: #f3f5fa; text-shadow: 0 1px 5px rgba(10, 14, 30, .85); }
+  nav { position: fixed; top: calc(env(safe-area-inset-top) + 64px); left: calc(env(safe-area-inset-left) + 12px); display: flex; gap: 2px; padding: 3px;
+    border-radius: 15px; background: rgba(36, 42, 60, .72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  button { min-width: 58px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: transparent; color: inherit;
+    font: 600 15px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; touch-action: manipulation; }
+  button:active { background: rgba(255,255,255,.14); }
+  button[aria-pressed="true"] { background: #2a55c4; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  button:disabled { opacity: .35; }
+  [hidden] { display: none !important; }
+  section { --stick: clamp(108px, 32vw, 136px); position: fixed; left: 0; right: 0; bottom: 0; pointer-events: none;
+    padding: 0 calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
+    display: grid; grid-template-columns: var(--stick) 1fr var(--stick); align-items: end; justify-items: center; }
+  figure { margin: 0; grid-row: 1; text-align: center; }
+  figure:last-child { grid-column: 3; }
+  figcaption { margin-top: 6px; font-size: 13px; font-weight: 600; text-shadow: 0 1px 4px rgba(8, 16, 44, .9); }
+  .stick { width: var(--stick); height: var(--stick); display: grid; place-items: center; border-radius: 50%; pointer-events: auto; touch-action: none;
+    background: rgba(36, 42, 60, .46); box-shadow: inset 0 0 0 2px rgba(255,255,255,.34); }
+  .stick i { width: 40%; height: 40%; border-radius: 50%; background: rgba(238, 241, 248, .86); box-shadow: 0 3px 10px rgba(8, 16, 44, .4); pointer-events: none; }
+  .stick.live { background: rgba(42, 85, 196, .42); box-shadow: inset 0 0 0 3px rgba(255,255,255,.75); }
+  #motion { grid-column: 2; grid-row: 1; pointer-events: auto; min-width: 76px; min-height: 48px; margin-bottom: calc(var(--stick) / 2); border-radius: 24px;
+    background: rgba(36, 42, 60, .82); box-shadow: inset 0 0 0 2px rgba(255,255,255,.34); }
+  #motion[aria-pressed="true"] { background: #2a55c4; box-shadow: inset 0 0 0 2px rgba(255,255,255,.8); }
+  #note { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 190px); transform: translateX(-50%); box-sizing: border-box; width: min(340px, calc(100% - 32px)); margin: 0;
+    padding: 10px 14px; border-radius: 14px; background: rgba(24, 30, 48, .9); font-size: 14px; text-align: center; pointer-events: none; }
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="view" aria-label="A painted green island with black beaches in a calm ocean. Fly over it with the two sticks. Drag to look around, pinch to zoom."></canvas>
+<div id="vignette"></div>
+<header>
+  <h1>New island</h1>
+  <p id="status" role="status">Loading 3D…</p>
+</header>
+<nav aria-label="Scene controls">
+  <button id="pause" disabled aria-pressed="false">Pause</button>
+  <button id="tiles" disabled aria-pressed="false">Tiles</button>
+  <button id="reset" disabled>Reset</button>
+</nav>
+<p id="note" role="status" hidden></p>
+<section aria-label="Flight controls">
+  <figure><div id="left" class="stick" role="img" aria-label="Left stick: move forward, back and sideways. On a keyboard, use W, A, S and D."><i></i></div><figcaption>Move</figcaption></figure>
+  <button id="motion" disabled hidden aria-pressed="false">Motion</button>
+  <figure><div id="right" class="stick" role="img" aria-label="Right stick: up and down for height, left and right to turn. On a keyboard, use the arrow keys."><i></i></div><figcaption>Height · Turn</figcaption></figure>
+</section>

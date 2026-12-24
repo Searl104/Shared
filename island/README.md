@@ -2,7 +2,7 @@
 
 A hand-painted 3D island that tells its own story, in one HTML page. It draws with three.js 0.188.0, loaded from jsDelivr.
 
-- `index.html`: the whole page. Edit it directly; there is no build step.
+- `index.html`: the published page. Do not edit it: change the sources in `engine/`, `assets/` and `dev-tools/`, then run `python3 dev-tools/build.py`.
 - `phase-1.5/`: the earlier milestone, with its source files and checks. Its `build.py` rebuilds only that version.
 
 ## What is on it

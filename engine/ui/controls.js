@@ -1,0 +1,56 @@
+  function draw() { if (!frame && !held && !document.hidden) frame = requestAnimationFrame(render); }
+  document.addEventListener('visibilitychange', () => { last = null; tuner.rest(); draw(); });
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    renderer.setDrawingBufferSize(w, h, sharp);
+    renderer.getDrawingBufferSize(uniforms.uSize.value);
+    mirror.setSize(Math.ceil(uniforms.uSize.value.x / 2), Math.ceil(uniforms.uSize.value.y / 2));
+    camera.aspect = w / h;
+    camera.fov = lensFor();
+    camera.updateProjectionMatrix();
+    draw();
+  }
+  new ResizeObserver(resize).observe(canvas);
+
+  function reset() {
+    onFoot(false); freed();
+    if (flying) land();
+    controls.target.set(-14, 34, -60);
+    controls.faced.set(Infinity, 0, 0); // face it again, wherever we were looking
+    camera.position.set(-352, 92, -452);
+    controls.update();
+    level = tiltNow;
+    if (inUse()) takeOff();
+    draw();
+  }
+  function hint() { if (walking) return 'On foot · Left: walk · Right: look · Run, Jump between'; return tilt === 'on' ? 'Tilt phone: fly, turn · Wheel: camera · Right: height' : 'Left: move · Wheel: tilt · Right: height, turn'; }
+  setInterval(() => { if (!document.hidden) { if (!pad.id || !frame) readPad(performance.now()); if ($('log').open) $('pads').textContent = 'Controller: ' + pad.state; if ($('controls').open) $('padline').textContent = 'Controller: ' + pad.state, plantLine(); } }, 200); // looks for one, and listens while nothing is being drawn
+  function setPaused(on) {
+    paused = on; last = null;
+    $('pause').setAttribute('aria-pressed', String(on));
+    $('pause').textContent = on ? 'Play' : 'Pause';
+    draw();
+  }
+  function setTiles(on) {
+    uniforms.uTiles.value = on ? 1 : 0;
+    $('tiles').setAttribute('aria-pressed', String(on));
+    draw();
+  }
+  $('pause').onclick = () => setPaused(!paused);
+  $('tiles').onclick = () => setTiles(!uniforms.uTiles.value);
+  $('reset').onclick = reset;
+  const pane = on => { $('controls').open = on; $('open').setAttribute('aria-expanded', String(on)); if (!on && $('controls').contains(document.activeElement)) document.activeElement.blur(); };
+  $('open').onclick = () => pane(!$('controls').open);
+  $('shut').onclick = () => pane(false);
+  $('layers').onclick = () => openTrace();
+  const plantLine = () => { $('plantsays').textContent = Math.round(lush.most * 100) + '%'; $('leastsays').textContent = Math.round(lush.least * 100) + '%'; $('plantnow').textContent = `Now ${Math.round(lush.now * 100)}%. ${paused ? 'Paused.' : lush.goal >= lush.most - 0.005 ? 'As far as you allow.' : tuner.slow ? 'Held at your minimum: frames are coming slowly but evenly.' : lush.settled ? 'Held here to keep the frame rate up.' : 'Reaching outward…'}`; };
+  const plantSet = moved => { // the two push each other along rather than cross
+    let least = $('plantleast').value / 100, most = $('plantmost').value / 100;
+    if (least > most) if (moved === 'least') most = least; else least = most;
+    lush.set(least, most, paused && (moved === 'least' ? least : most)); plantShow(); draw();
+    try { localStorage.setItem('plants', most); localStorage.setItem('plantsleast', least); } catch { /* only for this visit */ }
+  };
+  const plantShow = () => { $('plantmost').value = Math.round(lush.most * 100); $('plantleast').value = Math.round(lush.least * 100); plantLine(); };
+  $('plantmost').oninput = () => plantSet('most'); $('plantleast').oninput = () => plantSet('least'); plantShow();

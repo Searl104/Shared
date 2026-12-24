@@ -1,0 +1,56 @@
+# Source map
+
+In build order (`dev-tools/manifest.txt`).
+
+| File | What it holds |
+|---|---|
+| `assets/page/head.html` | Markup head: metadata, styles, three.js import map |
+| `assets/page/body.html` | Canvas, controls, dialogs and the opening script tag |
+| `engine/ui/view.js` | Controls that show on touch and fade away |
+| `engine/core/config.js` | World sizes and loop timing |
+| `assets/data/packed-art.js` | Packed textures and sculpted stone shapes |
+| `engine/shaders/common.js` | Light, noise, sky and ground shader pieces |
+| `assets/materials/paintings.js` | Clouds, moons, waves and island, painted once at load |
+| `engine/shaders/shadows.js` | Live shadows, column growth, shadow casters |
+| `engine/builds/commands.js` | One-line commands that mark, preview or build |
+| `assets/world/recipes.js` | Placed objects and column kinds |
+| `engine/builds/layout.js` | Turns a recipe into stones |
+| `assets/data/seats.js` | Sculpted seats |
+| `assets/world/land.js` | Calendar times, wells, heaps, trail and pebbled ground |
+| `assets/materials/pebbles.js` | Washed pebble tile |
+| `assets/materials/ground-stone.js` | Ground and stone shaders |
+| `engine/foliage/plant-maker.js` | Builds and shades a plant from a description |
+| `assets/plants/plants.js` | The six plant designs |
+| `engine/foliage/shaders.js` | Plant shaders |
+| `assets/world/sowing.js` | Where each plant grows |
+| `assets/materials/water-sky.js` | Water and sky dome shaders |
+| `assets/world/island.js` | The island's shape, columns and coast |
+| `engine/core/loaders.js` | Unpacks rocks and textures |
+| `engine/core/tuner.js` | Resolution controller |
+| `engine/scene/setup.js` | start(): renderer, camera, render targets |
+| `engine/scene/stones.js` | Instanced stones and culling |
+| `engine/scene/plants.js` | Plant beds, shade and draw distance |
+| `engine/scene/ground-shadows.js` | Ground plots and sun shadow maps |
+| `engine/scene/heavens.js` | Sun and moons over time |
+| `engine/builds/builds.js` | Instanced builds |
+| `engine/builds/marks.js` | Glowing orbs, lines, rings and previews |
+| `assets/world/sky-rain.js` | Sky dome, sea and rain |
+| `engine/scene/paint-draw.js` | One-time painting and reflection |
+| `engine/flight/collision.js` | Flight floor and solid stones |
+| `engine/input/gamepad.js` | Game controller |
+| `engine/flight/gimbal.js` | Camera gimbal and view lock |
+| `engine/input/pointer-wheel.js` | Pinch, scroll and tilt wheel |
+| `engine/walk/walk.js` | On foot: walk, run, jump |
+| `engine/flight/fly.js` | Drone movement |
+| `engine/input/motion.js` | Phone tilt |
+| `engine/input/sticks-keys.js` | Thumb sticks and keyboard |
+| `dev-tools/in-page/collision-view.js` | Paints what stops you |
+| `engine/core/render.js` | The frame loop |
+| `assets/world/calendar-ring.js` | The ring's six signs |
+| `engine/laser/laser.js` | Pointing dot |
+| `dev-tools/in-page/layer-tracker.js` | Per-layer frame cost |
+| `dev-tools/in-page/speed-log.js` | Frame rate label and log |
+| `engine/ui/controls.js` | Draw, resize, pause, settings |
+| `engine/ui/marking-bar.js` | Command bar |
+| `engine/ui/capture.js` | Screenshot, observer and capture |
+| `engine/core/boot.js` | Start-up and saved state |

@@ -1,0 +1,74 @@
+<body>
+<canvas id="view" aria-label="A painted green island with black beaches in a calm ocean. Fly over it with the two sticks. Roll the wheel between them to tilt the camera, pinch to zoom."></canvas>
+<div id="vignette"></div>
+<header>
+  <h1>New island</h1>
+  <p id="status" role="status">Loading 3D…</p>
+</header>
+<nav aria-label="Controls"><button id="open" aria-expanded="false" aria-controls="controls">Controls</button></nav>
+<dialog id="controls" aria-label="Controls">
+  <div class="head"><b>Controls</b><button id="shut">Close</button></div>
+  <div class="keys">
+    <button id="pause" disabled aria-pressed="false">Pause</button>
+    <button id="reset" disabled>Reset</button>
+    <button id="snap" disabled aria-label="Copy screenshot to clipboard" title="Copy screenshot to clipboard">Screenshot</button>
+    <button id="tiles" disabled aria-pressed="false">Tiles</button>
+    <button id="layers">Layers</button>
+    <button id="motion" disabled hidden aria-pressed="false">Motion</button>
+    <button id="laser" hidden aria-pressed="true">Laser</button>
+    <button id="marks" hidden aria-expanded="false" aria-controls="marker">Mark</button>
+    <button id="walk" aria-pressed="false" title="Drop down and walk. Press again to fly.">Walk</button>
+    <button id="lock" aria-pressed="false" title="Hold the view on the point the laser is on, and fly around it">Lock view</button>
+    <button id="bumps" aria-pressed="false" title="Show what stops you: first the way you are moving now, then the other, then off">Collisions</button>
+    <button id="capture" hidden title="Save the middle of the view, 512 by 512, where Claude can look at it">Capture</button>
+  </div>
+  <label class="plantrow" for="plantmost"><span>Plant distance, at most</span><output id="plantsays"></output></label>
+  <input class="plantslide" id="plantmost" type="range" min="30" max="300" step="10" aria-describedby="plantnow">
+  <label class="plantrow" for="plantleast"><span>Plant distance, at least</span><output id="leastsays"></output></label>
+  <input class="plantslide" id="plantleast" type="range" min="10" max="150" step="10" aria-describedby="plantnow">
+  <p id="plantnow"></p>
+  <p id="bumpsays"></p>
+  <table>
+    <thead><tr><td></td><th scope="col">Touch</th><th scope="col">Keys, mouse</th><th scope="col">Controller</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Move</th><td>Left stick</td><td>W A S D</td><td>Left stick</td></tr>
+      <tr><th scope="row">Height</th><td>Right stick ↕</td><td>↑ ↓</td><td>Right stick ↕</td></tr>
+      <tr><th scope="row">Turn</th><td>Right stick ↔</td><td>← →</td><td>Right stick ↔</td></tr>
+      <tr><th scope="row">Tilt, flying</th><td>Wheel</td><td>Drag wheel</td><td>Triggers</td></tr>
+      <tr><th scope="row">Zoom</th><td>Pinch</td><td>Scroll</td><td>Bumpers</td></tr>
+      <tr><th scope="row">Center, flying</th><td>Tap wheel twice</td><td>Click it twice</td><td>Press left stick</td></tr>
+      <tr><th scope="row">Lock view, flying</th><td>Button above</td><td>L</td><td>A</td></tr>
+      <tr><th scope="row">Walk, fly</th><td>Button above</td><td>F</td><td>Press right stick</td></tr>
+      <tr><th scope="row">On foot: run</th><td>Hold Run</td><td>Hold Shift</td><td>Right trigger</td></tr>
+      <tr><th scope="row">On foot: jump</th><td>Jump</td><td>Space</td><td>A</td></tr>
+      <tr><th scope="row">Collisions</th><td>Button above</td><td>X</td><td>–</td></tr>
+      <tr><th scope="row">Capture</th><td>Button above</td><td>C</td><td>–</td></tr>
+      <tr><th scope="row">Pause</th><td>Button above</td><td>Button above</td><td>Menu</td></tr>
+    </tbody>
+  </table>
+  <p id="padline"></p>
+</dialog>
+<dialog id="marker" aria-label="Mark places">
+  <div id="markkeys" role="group" aria-label="Marks at the laser"></div>
+  <form id="markline"><input id="markword" aria-label="Command" placeholder="orb blue, ring radius 8, help" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Run</button><button type="button" id="markshut" aria-label="Close">✕</button></form>
+  <p id="marksays" role="status"></p>
+</dialog>
+<button id="fps" aria-label="Layer tracker">layers</button>
+<dialog id="trace" aria-label="Layer tracker">
+  <div id="tracehead"><b>Layers</b><button id="tracelog">Speed log</button><button id="traceclose">Close</button></div>
+  <canvas id="tracegraph" tabindex="0" role="img" aria-label="Cost of each layer, frame by frame. The left and right arrow keys step through frames."></canvas>
+  <div id="traceside" role="group" aria-label="The chosen frame">
+    <div id="tracekinds" role="group" aria-label="What to measure"></div>
+    <div id="tracebar"><button id="traceback" aria-label="Previous frame">‹</button><p id="tracesays" role="status"></p><button id="traceworst">Slowest</button><button id="tracenext" aria-label="Next frame">›</button></div>
+    <div id="tracelist"></div>
+  </div>
+</dialog>
+<dialog id="log" aria-label="Speed log"><header><b>Speed log</b><button id="logclose">Close</button></header><p id="pads" style="margin:8px 16px;font-size:14px"></p><div id="logs" tabindex="0"></div></dialog>
+<dialog id="shot" aria-label="Screenshot"><header><b>Screenshot</b><button id="shotclose">Close</button></header><p id="shotwhy" role="status"></p><div id="shottools"><button id="shotsave" hidden>Save picture</button><button id="shotagain">Try copying again</button></div><img id="shotimage" alt="The island as you saw it"></dialog>
+<p id="note" role="status" hidden></p>
+<section aria-label="Flight controls">
+  <figure><div id="left" class="stick" role="img" aria-label="Left stick: move forward, back and sideways. On a keyboard, use W, A, S and D."><i></i></div><figcaption>Move</figcaption></figure>
+  <figure><div id="wheel" class="wheel" role="img" aria-label="Wheel: roll up or down to tilt the camera, tap twice to center it."><i></i></div><div class="legs"><div id="run" class="leg" role="button" aria-label="Hold to run. On a keyboard, hold Shift.">Run</div><div id="jump" class="leg" role="button" aria-label="Jump. On a keyboard, press Space.">Jump</div></div><figcaption id="tiltsays">Tilt</figcaption></figure>
+  <figure><div id="right" class="stick" role="img" aria-label="Right stick: up and down for height, left and right to turn. On a keyboard, use the arrow keys."><i></i></div><figcaption id="rightsays">Height · Turn</figcaption></figure>
+</section>
+<script type="module">

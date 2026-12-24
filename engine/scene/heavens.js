@@ -66,8 +66,8 @@
   // Keep the fine map just ahead of the eye. It is redrawn when we have moved on, or the light has.
   function followShadows() {
     camera.getWorldDirection(focus);
-    const level = Math.max(Math.hypot(focus.x, focus.z), 0.2), { x, y, z } = camera.position;
-    focus.set(x + focus.x / level * 55, 0, z + focus.z / level * 55);
+    const level = Math.max(Math.hypot(focus.x, focus.z), 0.2), { x, y, z } = camera.position, ahead = 55 * Math.min(level * 1.5, 1) / level; // looking down, it stays underneath us
+    focus.set(x + focus.x * ahead, 0, z + focus.z * ahead);
     focus.y = Math.max(island.landAt(focus.x, focus.z), island.landAt(x, z), 0) + 8;
     focus.applyMatrix4(sunEye.matrixWorldInverse);
     const cx = Math.round(focus.x / 10) * 10, cy = Math.round(focus.y / 10) * 10, now = cx + ',' + cy;

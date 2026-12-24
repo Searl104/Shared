@@ -44,6 +44,8 @@
     sunEye.updateProjectionMatrix();
     matrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(sunEye.projectionMatrix).multiply(sunEye.matrixWorldInverse);
     cullCasters(sunEye);
+    // The broad map's steps are wide, so sloping land would shade itself in stripes: set it back by its slope.
+    Object.assign(caster, { polygonOffset: map === farMap, polygonOffsetFactor: 3.5, polygonOffsetUnits: 4 });
     renderer.setClearColor(0xffffff, 1); // nothing there: as far as can be
     renderer.setRenderTarget(map); renderer.render(casters, sunEye); renderer.setRenderTarget(null);
   }

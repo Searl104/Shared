@@ -3,6 +3,7 @@
 `island/index.html` is the files listed in `dev-tools/manifest.txt`, joined in order.
 
 - `python3 dev-tools/build.py` rebuilds the page.
+- `python3 dev-tools/build.py --live FILE` writes the copy that runs on Claude.
 - `python3 dev-tools/build.py --check` confirms the page matches its sources.
 
 ## Limits of this first split

@@ -2600,13 +2600,15 @@ async function start(saved) {
         await gl.makeXRCompatible(); // on a PC with two graphics cards this may move the page to the headset's
         session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl, { antialias: true, alpha: false, ignoreDepthValues: true }), depthNear: 0.8, depthFar: 5000 });
         space = await session.requestReferenceSpace('local'); space.addEventListener?.('reset', () => { home = null; });
-      } catch (e) { console.warn('The headset did not start.', e); session?.end().catch(() => {}); return tell('The headset did not start. Check that SteamVR is running, then try again.'); }
+      } catch (e) { console.warn('The headset did not start.', e); session?.end().catch(() => {}); if (framed && !session) { window.open(HOME, '_blank', 'noopener'); return tell('This window may not use a headset. The island is opening in a tab of its own: press Headset there. If no tab opens, go to searl104.github.io/Shared/island'); } return tell('The headset did not start. Check that SteamVR is running, then try again.'); }
       session.addEventListener('end', () => { api.session = null; seen = []; space = home = null; api.yaw = 0; restart(); label(); resize(); draw(); });
       seen = []; home = null; gaps = []; last = 0; api.scale = makeTuner(1, 0.5); api.session = session; gimbal.toZoom = 1; gimbal.busy = true; restart(); label(); session.requestAnimationFrame(onFrame);
     }
     const restart = () => { cancelAnimationFrame(frame); frame = 0; rested(); };
     const label = () => { $('headset').setAttribute('aria-pressed', String(api.on)); $('headset').textContent = api.on ? 'Leave headset' : 'Headset'; };
-    const look = async () => { try { $('sizerow').hidden = $('headset').hidden = !await navigator.xr?.isSessionSupported('immersive-vr'); } catch { $('sizerow').hidden = $('headset').hidden = true; } }; // no headset, or a page that may not use one
+    // Shown where a headset is found. Inside another page, such as Claude's, we may not even be told, so there it is shown wherever the browser knows of headsets, and pressing it finds out.
+    const framed = window !== window.top, HOME = 'https://searl104.github.io/Shared/island/';
+    const look = async () => { let found = false; try { found = Boolean(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { /* not ours to ask */ } $('sizerow').hidden = !found; $('headset').hidden = !found && !(framed && navigator.xr); };
     $('headset').onclick = () => { if (api.on) api.session.end(); else enter(); };
     navigator.xr?.addEventListener?.('devicechange', look); look(); sizeLine();
     return api;

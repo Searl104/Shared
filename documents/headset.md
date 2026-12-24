@@ -16,7 +16,7 @@ Your head is tracked: turn, lean and crouch, and the view follows. Flying and wa
    ```
 3. In Chrome or Edge, open `http://localhost:8000/island/`, then Controls, then **Headset**. The button only shows when the browser finds a headset. Press it again to leave.
 
-The Claude artifact does not offer the button if the app around it keeps WebXR from the page.
+In the Claude artifact the button shows too, and tries. Claude has no permission for headsets that a page could ask for, so if it is refused the island opens from https://searl104.github.io/Shared/island/ in a tab of its own, where it is allowed.
 
 ## The orrery beside it
 Open `http://localhost:8000/sky/` in another window of the same browser. It follows the island's sky live, in the headset too. Both must come from the same address: `localhost` and `127.0.0.1` count as different ones.

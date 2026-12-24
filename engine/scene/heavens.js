@@ -5,7 +5,7 @@
      `turn` is how far round the day has gone, in radians: 0 as the sun comes up. Time creeps while we are about, and when we stand still in the middle of the stone ring it runs: a day and a night in ten seconds.
      One light at a time casts the shadows: the sun, then whichever moon is highest in rank above the sea. Each fades out before the next takes over. */
   const heaven = (() => {
-    const DAWN = 0.0684, FAST = Math.PI * 2 / 10, SLOW = Math.PI * 2 / 1080, WAIT = 0.9, FULL = Math.PI * 2, api = { days: 0, turn: DAWN, rate: SLOW, still: 0 }, u = uniforms, V = () => new THREE.Vector3();
+    const DAWN = 0.0684, FAST = Math.PI * 2 / 10, SLOW = Math.PI * 2 / 2160, WAIT = 0.9, FULL = Math.PI * 2, api = { days: 0, turn: DAWN, rate: SLOW, still: 0 }, u = uniforms, V = () => new THREE.Vector3();
     const rise = V().set(SUNWARD[0], 0, SUNWARD[2]).normalize(), side = V().set(-rise.z, 0, rise.x), sun = V(), key = V(), cast = V().set(0, -1, 0), was = V().set(1e9, 0, 0); let since = 0, farDue = false;
     const ramp = (a, b, x) => { x = Math.min(Math.max((x - a) / (b - a), 0), 1); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a.map((x, k) => x + (b[k] - x) * t);
     const across = V().copy(side).multiplyScalar(0.36).addScaledVector(sunEye.up, Math.sqrt(1 - 0.36 * 0.36)), pole = u.uPole.value.crossVectors(rise, across).normalize(), a = V(), b = V();

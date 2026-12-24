@@ -27,7 +27,7 @@
     if (Math.abs(tilting) > 0.05) aim(tilting * 130 * dt);
     foot.trigger = walking ? button(7) : 0; foot.hurry = walking ? button(6) : 0;
     if (zooming) lens(Math.exp(zooming * 1.3 * dt));
-    for (const [k, act] of [[0, walking ? leap : lockOn], [10, () => { if (!walking) center(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
+    for (const [k, act] of [[0, walking ? leap : lockOn], [10, () => { if (!walking) center(); headset.recenter(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
       if (button(k) > 0.5) { if (!pad.held.has(k)) { pad.held.add(k); act(); } } else pad.held.delete(k);
     }
     // A soft tap in the hands as height comes back to centre.

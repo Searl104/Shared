@@ -178,6 +178,8 @@
   </div>
   <label class="plantrow" for="fov"><span>Field of view</span><output id="fovsays"></output></label>
   <input class="plantslide" id="fov" type="range" min="60" max="180" step="5">
+  <div id="sizerow" hidden><label class="plantrow" for="size"><span>Your size in the headset</span><output id="sizesays"></output></label>
+  <input class="plantslide" id="size" type="range" min="30" max="120" step="5"></div>
   <label class="plantrow" for="plantmost"><span>Plant distance, at most</span><output id="plantsays"></output></label>
   <input class="plantslide" id="plantmost" type="range" min="30" max="300" step="10" aria-describedby="plantnow">
   <label class="plantrow" for="plantleast"><span>Plant distance, at least</span><output id="leastsays"></output></label>
@@ -2502,16 +2504,36 @@ async function start(saved) {
 
   const scene = new THREE.Scene(), reflected = new THREE.Scene();
   /* A headset, such as the Valve Index, by way of the browser's WebXR.
-     For now it is only a viewport: each eye gets a picture of its own, so the island has depth, but the view hangs from the drone, or from the walker's eyes, and is
-     steered as on a screen. Where the head or the hands are is never asked. The pictures are laid out in the 'viewer' space, which moves with the head.
+     The drone, or the walker, carries a place for the head: it goes where they go and turns as they turn, but always stays level. In it the head moves freely, and we fly and
+     walk toward wherever it looks. Looking about, leaning and crouching are the head's own; tilting the camera does nothing here. Where the hands are is not asked yet.
+     How big we are is a matter of taste, so `size` shrinks us against the island: our eyes come closer together and nearer the ground, and a step of the head goes less far.
      Index controllers do serve as an ordinary controller. The page itself stands still meanwhile, and wakes when the headset is put away. */
   const headset = (() => {
-    const RATES = [72, 80, 90, 120, 144], api = { session: null, eyes: null, scale: null, rate: 90, get on() { return !!this.session; } };
+    const RATES = [72, 80, 90, 120, 144], api = { session: null, eyes: null, scale: null, rate: 90, size: 0.7, yaw: 0, get on() { return !!this.session; } };
     const target = new THREE.WebGLRenderTarget(1, 1), flat = new THREE.Matrix4(), place = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), way = new THREE.Vector3();
     target.isXRRenderTarget = true; target.texture.colorSpace = renderer.outputColorSpace; target.scissorTest = true; // drawn as the page is, so nothing has to be built again
     const still = () => { const eye = Object.assign(new THREE.PerspectiveCamera(), { matrixAutoUpdate: false, matrixWorldAutoUpdate: false }); eye.layers.enableAll(); return eye; }; // the layer tracker keeps everything on layers of its own
     const both = api.both = still(); // sees all that either eye does: what lies outside it is left out once, for the two of them
-    let space = null, seen = [], gaps = [], last = 0;
+    try { const kept = +localStorage.getItem('headset-size'); if (kept >= 0.3 && kept <= 1.2) api.size = kept; } catch { /* the usual, then */ }
+    let space = null, seen = [], gaps = [], last = 0, home = null, body = null;
+    const head = { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, level = new THREE.Quaternion(), lean = new THREE.Vector3(), heading = new THREE.Euler(0, 0, 0, 'YXZ'), UPWARD = new THREE.Vector3(0, 1, 0), inHead = new THREE.Matrix4(), eyeAt = new THREE.Matrix4(), full = new THREE.Vector3(1, 1, 1);
+    const yawOf = q => heading.setFromQuaternion(q).y;
+    // Where the head is now becomes the middle: straight ahead, and at the drone's or the walker's own height.
+    api.recenter = () => { if (!api.on || !seen.length) return; home = { at: head.at.clone(), yaw: yawOf(head.turn), rough: home?.rough }; api.yaw = 0; };
+    // The body turns to where the head looks, and the view stays as it is: facing and home turn alike, so what lies between them does not change.
+    api.face = () => { if (!home) return; facing.y += api.yaw; home.yaw += api.yaw; api.yaw = 0; };
+    // Put the camera where the head is for as long as f takes: all that is seen or aimed at goes by the head, all that moves goes by the body.
+    api.through = f => {
+      if (!api.on || !home || body) return f();
+      body = { at: camera.position.clone(), turn: camera.quaternion.clone() };
+      try {
+        level.setFromAxisAngle(UPWARD, facing.y - home.yaw); camera.quaternion.copy(level).multiply(head.turn); camera.position.add(lean.copy(head.at).sub(home.at).multiplyScalar(METER * api.size).applyQuaternion(level)); camera.updateMatrixWorld();
+        return f();
+      } finally { camera.position.copy(body.at); camera.quaternion.copy(body.turn); camera.updateMatrixWorld(); body = null; }
+    };
+    api.grow = times => { api.size = clamp(api.size * times, 0.3, 1.2); sizeLine(); try { localStorage.setItem('headset-size', api.size.toFixed(2)); } catch { /* only for this visit */ } };
+    const sizeLine = () => { $('size').value = Math.round(api.size * 100); $('sizesays').textContent = Math.round(api.size * 100) + '%'; };
+    $('size').oninput = () => api.grow($('size').value / 100 / api.size);
     function place_(eyes) { // hang the eyes from the camera, as far apart as the headset says, in the island's own measure
       let left = 0, right = 0, low = 0, high = 0, apart = 0;
       for (const eye of eyes) {
@@ -2529,9 +2551,14 @@ async function start(saved) {
       const { session } = api; if (!session) return;
       session.requestAnimationFrame(onFrame);
       const layer = session.renderState.baseLayer, pose = frame.getViewerPose(space);
+      if (pose) {
+        const { position: p, orientation: q } = pose.transform; head.at.set(p.x, p.y, p.z); head.turn.set(q.x, q.y, q.z, q.w); inHead.compose(head.at, head.turn, full).invert();
+        if (!home || home.rough && !pose.emulatedPosition) home = { at: head.at.clone(), yaw: yawOf(head.turn), rough: pose.emulatedPosition }; // the first sure word of where we are
+        api.yaw = yawOf(head.turn) - home.yaw;
+      }
       if (pose) seen = pose.views.map((v, k) => {
         v.requestViewportScale?.(api.scale.ratio); const box = layer.getViewport(v), { position: at, orientation: q } = v.transform, eye = seen[k] ?? { view: still(), from: new THREE.Matrix4(), turn: new THREE.Quaternion() };
-        eye.turn.set(q.x, q.y, q.z, q.w); eye.from.compose(place.set(at.x, at.y, at.z).multiplyScalar(METER), eye.turn, one);
+        eye.from.multiplyMatrices(inHead, eyeAt.compose(place.set(at.x, at.y, at.z), eye.turn.set(q.x, q.y, q.z, q.w), one)).decompose(place, eye.turn, way); eye.from.setPosition(place.multiplyScalar(METER * api.size)); // from the head to this eye
         eye.view.projectionMatrix.fromArray(v.projectionMatrix); eye.view.projectionMatrixInverse.copy(eye.view.projectionMatrix).invert(); eye.box = [box.x, box.y, box.width, box.height]; return eye;
       });
       if (!seen.length) return; // no word yet of what the lenses are like
@@ -2550,11 +2577,11 @@ async function start(saved) {
       renderer.setRenderTarget(null); renderer.getDrawingBufferSize(uniforms.uSize.value); uniforms.uPane.value.set(0, 0);
     };
     api.settle = () => { camera.updateMatrixWorld(); place_(api.eyes); };
-    // Its controllers, laid out like any other: sticks, triggers, A on the right to jump or lock, B on the right to pause, and the sticks press.
+    // Its controllers, laid out like any other: sticks, triggers, A on the right to jump or lock, B on the right to pause, A and B on the left for smaller and bigger, and the sticks press.
     api.hands = () => {
       const hand = side => [...api.session?.inputSources ?? []].find(s => s.handedness === side && s.gamepad?.mapping === 'xr-standard')?.gamepad, l = hand('left'), r = hand('right'); if (!l && !r) return null;
       const b = (pad, k) => pad?.buttons[k] ?? { value: 0 }, none = { value: 0 }, buttons = Array(16).fill(none);
-      buttons[0] = b(r, 4); buttons[9] = b(r, 5); buttons[6] = b(l, 0); buttons[7] = b(r, 0); buttons[10] = b(l, 3); buttons[11] = b(r, 3);
+      buttons[4] = b(l, 4); buttons[5] = b(l, 5); buttons[0] = b(r, 4); buttons[9] = b(r, 5); buttons[6] = b(l, 0); buttons[7] = b(r, 0); buttons[10] = b(l, 3); buttons[11] = b(r, 3);
       return { id: 'headset controllers', buttons, axes: [l?.axes[2] ?? 0, l?.axes[3] ?? 0, r?.axes[2] ?? 0, r?.axes[3] ?? 0] };
     };
     async function enter() {
@@ -2563,16 +2590,16 @@ async function start(saved) {
         session = await navigator.xr.requestSession('immersive-vr'); // first, while the press still counts
         await gl.makeXRCompatible(); // on a PC with two graphics cards this may move the page to the headset's
         session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl, { antialias: true, alpha: false, ignoreDepthValues: true }), depthNear: 0.8, depthFar: 5000 });
-        space = await session.requestReferenceSpace('viewer');
+        space = await session.requestReferenceSpace('local'); space.addEventListener?.('reset', () => { home = null; });
       } catch (e) { console.warn('The headset did not start.', e); session?.end().catch(() => {}); return tell('The headset did not start. Check that SteamVR is running, then try again.'); }
-      session.addEventListener('end', () => { api.session = null; seen = []; space = null; restart(); label(); resize(); draw(); });
-      seen = []; gaps = []; last = 0; api.scale = makeTuner(1, 0.5); api.session = session; gimbal.toZoom = 1; gimbal.busy = true; restart(); label(); session.requestAnimationFrame(onFrame);
+      session.addEventListener('end', () => { api.session = null; seen = []; space = home = null; api.yaw = 0; restart(); label(); resize(); draw(); });
+      seen = []; home = null; gaps = []; last = 0; api.scale = makeTuner(1, 0.5); api.session = session; gimbal.toZoom = 1; gimbal.busy = true; restart(); label(); session.requestAnimationFrame(onFrame);
     }
     const restart = () => { cancelAnimationFrame(frame); frame = 0; rested(); };
     const label = () => { $('headset').setAttribute('aria-pressed', String(api.on)); $('headset').textContent = api.on ? 'Leave headset' : 'Headset'; };
-    const look = async () => { try { $('headset').hidden = !await navigator.xr?.isSessionSupported('immersive-vr'); } catch { $('headset').hidden = true; } }; // no headset, or a page that may not use one
+    const look = async () => { try { $('sizerow').hidden = $('headset').hidden = !await navigator.xr?.isSessionSupported('immersive-vr'); } catch { $('sizerow').hidden = $('headset').hidden = true; } }; // no headset, or a page that may not use one
     $('headset').onclick = () => { if (api.on) api.session.end(); else enter(); };
-    navigator.xr?.addEventListener?.('devicechange', look); look();
+    navigator.xr?.addEventListener?.('devicechange', look); look(); sizeLine();
     return api;
   })();
   /* Stones, stamped from nine shapes and the seventeen parts of the column kit. Each frame only the sections in view are handed over. */
@@ -3743,7 +3770,7 @@ async function start(saved) {
     if (Math.abs(tilting) > 0.05) aim(tilting * 130 * dt);
     foot.trigger = walking ? button(7) : 0; foot.hurry = walking ? button(6) : 0;
     if (zooming) lens(Math.exp(zooming * 1.3 * dt));
-    for (const [k, act] of [[0, walking ? leap : lockOn], [10, () => { if (!walking) center(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
+    for (const [k, act] of [[0, walking ? leap : lockOn], [10, () => { if (!walking) center(); headset.recenter(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
       if (button(k) > 0.5) { if (!pad.held.has(k)) { pad.held.add(k); act(); } } else pad.held.delete(k);
     }
     // A soft tap in the hands as height comes back to centre.
@@ -3798,7 +3825,7 @@ async function start(saved) {
     g.toPitch = clamp((g.toPitch ?? g.pitch) + up * turn, DOWN, UP);
     g.busy = true; draw();
   }
-  function lens(times) { if (headset.on) return; // a headset's lenses are what they are
+  function lens(times) { if (headset.on) return headset.grow(times ** 0.4); // a headset's lenses are what they are: there it makes us bigger or smaller
     gimbal.toZoom = clamp(gimbal.toZoom * times, 1, 5); gimbal.busy = true; draw(); }
   function center() {
     const g = gimbal; if (orbit) freed();
@@ -3810,9 +3837,9 @@ async function start(saved) {
   function lockOn() {
     if (orbit) { freed(); return; }
     if (walking) return;
-    const met = laser.cast({ view: [0, 0] });
+    const met = headset.through(() => laser.cast({ view: [0, 0] }));
     if (!met.point) return; // only sky there
-    takeOff(); gimbal.spin = 0; orbit = { at: new THREE.Vector3(...met.point), t: 0 };
+    takeOff(); headset.face(); gimbal.spin = 0; orbit = { at: new THREE.Vector3(...met.point), t: 0 };
     $('lock').setAttribute('aria-pressed', 'true'); draw(); // no words: they would bring the controls up
   }
   function freed() { if (!orbit) return; orbit = null; facing.x = gimbal.pitch; $('lock').setAttribute('aria-pressed', 'false'); draw(); } // the view stays as it was
@@ -3878,7 +3905,7 @@ async function start(saved) {
 
   /* On foot. We drop to the ground below and see with a person's eyes: 1.62 metres up, walking at the edge of the stick's travel and jogging at its end.
      The laser's own rays feel for the ground and for stones in the way, so what can be seen can be stood on or bumped into. */
-  const EYES = 1.62 * METER, STEP = 0.62 * METER, GIRTH = 0.3 * METER, WADE = -0.8 * METER;
+  const eyes = () => 1.62 * METER * (headset.on ? headset.size : 1), STEP = 0.62 * METER, GIRTH = 0.3 * METER, WADE = -0.8 * METER;
   let walking = false;
   const foot = { y: 0, fall: 0, stride: 0, bob: 0, sink: 0, sinking: 0, rush: 0, heavy: 0, stagger: 0, trigger: 0, hurry: 0, held: false, shift: false, wants: 0, since: 0, daze: 1, stare: 0, drop: null, landed: false }, gone = new THREE.Vector3(), feel = new THREE.Vector3(), downward = new THREE.Vector3(0, -1, 0);
   const plumb = (x, z, from) => { const hit = laser.meet(feel.set(x, from, z), downward, 900), land = island.height(x, z); return hit.on === 'build' || hit.on === 'basalt' ? Math.max(hit.point[1], land) : land; };
@@ -3901,7 +3928,7 @@ async function start(saved) {
       const y = groundBelow(p.x, p.z, p.y);
       if (y < WADE) { tell('That is deep water. Fly over land or a stone, then press again.'); setTimeout(() => tell(''), 3500); return; }
       takeOff(); speed.set(0, 0, 0);
-      foot.y = p.y - EYES; foot.wants = foot.fall = foot.bob = foot.stride = foot.sink = foot.sinking = 0; foot.landed = foot.y <= y;
+      foot.y = p.y - eyes(); foot.wants = foot.fall = foot.bob = foot.stride = foot.sink = foot.sinking = 0; foot.landed = foot.y <= y;
       const far = foot.y - y; // the drop: the air simply lets go; and we come down as a stone would
       foot.drop = foot.landed ? null : { from: foot.y, to: y, far, t: 0, takes: Math.max(Math.sqrt(2 * far / PULL), 0.1) }; foot.daze = 1;
       gimbal.spin = 0; gimbal.toPitch = foot.drop && !calm.matches ? gimbal.pitch : 0; gimbal.toZoom = 1; gimbal.busy = true; turnRate = 0;
@@ -3944,7 +3971,7 @@ async function start(saved) {
     if (Math.abs(input.rise) > 0.002) { gimbal.toPitch = clamp((gimbal.toPitch ?? gimbal.pitch) + input.rise * 1.5 * dt, -1.35, 1.05); gimbal.busy = true; }
     foot.stagger = Math.max(foot.stagger - dt / 0.9, 0); // slow to set off again after a hard landing
     // Which way we would like to go, and how fast: 3.5 metres a second at full push, 7.5 with the run held.
-    const run = foot.held || foot.shift ? 1 : foot.trigger, push = Math.min(Math.hypot(input.ahead, input.side), 1), pace = push * (3.5 + 4 * run) * METER * (1 - 0.85 * foot.stagger), sin = Math.sin(facing.y), cos = Math.cos(facing.y), l = Math.hypot(input.ahead, input.side) || 1;
+    const run = foot.held || foot.shift ? 1 : foot.trigger, push = Math.min(Math.hypot(input.ahead, input.side), 1), pace = push * (3.5 + 4 * run) * METER * (1 - 0.85 * foot.stagger), sin = Math.sin(facing.y + headset.yaw), cos = Math.cos(facing.y + headset.yaw), l = Math.hypot(input.ahead, input.side) || 1;
     wish.set((-sin * input.ahead + cos * input.side) / l * pace, 0, (-cos * input.ahead - sin * input.side) / l * pace);
     const grip = ease(foot.landed ? 9 : 2, dt); speed.x += (wish.x - speed.x) * grip; speed.z += (wish.z - speed.z) * grip; speed.y = 0;
     const quick = Math.hypot(speed.x, speed.z);
@@ -3968,7 +3995,7 @@ async function start(saved) {
       foot.y = d.from - d.far * k * k; foot.rush = calm.matches ? 0 : Math.min(PULL * d.t / METER * 1.5, 18); // wider the faster we go
       // Caught off guard: the eyes go straight to the ground below and stay on it, the body tipping a little.
       const left = clamp((d.takes - d.t - 0.025) / Math.min(d.takes * 0.35, 0.28), 0, 1), down = left * left * (3 - 2 * left); // down at once, up in the last moment, level as we land
-      if (big) { gimbal.toPitch = -Math.min(Math.atan2(foot.y - d.to + EYES, 6), 1.35) * big * down; gimbal.pitch += (gimbal.toPitch - gimbal.pitch) * ease(45, dt); } // held on the spot we are falling to
+      if (big) { gimbal.toPitch = -Math.min(Math.atan2(foot.y - d.to + eyes(), 6), 1.35) * big * down; gimbal.pitch += (gimbal.toPitch - gimbal.pitch) * ease(45, dt); } // held on the spot we are falling to
       facing.z = Math.sin(d.t * 6) * 0.1 * big * down * Math.min(d.t / 0.3, 1); gimbal.busy = true;
       if (k >= 1) { foot.y = d.to; touchDown(blow(PULL * d.takes)); gimbal.toPitch = 0; }
     } else {
@@ -3989,7 +4016,7 @@ async function start(saved) {
     for (let k = 0, n = Math.ceil(dt / 0.008), h = dt / n; k < n; k++) { foot.sinking += (-foot.sink * (210 - 145 * foot.heavy) - foot.sinking * (19 - 5 * foot.heavy)) * h; foot.sink += foot.sinking * h; } // knees: a stiff spring for a hop; after a fall they fold right down and push back up slowly
     foot.sink = Math.max(foot.sink, -1.05 * METER);
     foot.bob += ((calm.matches ? 0 : Math.sin(foot.stride / METER * 4.4) * 0.09 * Math.min(quick / 10, 1)) - foot.bob) * ease(9, dt); // the sway of a step
-    p.y = foot.y + EYES + foot.bob + foot.sink;
+    p.y = foot.y + eyes() + (headset.on ? foot.sink * 0.3 : foot.bob + foot.sink); // a headset does its own swaying
   }
 
   function fly(dt) {
@@ -4009,7 +4036,7 @@ async function start(saved) {
     facing.z += ((calm.matches ? 0 : -side * 0.20 - turn * (0.10 + 0.22 * Math.max(ahead, 0))) - facing.z) * ease(3.5, dt);
 
     // Momentum lags the nose a little, so turns drift the way a drone's do.
-    const nose = orbit && was > 1.5 ? Math.atan2(p.x - orbit.at.x, p.z - orbit.at.z) : facing.y, sin = Math.sin(nose), cos = Math.cos(nose), low = clamp((p.y - under(p.x, p.z) - SKIM) / 45, 0, 1), pace = 0.42 + 0.58 * low; // slower and finer near the ground
+    const nose = orbit && was > 1.5 ? Math.atan2(p.x - orbit.at.x, p.z - orbit.at.z) : facing.y + headset.yaw, sin = Math.sin(nose), cos = Math.cos(nose), low = clamp((p.y - under(p.x, p.z) - SKIM) / 45, 0, 1), pace = 0.42 + 0.58 * low; // slower and finer near the ground
     const push = clamp((Math.hypot(ahead, side) - 0.6) / 0.4, 0, 1), boost = 1 + push * push * (3 - 2 * push); // the last of the stick doubles the speed; below that it stays fine
     const go = ahead * (ahead > 0 ? 72 : 46) * pace * boost, slip = side * 46 * pace * boost;
     wish.set(-sin * go + cos * slip, rise * 40 * (0.45 + 0.55 * low), -cos * go - sin * slip);
@@ -4308,8 +4335,10 @@ async function start(saved) {
     uniforms.uDrift.value = drift + heaven.drift();
     const moving = flying || controls.update() || gimbal.busy;
     if (!flying) camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z) - 0.8);
-    laser.aim(); if (orbit) laser.dot.visible = false; bumps.frame();
-    drawLayers();
+    headset.through(() => {
+      laser.aim(); if (orbit) laser.dot.visible = false; bumps.frame();
+      drawLayers();
+    });
     tracer.end();
     if (!paused || moving || flying) draw();
   }

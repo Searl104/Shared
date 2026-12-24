@@ -15,7 +15,7 @@
     facing.z += ((calm.matches ? 0 : -side * 0.20 - turn * (0.10 + 0.22 * Math.max(ahead, 0))) - facing.z) * ease(3.5, dt);
 
     // Momentum lags the nose a little, so turns drift the way a drone's do.
-    const nose = orbit && was > 1.5 ? Math.atan2(p.x - orbit.at.x, p.z - orbit.at.z) : facing.y, sin = Math.sin(nose), cos = Math.cos(nose), low = clamp((p.y - under(p.x, p.z) - SKIM) / 45, 0, 1), pace = 0.42 + 0.58 * low; // slower and finer near the ground
+    const nose = orbit && was > 1.5 ? Math.atan2(p.x - orbit.at.x, p.z - orbit.at.z) : facing.y + headset.yaw, sin = Math.sin(nose), cos = Math.cos(nose), low = clamp((p.y - under(p.x, p.z) - SKIM) / 45, 0, 1), pace = 0.42 + 0.58 * low; // slower and finer near the ground
     const push = clamp((Math.hypot(ahead, side) - 0.6) / 0.4, 0, 1), boost = 1 + push * push * (3 - 2 * push); // the last of the stick doubles the speed; below that it stays fine
     const go = ahead * (ahead > 0 ? 72 : 46) * pace * boost, slip = side * 46 * pace * boost;
     wish.set(-sin * go + cos * slip, rise * 40 * (0.45 + 0.55 * low), -cos * go - sin * slip);

@@ -42,7 +42,7 @@
     g.toPitch = clamp((g.toPitch ?? g.pitch) + up * turn, DOWN, UP);
     g.busy = true; draw();
   }
-  function lens(times) { if (headset.on) return; // a headset's lenses are what they are
+  function lens(times) { if (headset.on) return headset.grow(times ** 0.4); // a headset's lenses are what they are: there it makes us bigger or smaller
     gimbal.toZoom = clamp(gimbal.toZoom * times, 1, 5); gimbal.busy = true; draw(); }
   function center() {
     const g = gimbal; if (orbit) freed();
@@ -54,9 +54,9 @@
   function lockOn() {
     if (orbit) { freed(); return; }
     if (walking) return;
-    const met = laser.cast({ view: [0, 0] });
+    const met = headset.through(() => laser.cast({ view: [0, 0] }));
     if (!met.point) return; // only sky there
-    takeOff(); gimbal.spin = 0; orbit = { at: new THREE.Vector3(...met.point), t: 0 };
+    takeOff(); headset.face(); gimbal.spin = 0; orbit = { at: new THREE.Vector3(...met.point), t: 0 };
     $('lock').setAttribute('aria-pressed', 'true'); draw(); // no words: they would bring the controls up
   }
   function freed() { if (!orbit) return; orbit = null; facing.x = gimbal.pitch; $('lock').setAttribute('aria-pressed', 'false'); draw(); } // the view stays as it was

@@ -31,8 +31,10 @@
     uniforms.uDrift.value = drift + heaven.drift();
     const moving = flying || controls.update() || gimbal.busy;
     if (!flying) camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z) - 0.8);
-    laser.aim(); if (orbit) laser.dot.visible = false; bumps.frame();
-    drawLayers();
+    headset.through(() => {
+      laser.aim(); if (orbit) laser.dot.visible = false; bumps.frame();
+      drawLayers();
+    });
     tracer.end();
     if (!paused || moving || flying) draw();
   }

@@ -2,7 +2,9 @@
 
 Shows the island in a VR headset through the browser's WebXR. Made with the Valve Index in mind: its outward-turned lenses, its refresh rates (80 to 144 Hz) and its controllers.
 
-**It is an untracked viewport for now.** Each eye gets its own picture, so there is depth and true size (5 units to the metre), but the view is steered as on a screen. Turning your head does not turn the view, and the controllers' positions are not read. A view that moves without your head can make you queasy: start on foot or standing still, and keep turns short.
+Your head is tracked: turn, lean and crouch, and the view follows. Flying and walking go toward wherever you look. The view always stays level, whatever the drone does. The controllers' positions are not used yet, only their buttons and sticks. A view that moves without you can make you queasy: start on foot, and keep stick turns short.
+
+**Your size.** At 100% the island is at its true scale, five units to the metre, and you are 1.62 m tall to the eyes. That felt too big, so it starts at 70%: eyes closer together and nearer the ground, so everything stands about 1.4 times larger round you. Change it with the bumpers, with A and B on the left Index controller, or with "Your size in the headset" under Controls. It is remembered.
 
 ## Try it on a PC
 1. Start SteamVR with the Index connected, and make SteamVR the OpenXR runtime (SteamVR, Settings, OpenXR).
@@ -17,10 +19,10 @@ Shows the island in a VR headset through the browser's WebXR. Made with the Valv
 The Claude artifact does not offer the button if the app around it keeps WebXR from the page.
 
 ## Steering
-An ordinary game controller works as usual, but for zoom. Without one, the Index controllers do the same job: left stick moves, right stick turns and climbs, triggers tilt (on foot: right runs, left hurries time in the ring), right A locks the view or jumps, right B pauses, right stick press walks or flies, left stick press resets the view.
+An ordinary game controller works as usual, but the triggers no longer tilt the view, and the bumpers change your size instead of zooming. Without one, the Index controllers do the same job: left stick moves, right stick turns and climbs, on foot the right trigger runs and the left hurries time in the ring, right A locks the view or jumps, right B pauses, left A and B make you smaller and bigger, right stick press walks or flies, left stick press makes the way you are looking, and the height of your head, the new middle.
 
 ## How it is built
-`engine/xr/headset.js` runs the session and hangs two eyes from the island's one camera. The session asks for the `viewer` space, which moves with the head: that is what makes it untracked. For tracking, ask for `local-floor` instead and move the camera by the head's pose.
+`engine/xr/headset.js` runs the session and hangs two eyes from the island's one camera. The drone or walker is the body. Just before a frame is aimed and drawn, `headset.through` moves the camera to where the head is within that body, and puts it back after, so flying and walking never see the difference.
 Shadows and culling are done once for both eyes; the sea's reflection and the picture once for each. Sharpness follows the headset's own refresh rate, down to half, where the browser can scale the picture.
 
-Check it without a headset: `node dev-tools/checks/headset.js picture.png`. It has not yet been tried on a real one.
+Check it without a headset: `node dev-tools/checks/headset.js picture.png`.

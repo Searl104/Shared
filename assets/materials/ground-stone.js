@@ -1,7 +1,7 @@
 const groundVertex = '\n#ifdef HEAPED\nattribute float aHeap; varying float vHeap; varying vec3 vUp;\n#endif\nvarying vec3 vWorld; void main() {\n#ifdef HEAPED\nvHeap = aHeap; vUp = normal;\n#endif\nvWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }';
 const groundFragment = /* glsl */`
   precision highp float;
-  uniform sampler2D uPaint, uShade, uDetail, uGrain;
+  uniform sampler2D uPaint, uShade, uDetail, uGrain, uBump;
   uniform float uTime, uShore;
   uniform sampler2D uBend; // how far round the shore each spot is, as a point on a circle
   varying vec3 vWorld;
@@ -10,10 +10,10 @@ const groundFragment = /* glsl */`
   ${SOLID}
   ${SHADOWS}
   // Lay a texture along the shore: its width runs round the coast, its height runs inland. It fits a whole number of times, so the ends join.
-  float bent(vec3 at, vec3 ax, vec3 ay, vec2 size, vec2 nudge) {
+  vec4 bent(sampler2D sheet, vec3 at, vec3 ax, vec3 ay, vec2 size, vec2 nudge) {
     float times = floor(uShore / size.x + 0.5), turn = times / 6.28318 / max(dot(at.xy, at.xy), 1e-4);
     vec2 uv = vec2(atan(at.y, at.x) / 6.28318 * times, at.z / size.y) + nudge;
-    return textureGrad(uGrain, uv, vec2((at.x * ax.y - at.y * ax.x) * turn, ax.z / size.y), vec2((at.x * ay.y - at.y * ay.x) * turn, ay.z / size.y)).g - 0.5;
+    return textureGrad(sheet, uv, vec2((at.x * ax.y - at.y * ax.x) * turn, ax.z / size.y), vec2((at.x * ay.y - at.y * ay.x) * turn, ay.z / size.y));
   }
   #ifdef HEAPED
     varying float vHeap; varying vec3 vUp;
@@ -32,15 +32,15 @@ const groundFragment = /* glsl */`
     vec4 paint = texture2D(uPaint, vWorld.xz / ${2 * HALF}.0 + 0.5);
     vec3 dark = texture2D(uShade, vWorld.xz / ${2 * HALF}.0 + 0.5).rgb;
     // Land turned from the sun looks the same either way, so it never asks.
-    vec3 light_ = vec3(0.6);
-    if (uHour.w > 0.999) { if (vWorld.y > -6.0 && paint.r - dark.r > 0.015) paint.rgb = mix(dark, paint.rgb, sunAt(vWorld, vec3(0.0, 0.30, 0.0))); }
+    vec3 light_ = vec3(0.6); float shone = 1.0; // and how much of the sun reaches it
+    if (uHour.w > 0.999) { if (vWorld.y > -6.0 && paint.r - dark.r > 0.015) { shone = sunAt(vWorld, vec3(0.0, 0.30, 0.0)); paint.rgb = mix(dark, paint.rgb, shone); } }
     else {
       vec2 at_ = vWorld.xz / ${SPAN}.0 + 0.5; float e_ = 1.6 / ${SPAN}.0; // which way the ground leans
       vec3 lean_ = normalize(vec3(textureLod(uLand, at_ - vec2(e_, 0.0), 0.0).r - textureLod(uLand, at_ + vec2(e_, 0.0), 0.0).r, 3.2, textureLod(uLand, at_ - vec2(0.0, e_), 0.0).r - textureLod(uLand, at_ + vec2(0.0, e_), 0.0).r));
       if (max(abs(at_.x - 0.5), abs(at_.y - 0.5)) > 0.49) lean_ = vec3(0.0, 1.0, 0.0);
       float l_ = dot(dark, vec3(0.3, 0.59, 0.11)); vec3 raw = -log(max(1.0 - ((dark - l_) / 1.12 + l_), 0.02)) / 1.3; // the shade painting, taken back to plain light
       vec3 stuff = raw / (mix(vec3(0.34, 0.33, 0.40), vec3(0.60, 0.67, 0.78), lean_.y * 0.5 + 0.5) + 0.06); // and to what the ground is made of
-      float face_ = clamp(dot(lean_, SUN), 0.0, 1.0), sun_ = vWorld.y > -6.0 && face_ > 0.0 ? sunAt(vWorld, vec3(0.0, 0.30, 0.0)) : 1.0; face_ = mix(face_, sqrt(face_), 0.16);
+      float face_ = clamp(dot(lean_, SUN), 0.0, 1.0), sun_ = vWorld.y > -6.0 && face_ > 0.0 ? sunAt(vWorld, vec3(0.0, 0.30, 0.0)) : 1.0; face_ = mix(face_, sqrt(face_), 0.16); shone = sun_ * smoothstep(0.0, 0.05, face_);
       light_ = skylight(lean_) + SUNLIGHT * face_ * sun_;
       vec3 live = develop(raw * uAmb + stuff * SUNLIGHT * face_ * sun_);
       paint.rgb = uHour.w > 0.001 ? mix(live, mix(dark, paint.rgb, sun_), uHour.w) : live;
@@ -117,10 +117,10 @@ const groundFragment = /* glsl */`
       float plates = texture2D(uGrain, vWorld.xz / 26.0).r - 0.5;
       vec2 px = dFdx(vWorld.xz), py = dFdy(vWorld.xz);
       sand *= near * smoothstep(-5.0, -2.0, vWorld.y) * (1.0 - smoothstep(6.0, 8.5, vWorld.y)); // the beach and its shallows, not the deep
-      float ripples = 0.0;
+      float ripples = 0.0; vec3 here, east, south, across, down; // where round the shore we are, and how that changes over the ground and over the screen
       if (sand > 0.01) { // only sand pays for the bending
-        vec3 here = bendAt(vWorld.xz), across = bendAt(vWorld.xz + px) - here, down = bendAt(vWorld.xz + py) - here;
-        ripples = bent(here, across, down, vec2(58.0, 30.0), vec2(0.0)) + bent(here, across, down, vec2(37.0, 17.0), vec2(0.37, 0.61)) * 0.6;
+        here = bendAt(vWorld.xz); east = (bendAt(vWorld.xz + vec2(6.0, 0.0)) - here) / 6.0; south = (bendAt(vWorld.xz + vec2(0.0, 6.0)) - here) / 6.0; across = east * px.x + south * px.y; down = east * py.x + south * py.y;
+        ripples = bent(uGrain, here, across, down, vec2(58.0, 30.0), vec2(0.0)).g - 0.5 + (bent(uGrain, here, across, down, vec2(37.0, 17.0), vec2(0.37, 0.61)).g - 0.5) * 0.6;
         ripples *= smoothstep(0.90, 0.985, length(here.xy));
       }
       c *= 1.0 + (blades * turf * 0.75 + plates * stone * 1.7) * near + ripples * sand * 2.1 + (mix(wide.g, wide.r, turf) - 0.5) * 0.30;
@@ -138,6 +138,21 @@ const groundFragment = /* glsl */`
         if (turf < 0.97) grit = textureLod(uDetail, q * 0.27, log2(max(length(px), length(py)) * 0.27 * 256.0)).g + textureLod(uDetail, q.yx * 0.67, log2(max(length(px), length(py)) * 0.67 * 256.0)).g - 1.0;
         c *= max(1.0 + mix(grit * 0.75, blade * 1.25, turf) * reach, 0.25);
       }
+      // Micro-bumps on sand, bare rock and trodden earth. The paint has its light in it already, so a bump only makes it brighter where it leans to the sun and darker where it leans away.
+      vec2 lean = vec2(0.0); float rough_ = max(max(sand, stone), bare * 0.6) * (1.0 - puddle) * (1.0 - shingle), off_ = length(vWorld - cameraPosition), feel = (1.0 - smoothstep(45.0, 170.0, off_)) * rough_;
+      if (feel > 0.01) {
+        float close = 1.0 - smoothstep(12.0, 42.0, off_); // finer grains by our feet
+        if (sand > max(stone, 0.01)) { // sand is combed along the shore, like the ripples painted on it
+          vec2 up_ = normalize(vec2(east.z, south.z) + 1e-6), round_ = vec2(-up_.y, up_.x); round_ *= sign(dot(round_, vec2(here.x * east.y - here.y * east.x, here.x * south.y - here.y * south.x)) + 1e-9);
+          vec2 b = bent(uBump, here, across, down, vec2(23.0, 12.0), vec2(0.0)).ba * 2.0 - 1.0;
+          lean = (round_ * b.x + up_ * b.y) * 0.45;
+        } else {
+          lean = textureGrad(uBump, vWorld.xz / 13.0, px / 13.0, py / 13.0).rg * 2.0 - 1.0; mat2 spin = mat2(0.80, 0.60, -0.60, 0.80);
+          if (close > 0.0) lean += ((textureGrad(uBump, spin * vWorld.xz / 3.7, spin * px / 3.7, spin * py / 3.7).rg * 2.0 - 1.0) * spin) * 0.6 * close;
+          lean *= 0.42;
+        }
+        lean *= feel; c *= 1.0 + clamp(dot(lean, SUN.xz) * 1.5 / max(SUN.y, 0.35), -0.40, 0.55) * shone;
+      }
       // Wind crossing the meadow, and cloud shadow crossing the land.
       float gust = texture2D(uDetail, vWorld.xz / 240.0 - vec2(3.0, 1.0) * uTime / ${LOOP}.0).b;
       c += c * vec3(0.55, 0.50, 0.20) * smoothstep(0.54, 0.78, gust) * turf;
@@ -146,6 +161,7 @@ const groundFragment = /* glsl */`
       float wet = max(sandy * 0.85, stone * 0.60) + turf * 0.16 + bare * 0.10 + trod * 0.16 + puddle * 1.1 + shingle * stones_.b * 0.75;
       vec3 up = normalize(cross(dFdy(vWorld), dFdx(vWorld))); // the slope itself, roughened a little
       up = normalize(up * sign(up.y + 1e-4) + vec3((wide.r - 0.5) * 0.30 + blades * 0.10, 0.0, (wide.g - 0.5) * 0.30));
+      up = normalize(up + vec3(lean.x, 0.0, lean.y) * 0.6);
       up = normalize(mix(up, vec3(0.0, 1.0, 0.0), puddle * 0.9));
       if (shingle > 0.0) up = normalize(mix(up, vec3(stones_.r - 0.5, 0.6, stones_.g - 0.5), shingle));
       c += sheen(normalize(vWorld - cameraPosition), up, 0.35 + 0.65 * smoothstep(0.10, 0.45, dot(paint.rgb, vec3(0.6, 0.5, -0.4)))) * wet;
@@ -177,7 +193,7 @@ const stoneVertex = /* glsl */`
 // SIGNED: with the calendar's signs. None of these: everything carved, woven or bound.
 const stoneFragment = /* glsl */`
   precision highp float;
-  uniform sampler2D uPaint, uShade, uDetail, uGrain, uCaps, uWrap;
+  uniform sampler2D uPaint, uShade, uDetail, uGrain, uCaps, uWrap, uBump;
   uniform vec4 uDry[32]; // the roofs, for what the film in the book gives back
   varying vec3 vWorld, vN;
   varying vec2 vStone;
@@ -371,6 +387,19 @@ const stoneFragment = /* glsl */`
       wakes = uSigns[k].w; halo_ = exp(-max(d, 0.0) * 5.5) * (1.0 - cut_);
       break;
     }
+    #endif
+    #ifndef MIRROR
+      // Micro-bumps: every face tilts a little, pit by pit, so the light finds them from wherever it stands. They lie exactly on the painted grain, and flatten as they shrink into the distance.
+      float feel = 1.0 - smoothstep(50.0, 190.0, away);
+      #ifndef ROCK
+        feel *= WHAT > 6.5 ? 0.6 : WHAT > 4.5 || (WHAT > 2.5 && WHAT < 3.5) ? 0.0 : 1.0; // not the book, the baskets or the stick
+      #endif
+      feel *= (1.0 - 0.55 * cover) * (1.0 - pool);
+      if (feel > 0.01) {
+        vec2 lean = texture2D(uBump, on / 8.0 + vStone.x).rg * 2.0 - 1.0; float close = 1.0 - smoothstep(12.0, 48.0, away);
+        if (close > 0.0) lean += ((texture2D(uBump, mat2(0.80, 0.60, -0.60, 0.80) * on / 2.6 + 0.4).rg * 2.0 - 1.0) * mat2(0.80, 0.60, -0.60, 0.80)) * 0.7 * close; // finer, for when we stand before it
+        N = normalize(N + (along * lean.x + across * lean.y) * feel * 0.8);
+      }
     #endif
     float open = smoothstep(-0.5, 5.0, up);
     c *= 0.82; // wet

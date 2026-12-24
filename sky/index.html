@@ -47,7 +47,7 @@ h2{margin:14px 0 4px;font:700 22px/1.1 Alegreya,Georgia,serif}
     <g id="ring"></g><g id="bodies"></g>
   </svg><p id="how" hidden>Drag to turn, pinch to zoom, double-tap to reset.</p></div>
   <div>
-    <h1 id="when">Day 1, sunrise</h1><p id="says"></p>
+    <h1 id="when">Day 11, sunrise</h1><p id="says"></p>
     <dl id="list"></dl>
     <div id="ahead"><label>Look ahead <span id="off"></span><input id="slide" type="range" min="0" max="12" step="0.01" value="0"></label><button id="back" hidden>Back to now</button></div>
     <h2>The twelve-day pattern</h2><div id="events"></div>
@@ -77,6 +77,7 @@ const ALL = [...EVENTS, ...FULLEST].sort((a, b) => a[0] - b[0]);
 /* ---- the clock ---- */
 let stand = null; // the orrery, once it is up
 const clock = { day: 0.0109, pace: 0, from: performance.now(), stamp: '', linked: false }; let peek = null;
+const FIRST = 1.5, counted = d => wrap(d - FIRST); // day one begins at the sunset when the moons meet, and each day runs from sunset to sunset; the sky's own reckoning starts at a sunrise before it
 const wrap = d => ((d % 12) + 12) % 12, live = () => wrap(clock.day + clock.pace * (performance.now() - clock.from) / 1000), shown = () => wrap(live() + (peek ?? 0));
 function hear(sky) { // the island speaks: { day, pace, time }
   if (!sky || !Number.isFinite(sky.day) || !Number.isFinite(sky.pace) || typeof sky.time !== 'string' || sky.time === clock.stamp) { if (clock.linked) say(); return; }
@@ -91,9 +92,10 @@ function say() {
 
 /* ---- the picture ---- */
 const NS = 'http://www.w3.org/2000/svg', add = (to, tag, set, text) => { const e = document.createElementNS(NS, tag); for (const k in set) e.setAttribute(k, set[k]); if (text) e.textContent = text; to.append(e); return e; };
-const spot = (d, r) => { const a = d / 12 * FULL; return [200 + Math.sin(a) * r, 200 - Math.cos(a) * r]; }, arc = (a, b, r) => `M${spot(a, r)}A${r} ${r} 0 0 1 ${spot(b, r)}`;
+const spot = (d, r) => { const a = (counted(d) + 3) / 12 * FULL; // the calendar starts where the sun sets
+  return [200 + Math.sin(a) * r, 200 - Math.cos(a) * r]; }, arc = (a, b, r) => `M${spot(a, r)}A${r} ${r} 0 0 1 ${spot(b, r)}`;
 add($('ring'), 'circle', { cx: 200, cy: 200, r: 170, fill: 'none', stroke: '#1b4146', 'stroke-width': 9 });
-for (let d = 0; d < 12; d++) { const [x, y] = spot(d, 165), [u, v] = spot(d, 175), [p, q] = spot(d + 0.5, 188); add($('ring'), 'path', { d: `M${x} ${y}L${u} ${v}`, stroke: '#a9c2bd' }); add($('ring'), 'text', { x: p, y: q + 4.5, class: 'day' }, String(d + 1)); }
+for (let d = 0; d < 12; d++) { const [x, y] = spot(d + FIRST, d ? 165 : 160), [u, v] = spot(d + FIRST, d ? 175 : 180), [p, q] = spot(d + FIRST + 0.5, 188); add($('ring'), 'path', { d: `M${x} ${y}L${u} ${v}`, stroke: d ? '#a9c2bd' : '#ffe08a', 'stroke-width': d ? 1 : 2.5 }); add($('ring'), 'text', { x: p, y: q + 4.5, class: 'day' }, String(d + 1)); }
 EVENTS.forEach(([a, b]) => add($('ring'), 'path', { d: arc(a, b, 170), fill: 'none', stroke: '#ffe08a', 'stroke-width': 9 }));
 FULLEST.forEach(([a, b, , , great]) => { const [x, y] = spot((a + b) / 2, 170); add($('ring'), 'circle', { cx: x, cy: y, r: great ? 5 : 3.8, fill: '#ccd3dc', stroke: '#0a1f22', 'stroke-width': 1 }); });
 const hand = add($('ring'), 'circle', { r: 7, fill: '#fff', stroke: '#0f2a2e', 'stroke-width': 2 });
@@ -120,13 +122,13 @@ function draw() {
   const hidden = h > 0 && (g0 < small.size + SUNWIDE || g1 < great.size + SUNWIDE), light = ramp(-0.34, 0.12, h) * (hidden ? 0.35 : 1), low = (1 - ramp(0.05, 0.45, Math.abs(h))) * (hidden ? 0 : 1);
   $('air').setAttribute('fill', `rgb(${mix(mix([22, 30, 58], [96, 160, 190], light), [205, 128, 98], low * 0.75)})`); $('stars').setAttribute('opacity', 1 - ramp(-0.25, 0.05, h) * (hidden ? 0.3 : 1));
   const [x, y] = spot(day, 170); hand.setAttribute('cx', x); hand.setAttribute('cy', y);
-  put($('when'), `Day ${Math.floor(day) + 1}, ${HOURS.find(([to]) => day % 1 < to)[1]}`);
+  put($('when'), `Day ${Math.floor(counted(day)) + 1}, ${HOURS.find(([to]) => day % 1 < to)[1]}`);
   const lit = g => (1 - Math.cos(g)) / 2, up = [small, great].filter(m => m.at[1] > 0).length, on = ALL.find(([a, b]) => day >= a && day <= b);
   put($('says'), on ? `${on[2]}. ${on[3]}` : h > 0 ? (up === 2 ? 'Both moons are up with the sun.' : up ? 'One moon is up with the sun.' : 'The sun has the sky to itself.') : up === 2 ? 'Both moons are in the night sky.' : up ? `Only the ${small.at[1] > 0 ? 'lesser' : 'greater'} moon is up tonight.` : 'No moon is up. Only stars.');
   put(rows[0], hidden ? `${high(sun)}, eclipsed` : high(sun)); put(rows[1], `${high(small.at)}, ${phase(lit(g0), small.behind < Math.PI)}`); put(rows[2], `${high(great.at)}, ${phase(lit(g1), great.behind < Math.PI)}`);
   if (stand) stand.set({ day, bodies: [{ at: sun, square: pole }, small, great], eclipse: h > 0 ? Math.max(1 - ramp(small.size + SUNWIDE, small.size + 0.10, g0), 1 - ramp(great.size + SUNWIDE, great.size + 0.10, g1)) * 0.9 : 0, glows: EVENTS.map(([a, b]) => ramp(a - 0.6, a, day) * (1 - ramp(b, b + 0.08, day))) });
   const now = live(), wait = ALL.map(([a, b]) => now >= a && now <= b ? 0 : wrap(a - now)), next = wait.indexOf(Math.min(...wait));
-  keys.forEach(({ k, s, silver }, i) => { k.className = (!wait[i] ? 'next now' : i === next ? 'next' : '') + silver; put(s, wait[i] ? `day ${Math.floor(ALL[i][0]) + 1}, in ${span(wait[i] * DAY)}` : 'now'); });
+  keys.forEach(({ k, s, silver }, i) => { k.className = (!wait[i] ? 'next now' : i === next ? 'next' : '') + silver; put(s, wait[i] ? `day ${Math.floor(counted(ALL[i][0])) + 1}, in ${span(wait[i] * DAY)}` : 'now'); });
   put($('off'), peek ? `${peek.toFixed(1)} days, ${span(peek * DAY)}` : ''); $('back').hidden = !peek;
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)'); let going = 0;
@@ -139,7 +141,7 @@ $('slide').oninput = e => look(+e.target.value); $('back').onclick = () => glide
 let last = 0; const tick = t => { if (t - last > (clock.pace > 3 / DAY ? 30 : 400)) { last = t; draw(); } requestAnimationFrame(tick); }; draw(); requestAnimationFrame(tick);
 (async () => { // the flat dial stands in until the orrery is ready, or where it can't be drawn
   const [THREE, { orrery }] = await Promise.all([import('../island/three/three.module.js'), import('./orrery.js')]); $('orrery').hidden = false;
-  try { stand = orrery(THREE, $('orrery'), { rise, across, pole, events: EVENTS, silver: FULLEST }); } catch (e) { $('orrery').hidden = true; throw e; }
+  try { stand = orrery(THREE, $('orrery'), { rise, across, pole, events: EVENTS, silver: FULLEST, first: FIRST }); } catch (e) { $('orrery').hidden = true; throw e; }
   $('dial').style.display = 'none'; $('how').hidden = false; $('orrery').addEventListener('webglcontextlost', () => { stand = null; $('orrery').hidden = $('how').hidden = true; $('dial').style.display = ''; }); draw();
 })().catch(e => console.warn('The orrery could not be drawn, so the dial stays.', e));
 

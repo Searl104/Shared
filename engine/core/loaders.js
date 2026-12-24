@@ -89,24 +89,24 @@ async function loadCaps(THREE) {
   map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 4; map.needsUpdate = true;
   return map;
 }
-async function loadGrain(THREE) {
+async function loadGrain(THREE, from = GRAIN, rows = 3) { // grey sheets one above another, each into a channel of its own
   const N = 512, image = new Image(), data = new Uint8Array(N * N * 4).fill(128);
   const map = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
   try {
-    image.src = GRAIN;
+    image.src = from;
     await image.decode();
     const flat = document.createElement('canvas');
-    flat.width = N; flat.height = N * 3;
+    flat.width = N; flat.height = N * rows;
     const pen = flat.getContext('2d', { willReadFrequently: true });
     pen.drawImage(image, 0, 0);
-    const seen = pen.getImageData(0, 0, N, N * 3).data;
-    for (let k = 0; k < N * N; k++) for (let row = 0; row < 3; row++) data[k * 4 + row] = seen[(k + row * N * N) * 4];
+    const seen = pen.getImageData(0, 0, N, N * rows).data;
+    for (let k = 0; k < N * N; k++) for (let row = 0; row < rows; row++) data[k * 4 + row] = seen[(k + row * N * N) * 4];
   } catch { /* the paint alone still looks right */ }
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.generateMipmaps = true;
-  map.anisotropy = 4;
+  map.anisotropy = rows > 3 ? 2 : 4;
   map.needsUpdate = true;
   return map;
 }

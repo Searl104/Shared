@@ -11,6 +11,7 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 | `DAIS`, `CAPS` | `stones/dais/` | `dais.py` | `pack-dais.py` |
 | `WRAP` | `stones/dais/plinth.glb` | `dais.py` | `wrap.py` |
 | `GRAIN` | `textures/maps/` | hypbr | `grain.py` |
+| `BUMP` | `textures/maps/` | hypbr | `bump.py`, then move `bump.js` to `assets/data/` |
 
 - `.sculta` files are the editable models; `.glb` files are the same shapes, exported.
 - Run each script from its own folder. Packing needs Python with numpy and Pillow, and writes a `.js` file to copy into `assets/data/`. Then run `python3 dev-tools/build.py`.

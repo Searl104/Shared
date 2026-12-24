@@ -1,3 +1,5 @@
+/* The twelve days are counted from the sunset when the two moons meet: that is where day one begins, and each day runs from sunset to sunset. The sky itself reckons from a sunrise, FIRST days earlier, and so do the times below. */
+const FIRST = 1.5;
 /* What comes round every twelve days, in days: when its sign on the ring wakes, when it begins and when it ends.
    In order: the Twin Lanterns, the Meeting, the Crown, the Starwatch, the Long Shadow, the Lesser's Reign. */
 const COMING = [[1, 1.577, 1.635], [4, 4.369, 4.432], [4.50, 4.675, 4.91], [7, 7.17, 7.231], [7.42, 7.51, 7.908], [10, 10.369, 10.432]], AWAY = 0.08, STAND = 0.25, CLIMB = 0.08; // how long a sign takes to die down after; how long its column stands at full height, and how long it takes to climb or sink

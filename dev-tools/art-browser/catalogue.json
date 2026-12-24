@@ -42,6 +42,7 @@
 {"id": "model-rocks-worn", "name": "Worn, joined", "group": "Earlier versions", "use": "Its columns joined into one shape; the island uses separate ones", "spread": false, "file": "assets/sources/stones/rocks/worn.glb", "bytes": 8132, "recipe": "assets/sources/stones/rocks/worn.sculta", "triangles": 120}
 ],
 "textures": [
+{"id": "texture-bump", "name": "Stone and sand bumps", "group": "On the island", "use": "Slopes that tilt the light: basalt across and down, then sand across and down", "tiles": false, "maps": [{"name": "Picture", "file": "assets/sources/textures/packed/bump.webp", "bytes": 55758, "size": [512, 2048]}]},
 {"id": "texture-grain", "name": "Stone and sand grain", "group": "On the island", "use": "Three greyscale swatches in one: basalt relief, sand relief and basalt face", "tiles": false, "maps": [{"name": "Picture", "file": "assets/sources/textures/packed/grain.webp", "bytes": 61490, "size": [512, 1536]}]},
 {"id": "texture-lectern-wrap", "name": "Lectern wrap", "group": "On the island", "use": "Painted to fit the lectern", "tiles": false, "maps": [{"name": "Picture", "file": "assets/sources/textures/packed/lectern-wrap.webp", "bytes": 35388, "size": [1024, 768]}]},
 {"id": "texture-caps", "name": "Platform tops", "group": "On the island", "use": "Column tops, with their puddles below", "tiles": false, "maps": [{"name": "Picture", "file": "assets/sources/textures/packed/caps.webp", "bytes": 10698, "size": [512, 512]}]},

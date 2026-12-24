@@ -1,7 +1,7 @@
 /* The orrery: the island in the middle, and the sun and moons running round it, each on a fixed hoop of its own: a true circle with the island at its centre.
    The moons' hoops are tilted to the sun's, and cross it where they eclipse it. Two pins hold each hoop to the flat ring.
    That ring is the horizon, and the twelve-day calendar is written on it. What stands above the ring is up. */
-export function orrery(THREE, canvas, { rise, across, pole, events, silver = [] }) {
+export function orrery(THREE, canvas, { rise, across, pole, events, silver = [], first = 0 }) {
   const V = a => new THREE.Vector3(...a), RISE = V(rise), ACROSS = V(across), POLE = V(pole), UP = V([0, 1, 0]), FULL = Math.PI * 2;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(28, 1, 1, 120);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -25,15 +25,16 @@ export function orrery(THREE, canvas, { rise, across, pole, events, silver = [] 
   rod(V([0, -RIM, 0]), V([0, -0.9, 0]), 0.07, brass); // and a slim post for the island
 
   // The horizon ring, engraved.
-  const IN = 5.48, OUT = 6.6, S = 2048, page = document.createElement('canvas'); page.width = page.height = S; const angle = d => Math.atan2(RISE.z, RISE.x) + d / 12 * FULL, engraving = new THREE.CanvasTexture(page); engraving.colorSpace = THREE.SRGBColorSpace; engraving.anisotropy = 8;
+  const IN = 5.48, OUT = 6.6, S = 2048, page = document.createElement('canvas'); page.width = page.height = S; const DAWN = Math.atan2(RISE.z, RISE.x), angle = d => DAWN + (d - first + 6) / 12 * FULL, // the calendar starts where the sun sets
+    engraving = new THREE.CanvasTexture(page); engraving.colorSpace = THREE.SRGBColorSpace; engraving.anisotropy = 8;
   function engrave() {
     const g = page.getContext('2d'), k = S / 2 / OUT, mid = S / 2; g.fillStyle = '#17383d'; g.fillRect(0, 0, S, S); g.textAlign = 'center'; g.textBaseline = 'middle';
     const hoop = (r, wide, color, a = 0, b = FULL) => { g.beginPath(); g.arc(mid, mid, r * k, a, b); g.lineWidth = wide * k; g.strokeStyle = color; g.stroke(); };
     hoop(5.97, 0.022, '#c9a262'); events.forEach(([a, b]) => hoop(6.45, 0.17, '#ffd977', angle(a), angle(b))); hoop(6.35, 0.022, '#c9a262'); hoop(6.56, 0.03, '#c9a262');
     const write = (text, a, r, size, color) => { g.save(); g.translate(mid + Math.cos(a) * r * k, mid + Math.sin(a) * r * k); g.rotate(a - Math.PI / 2); g.font = `700 ${size * k}px 'Alegreya Sans', system-ui, sans-serif`; g.fillStyle = color; g.fillText(text, 0, 0); g.restore(); };
-    for (let d = 0; d < 48; d++) { const a = angle(d / 4), long = d % 4 ? 6.44 : 5.97; g.beginPath(); g.moveTo(mid + Math.cos(a) * long * k, mid + Math.sin(a) * long * k); g.lineTo(mid + Math.cos(a) * 6.56 * k, mid + Math.sin(a) * 6.56 * k); g.lineWidth = 0.02 * k; g.strokeStyle = '#c9a262'; g.stroke(); }
-    for (let d = 0; d < 12; d++) write(String(d + 1), angle(d + 0.5), 6.16, 0.48, '#f1f5ee');
-    write('SUNRISE', angle(0), 5.74, 0.27, '#ffe08a'); write('SUNSET', angle(6), 5.74, 0.27, '#ffe08a'); engraving.needsUpdate = true;
+    for (let d = 0; d < 48; d++) { const a = angle(first + d / 4), long = d % 4 ? 6.44 : d ? 5.97 : 5.55; g.beginPath(); g.moveTo(mid + Math.cos(a) * long * k, mid + Math.sin(a) * long * k); g.lineTo(mid + Math.cos(a) * 6.56 * k, mid + Math.sin(a) * 6.56 * k); g.lineWidth = (d ? 0.02 : 0.055) * k; g.strokeStyle = d ? '#c9a262' : '#ffe08a'; g.stroke(); }
+    for (let d = 0; d < 12; d++) write(String(d + 1), angle(first + d + 0.5), 6.16, 0.48, '#f1f5ee');
+    write('SUNRISE', DAWN, 5.74, 0.27, '#ffe08a'); write('SUNSET', DAWN + 0.29 + FULL / 2, 5.74, 0.27, '#ffe08a'); engraving.needsUpdate = true;
   }
   engrave(); document.fonts?.load?.("700 40px 'Alegreya Sans'").then(() => { engrave(); names(); show(); }, () => {});
   const face = put(new THREE.RingGeometry(IN, OUT, 128).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: engraving, roughness: 0.55, metalness: 0.15 })); face.position.y = 0.05; { const p = face.geometry.attributes.position, uv = face.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / OUT / 2 + 0.5, 0.5 - p.getZ(i) / OUT / 2); }

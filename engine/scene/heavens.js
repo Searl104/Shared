@@ -60,6 +60,7 @@
       const next = api.turn + api.rate * dt * (api.fast ? 1 - 0.85 * api.small : 1); if (next >= FULL) api.days++; api.set(next); api.due = (api.due ?? 0) + dt; if (api.fast || api.due > 0.099) { api.due = 0; api.shine(api.fast, api.fast); }
       else if (farDue && (api.wide = (api.wide ?? 0) + dt) > 0.4) { api.wide = 0; castFar(); farDue = false; }
     };
+    Object.defineProperty(api, 'count', { get: () => (api.today - FIRST + 12) % 12 }); // the same as the island counts it, from the sunset when the moons meet: under 1 is day one
     Object.defineProperty(api, 'today', { get: () => (api.days + api.turn / FULL) % 12 }); // which day of the twelve, and how far through it
     api.drift = () => { const t = api.turn - DAWN; return -t; }; // the clouds go round with the light that paints them
     api.set(DAWN); cast.copy(key); return api;

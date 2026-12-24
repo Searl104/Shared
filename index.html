@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shared</title>
+<meta name="description" content="Things to open: a hand-painted 3D island, and more.">
+<meta name="theme-color" content="#0f1216">
+<meta name="color-scheme" content="dark">
+<meta property="og:image" content="https://searl104.github.io/Shared/pictures/island.jpg">
+<style>
+  :root { --ground: #0f1216; --stone: #1a1f25; --edge: #2b323b; --text: #ece7dd; --quiet: #a3a9b1; --sun: #f2b866; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--text); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: max(28px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
+  main { max-width: 960px; margin: 0 auto; }
+  h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 600; line-height: 1.15; margin: 0; text-wrap: balance; }
+  h1 { font-size: 1.5rem; margin-bottom: 18px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  a { display: block; color: inherit; text-decoration: none; background: var(--stone); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; transition: border-color .2s; }
+  a:hover, a:focus-visible { border-color: var(--sun); }
+  a:focus-visible { outline: 2px solid var(--sun); outline-offset: 3px; }
+  img { display: block; width: 100%; object-fit: cover; }
+  p { margin: 6px 0 0; color: var(--quiet); max-width: 62ch; }
+  .words { padding: 16px 18px 18px; }
+  h2 { font-size: 1.2rem; }
+  a:hover h2, a:focus-visible h2 { color: var(--sun); }
+  .first img { height: auto; aspect-ratio: 16 / 9; }
+  .first h2 { font-size: clamp(1.7rem, 5vw, 2.3rem); }
+  .first .words { padding: 20px 22px 24px; }
+  .small a { display: grid; grid-template-columns: 132px 1fr; align-items: center; min-height: 104px; }
+  .small img { height: 100%; }
+  .small p { font-size: .95rem; margin-top: 3px; }
+  .plain a { grid-template-columns: 1fr; }
+  @media (max-width: 460px) { .small a { grid-template-columns: 104px 1fr; } .plain a { grid-template-columns: 1fr; } .small .words { padding: 13px 15px; } }
+  @media (prefers-reduced-motion: reduce) { a { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pick one to open</h1>
+  <!-- To add an item, copy one of the "small" ones below. Pictures live in pictures/. -->
+  <ul>
+    <li class="first"><a href="island/">
+      <img src="pictures/island.jpg" width="1600" height="900" alt="Sunrise over the sea between two carved basalt columns, with a path leading down to the beach">
+      <div class="words"><h2>New island</h2><p>Fly or walk a hand-painted 3D island. Stand still in the ring of stones to hurry the sun, and watch what rises from the sea.</p></div>
+    </a></li>
+    <li class="small"><a href="island/phase-1.5/">
+      <img src="pictures/island-tree.jpg" width="310" height="232" alt="A lit Christmas tree on the island's peak at sunset">
+      <div class="words"><h2>The island at Christmas</h2><p>An earlier version, with a lit tree on the peak.</p></div>
+    </a></li>
+    <li class="small plain"><a href="https://github.com/Searl104/Shared/blob/main/player.gd">
+      <div class="words"><h2>player.gd</h2><p>A Godot player script with a dodge roll, variable jump height and coyote time.</p></div>
+    </a></li>
+  </ul>
+</main>
+</body>
+</html>

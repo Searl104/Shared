@@ -18,6 +18,9 @@ Your head is tracked: turn, lean and crouch, and the view follows. Flying and wa
 
 The Claude artifact does not offer the button if the app around it keeps WebXR from the page.
 
+## The orrery beside it
+Open `http://localhost:8000/sky/` in another window of the same browser. It follows the island's sky live, in the headset too. Both must come from the same address: `localhost` and `127.0.0.1` count as different ones.
+
 ## Steering
 An ordinary game controller works as usual, but the triggers no longer tilt the view, and the bumpers change your size instead of zooming. Without one, the Index controllers do the same job: left stick moves, right stick turns and climbs, on foot the right trigger runs and the left hurries time in the ring, right A locks the view or jumps, right B pauses, left A and B make you smaller and bigger, right stick press walks or flies, left stick press makes the way you are looking, and the height of your head, the new middle.
 

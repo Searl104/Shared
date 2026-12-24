@@ -145,11 +145,20 @@ let last = 0; const tick = t => { if (t - last > (clock.pace > 3 / DAY ? 30 : 40
   $('dial').style.display = 'none'; $('how').hidden = false; $('orrery').addEventListener('webglcontextlost', () => { stand = null; $('orrery').hidden = $('how').hidden = true; $('dial').style.display = ''; }); draw();
 })().catch(e => console.warn('The orrery could not be drawn, so the dial stays.', e));
 
+/* ---- served beside the island, from one address: the island's page keeps its time in this browser once a second, and we hear it at once ---- */
+const near = !window.claude; let newest = 0, heardAt = 0;
+function overhear() {
+  let sky; try { sky = JSON.parse(localStorage.getItem('island-sky')); } catch { /* this browser keeps nothing */ } if (!sky) return;
+  const began = sky.began ?? 0; if (began < newest && performance.now() - heardAt < 5000) return; // two islands open: the newer one keeps the time
+  newest = began; heardAt = performance.now(); hear({ pace: 0, ...sky });
+}
+if (near) { $('tie').querySelector('a').href = '../island/'; $('tie').querySelector('a').target = 'island'; addEventListener('storage', e => { if (e.key === 'island-sky') overhear(); }); }
+
 /* ---- the island, asleep in a small strip, passes on its time ---- */
 let tie = null, wait = 0;
 function settle(text) { clearTimeout(wait); wait = 0; $('again').disabled = false; if (text) $('link').textContent = text; else say(); }
 async function join() { // also what Resync does: forget the last reading, wake the strip afresh and take the next one as it comes
-  $('again').disabled = true; clock.stamp = ''; look(0); clearTimeout(wait);
+  $('again').disabled = true; clock.stamp = ''; look(0); clearTimeout(wait); if (near) { overhear(); return settle(clock.linked ? '' : 'Open the island in another tab or window of this browser, and I’ll follow it.'); }
   wait = setTimeout(() => settle(clock.linked ? 'The island didn’t answer. Try again in a moment.' : ''), 12000);
   try {
     const embed = await window.claude?.use?.('embed'); if (!embed?.render) return settle();

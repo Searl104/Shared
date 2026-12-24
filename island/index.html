@@ -193,6 +193,7 @@
       <tr><th scope="row">Lock view, flying</th><td>Button above</td><td>L</td><td>A</td></tr>
       <tr><th scope="row">Walk, fly</th><td>Button above</td><td>F</td><td>Press right stick</td></tr>
       <tr><th scope="row">On foot: run</th><td>Hold Run</td><td>Hold Shift</td><td>Right trigger</td></tr>
+      <tr><th scope="row">In the stone ring: hurry time</th><td>Stand still</td><td>Stand still</td><td>Hold left trigger</td></tr>
       <tr><th scope="row">On foot: jump</th><td>Jump</td><td>Space</td><td>A</td></tr>
       <tr><th scope="row">Collisions</th><td>Button above</td><td>X</td><td>–</td></tr>
       <tr><th scope="row">Capture</th><td>Button above</td><td>C</td><td>–</td></tr>
@@ -2661,12 +2662,12 @@ async function start(saved) {
       since++; if (cast.dot(key) <= 1 - 1e-8 && (!hurry || since % 2 === 0)) { cast.copy(key); sunEye.position.copy(key).multiplyScalar(600); sunEye.lookAt(0, 0, 0); sunEye.updateMatrixWorld(); u.uNearTall.value = NEAR_H + (key.y > 0.13 ? NEAR_W * 0.9 * key.y : 0); nearAt = ''; farDue = true; }
       if (farDue && broad && (!hurry || since % 6 === 1)) { castFar(); farDue = false; }
     };
-    // Only the middle of the stone ring by the beach hurries time: within three metres of the point its columns stand round.
-    const inRing = () => { const ring = builds.stones.filter(s => s.id === 'spot-demo'), mid = k => ring.reduce((sum, s) => sum + s.m[k], 0) / ring.length; return ring.length > 2 && Math.hypot(camera.position.x - mid('x'), camera.position.z - mid('z')) < 3 * METER; };
-    api.pass = (dt, standing, calm) => { // time goes by
+    // Only the middle of the stone ring by the beach hurries time: within three metres of the point its columns stand round, or anywhere among them for the trigger.
+    const inRing = whole => { const ring = builds.stones.filter(s => s.id === 'spot-demo'), mid = k => ring.reduce((sum, s) => sum + s.m[k], 0) / ring.length; return ring.length > 2 && Math.hypot(camera.position.x - mid('x'), camera.position.z - mid('z')) < (whole ? ring.reduce((far, s) => Math.max(far, Math.hypot(s.m.x - mid('x'), s.m.z - mid('z'))), 0) : 3 * METER); };
+    api.pass = (dt, standing, calm, pull = null) => { // time goes by. With a controller, on foot, the left trigger hurries it, the harder the faster; without one, standing still does
       const moved = Math.hypot(camera.position.x - was.x, camera.position.z - was.z) > 0.15 * dt + 1e-4; was.copy(camera.position);
-      api.still = standing && !moved ? api.still + dt : 0; const run = api.still > WAIT && !calm && inRing();
-      api.rate += ((run ? FAST : SLOW) - api.rate) * (1 - Math.exp(-(run ? 1.8 : 5) * dt)); api.fast = api.rate > SLOW * 3;
+      api.still = standing && !moved ? api.still + dt : 0; const run = pull === null ? (api.still > WAIT && !calm ? 1 : 0) : pull > 0.06 ? pull : 0, hurry = run && inRing(pull !== null) ? run : 0;
+      api.rate += (Math.max(FAST * hurry, SLOW) - api.rate) * (1 - Math.exp(-(hurry ? 1.8 : 5) * dt)); api.fast = api.rate > SLOW * 3;
       const next = api.turn + api.rate * dt * (api.fast ? 1 - 0.85 * api.small : 1); if (next >= FULL) api.days++; api.set(next); api.due = (api.due ?? 0) + dt; if (api.fast || api.due > 0.099) { api.due = 0; api.shine(api.fast, api.fast); }
       else if (farDue && (api.wide = (api.wide ?? 0) + dt) > 0.4) { api.wide = 0; castFar(); farDue = false; }
     };
@@ -3500,7 +3501,7 @@ async function start(saved) {
 
   /* A game controller, where the browser and the app around it hand one over. It has to be asked each frame.
      Left stick: move. Right stick: height and turn. Triggers: tilt. Bumpers: zoom. A: lock the view on the laser's point, and let go. Left stick press: reset the view. Right stick press: down on foot, and up again. Menu: pause.
-     On foot: left stick walks, right stick looks, right trigger runs, A jumps. Nothing tilts or centres. */
+     On foot: left stick walks, right stick looks, right trigger runs, A jumps, and left trigger hurries time inside the stone ring. Nothing tilts or centres. */
   const pad = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, id: '', held: new Set(), above: 0, at: 0, state: '' };
   function readPad(now) {
     let found = null;
@@ -3512,7 +3513,7 @@ async function start(saved) {
     const dt = Math.min(now - pad.at, 100) / 1000; pad.at = now;
     if ((found?.id ?? '') !== pad.id) {
       pad.id = found?.id ?? ''; pad.held.clear();
-      const words = found ? 'Controller connected. Sticks fly, triggers tilt, bumpers zoom. A locks the view on the laser, left stick press resets it. Press the right stick to walk; then the right trigger runs and A jumps.' : 'Controller disconnected.';
+      const words = found ? 'Controller connected. Sticks fly, triggers tilt, bumpers zoom. A locks the view on the laser, left stick press resets it. Press the right stick to walk; then the right trigger runs, A jumps, and the left trigger hurries time inside the stone ring.' : 'Controller disconnected.';
       tell(words); setTimeout(() => { if ($('note').textContent === words) tell(''); }, 4000);
     }
     const stick = (to, x = 0, y = 0) => { const far = Math.hypot(x, y), push = far > 0.14 ? Math.min((far - 0.14) / 0.82, 1) / far : 0; to.x = x * push; to.y = -y * push || 0; };
@@ -3521,10 +3522,10 @@ async function start(saved) {
     const using = !!(pad.move.x || pad.move.y || pad.look.x || pad.look.y);
     if (using) takeOff();
     if (using !== shown.keys.has('pad')) { if (using) shown.keys.add('pad'); else shown.keys.delete('pad'); refresh(); }
-    if (!active) { foot.trigger = 0; return; }
+    if (!active) { foot.trigger = foot.hurry = 0; return; }
     const button = k => found.buttons[k]?.value ?? 0, tilting = walking ? 0 : button(7) - button(6), zooming = button(5) - button(4);
     if (Math.abs(tilting) > 0.05) aim(tilting * 130 * dt);
-    foot.trigger = walking ? button(7) : 0;
+    foot.trigger = walking ? button(7) : 0; foot.hurry = walking ? button(6) : 0;
     if (zooming) lens(Math.exp(zooming * 1.3 * dt));
     for (const [k, act] of [[0, walking ? leap : lockOn], [10, () => { if (!walking) center(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
       if (button(k) > 0.5) { if (!pad.held.has(k)) { pad.held.add(k); act(); } } else pad.held.delete(k);
@@ -3662,7 +3663,7 @@ async function start(saved) {
      The laser's own rays feel for the ground and for stones in the way, so what can be seen can be stood on or bumped into. */
   const EYES = 1.62 * METER, STEP = 0.62 * METER, GIRTH = 0.3 * METER, WADE = -0.8 * METER;
   let walking = false;
-  const foot = { y: 0, fall: 0, stride: 0, bob: 0, sink: 0, sinking: 0, rush: 0, heavy: 0, stagger: 0, trigger: 0, held: false, shift: false, wants: 0, since: 0, daze: 1, stare: 0, drop: null, landed: false }, gone = new THREE.Vector3(), feel = new THREE.Vector3(), downward = new THREE.Vector3(0, -1, 0);
+  const foot = { y: 0, fall: 0, stride: 0, bob: 0, sink: 0, sinking: 0, rush: 0, heavy: 0, stagger: 0, trigger: 0, hurry: 0, held: false, shift: false, wants: 0, since: 0, daze: 1, stare: 0, drop: null, landed: false }, gone = new THREE.Vector3(), feel = new THREE.Vector3(), downward = new THREE.Vector3(0, -1, 0);
   const plumb = (x, z, from) => { const hit = laser.meet(feel.set(x, from, z), downward, 900), land = island.height(x, z); return hit.on === 'build' || hit.on === 'basalt' ? Math.max(hit.point[1], land) : land; };
   const SOLE = 0.32 * METER;
   function groundBelow(x, z, from, now = Infinity) { // the height to stand at, looking down from `from`; `now` is where we stand already
@@ -4068,7 +4069,7 @@ async function start(saved) {
       const gap = now - last, dt = Math.min(gap, 100) / 1000;
       if (!paused) {
         time = (time + dt) % LOOP;
-        heaven.pass(dt, walking && foot.landed, calm.matches);
+        heaven.pass(dt, walking && foot.landed, calm.matches, walking && pad.id ? foot.hurry : null);
         sway = (sway + dt * 0.004) % (Math.PI * 2), drift = 0.3 * Math.sin(sway); // to and fro, so the painted light keeps facing the sun
       }
       if (walking) walk(dt); else if (flying) fly(dt);

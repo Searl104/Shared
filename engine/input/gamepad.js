@@ -1,6 +1,6 @@
   /* A game controller, where the browser and the app around it hand one over. It has to be asked each frame.
      Left stick: move. Right stick: height and turn. Triggers: tilt. Bumpers: zoom. A: lock the view on the laser's point, and let go. Left stick press: reset the view. Right stick press: down on foot, and up again. Menu: pause.
-     On foot: left stick walks, right stick looks, right trigger runs, A jumps. Nothing tilts or centres. */
+     On foot: left stick walks, right stick looks, right trigger runs, A jumps, and left trigger hurries time inside the stone ring. Nothing tilts or centres. */
   const pad = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, id: '', held: new Set(), above: 0, at: 0, state: '' };
   function readPad(now) {
     let found = null;
@@ -12,7 +12,7 @@
     const dt = Math.min(now - pad.at, 100) / 1000; pad.at = now;
     if ((found?.id ?? '') !== pad.id) {
       pad.id = found?.id ?? ''; pad.held.clear();
-      const words = found ? 'Controller connected. Sticks fly, triggers tilt, bumpers zoom. A locks the view on the laser, left stick press resets it. Press the right stick to walk; then the right trigger runs and A jumps.' : 'Controller disconnected.';
+      const words = found ? 'Controller connected. Sticks fly, triggers tilt, bumpers zoom. A locks the view on the laser, left stick press resets it. Press the right stick to walk; then the right trigger runs, A jumps, and the left trigger hurries time inside the stone ring.' : 'Controller disconnected.';
       tell(words); setTimeout(() => { if ($('note').textContent === words) tell(''); }, 4000);
     }
     const stick = (to, x = 0, y = 0) => { const far = Math.hypot(x, y), push = far > 0.14 ? Math.min((far - 0.14) / 0.82, 1) / far : 0; to.x = x * push; to.y = -y * push || 0; };
@@ -21,10 +21,10 @@
     const using = !!(pad.move.x || pad.move.y || pad.look.x || pad.look.y);
     if (using) takeOff();
     if (using !== shown.keys.has('pad')) { if (using) shown.keys.add('pad'); else shown.keys.delete('pad'); refresh(); }
-    if (!active) { foot.trigger = 0; return; }
+    if (!active) { foot.trigger = foot.hurry = 0; return; }
     const button = k => found.buttons[k]?.value ?? 0, tilting = walking ? 0 : button(7) - button(6), zooming = button(5) - button(4);
     if (Math.abs(tilting) > 0.05) aim(tilting * 130 * dt);
-    foot.trigger = walking ? button(7) : 0;
+    foot.trigger = walking ? button(7) : 0; foot.hurry = walking ? button(6) : 0;
     if (zooming) lens(Math.exp(zooming * 1.3 * dt));
     for (const [k, act] of [[0, walking ? leap : lockOn], [10, () => { if (!walking) center(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
       if (button(k) > 0.5) { if (!pad.held.has(k)) { pad.held.add(k); act(); } } else pad.held.delete(k);

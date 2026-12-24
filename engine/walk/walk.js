@@ -2,7 +2,7 @@
      The laser's own rays feel for the ground and for stones in the way, so what can be seen can be stood on or bumped into. */
   const EYES = 1.62 * METER, STEP = 0.62 * METER, GIRTH = 0.3 * METER, WADE = -0.8 * METER;
   let walking = false;
-  const foot = { y: 0, fall: 0, stride: 0, bob: 0, sink: 0, sinking: 0, rush: 0, heavy: 0, stagger: 0, trigger: 0, held: false, shift: false, wants: 0, since: 0, daze: 1, stare: 0, drop: null, landed: false }, gone = new THREE.Vector3(), feel = new THREE.Vector3(), downward = new THREE.Vector3(0, -1, 0);
+  const foot = { y: 0, fall: 0, stride: 0, bob: 0, sink: 0, sinking: 0, rush: 0, heavy: 0, stagger: 0, trigger: 0, hurry: 0, held: false, shift: false, wants: 0, since: 0, daze: 1, stare: 0, drop: null, landed: false }, gone = new THREE.Vector3(), feel = new THREE.Vector3(), downward = new THREE.Vector3(0, -1, 0);
   const plumb = (x, z, from) => { const hit = laser.meet(feel.set(x, from, z), downward, 900), land = island.height(x, z); return hit.on === 'build' || hit.on === 'basalt' ? Math.max(hit.point[1], land) : land; };
   const SOLE = 0.32 * METER;
   function groundBelow(x, z, from, now = Infinity) { // the height to stand at, looking down from `from`; `now` is where we stand already

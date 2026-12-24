@@ -3,6 +3,7 @@ assets/page/body.html
 engine/ui/view.js
 engine/core/config.js
 assets/data/packed-art.js
+assets/data/column-parts.js
 engine/shaders/common.js
 assets/materials/paintings.js
 engine/shaders/shadows.js

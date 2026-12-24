@@ -2,7 +2,7 @@
      What it touches is kept in this artifact's database at laser/now, once a second while it moves. Only the owner can write or read that,
      so the first save that works is also what shows the dot: other visitors never see it. */
   const laser = (() => {
-    const names = ['Tower', 'Shed', 'Snapped', 'Twins', 'Worn', 'Length', 'Shard', 'Step', 'Chipped'], ray = new THREE.Ray(), own = new THREE.Ray(), hit = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), spot = new THREE.Vector3(Infinity);
+    const names = ['Tower', 'Shed', 'Snapped', 'Twins', 'Worn', 'Length', 'Shard', 'Step', 'Chipped', ...Array(4).fill('Long body'), ...Array(3).fill('Short body'), ...Array(10).fill('Cap')], ray = new THREE.Ray(), own = new THREE.Ray(), hit = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), spot = new THREE.Vector3(Infinity);
     const spots = new THREE.BufferGeometry(); spots.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
     const dot = add(scene, new THREE.Points(spots, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uSpot: { value: spot }, uSize: uniforms.uSize },
       vertexShader: 'uniform vec3 uSpot; uniform vec2 uSize; void main() { gl_Position = projectionMatrix * viewMatrix * vec4(uSpot, 1.0); gl_PointSize = max(min(uSize.x, uSize.y) * 0.05, 12.0); }',
@@ -10,6 +10,7 @@
     dot.visible = false;
     const stood = [...plots.values()].map(({ ball, spans, stones }) => ({ ball, stones: spans.flatMap(([from], kind) => stones.filter(m => m.kind === kind).map((m, k) => {
       const place = placed[kind][from + k];
+      if (kind > 8) { shapes[kind].computeBoundingSphere(); return { m, kind, place, back: place.clone().invert(), ball: shapes[kind].boundingSphere.clone().applyMatrix4(place) }; }
       return { m, kind, place, back: place.clone().invert(), ball: new THREE.Sphere(new THREE.Vector3(m.x, m.y + m.size * 0.9, m.z), m.size * 3.2) };
     })) }));
     let on = true, mine = false, busy = false, found = null, sent = '';
@@ -29,7 +30,7 @@
           if (away >= far) continue;
           far = away; n.copy(b).sub(a).cross(c.clone().sub(a)).transformDirection(s.place);
           if (s.id) { on = { on: 'build', id: s.id, item: s.item, shape: s.shape, foot: [r(s.m.x), r(s.m.y), r(s.m.z)], size: r(s.m.size), turn: r(-s.m.turn * 180 / Math.PI) }; continue; }
-          on = { on: 'basalt', shape: names[s.kind], stone: island.monoliths.indexOf(s.m), column: s.kind < 5 ? g.userData.columns.findIndex(col => Math.abs(col.at[0] - of[k * 4]) + Math.abs(col.at[1] - of[k * 4 + 1]) < 1e-4) : 0,
+          on = { on: 'basalt', shape: names[s.kind], stone: island.monoliths.indexOf(s.m), ...(s.m.of && { group: island.groups.indexOf(s.m.of), standsAt: [r(s.m.of.x), r(s.m.of.z)] }), column: s.kind < 5 ? g.userData.columns.findIndex(col => Math.abs(col.at[0] - of[k * 4]) + Math.abs(col.at[1] - of[k * 4 + 1]) < 1e-4) : 0,
             triangle: k / 3, normal: three(n), inside: n.dot(ray.direction) > 0, foot: [r(s.m.x), r(s.m.y), r(s.m.z)], size: r(s.m.size), turn: r(s.m.turn) };
         }
       }

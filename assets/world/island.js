@@ -106,6 +106,37 @@ function buildIsland(THREE) {
   // Stacks first: old towers the sea has cut off, standing in the surf, the grandest beyond the causeway.
   // Every group is three to five whole columns, as wide as the shore's own. `bulk` is only its standing among its neighbours: how much room it keeps and how high it is lifted.
   const FULL = WIDE, SPREAD = 12, stacks = [], reefs = [];
+  // Each column is put together from the kit (4 long bodies, 3 short, 10 caps): a cap on top, bodies hung beneath it until they are well into the ground.
+  // Every piece may be turned to any of the six sides and drawn a little longer or shorter, so hardly two columns are alike.
+  const LONG = { at: 9, many: 4, tall: 0.95 }, SHORT = { at: 13, many: 3, tall: 0.42 }, CAPS = [[16, 5, 0.16], [17, 5, 0.28], [18, 2, 0.42], [19, 3, 0.22], [20, 3, 0.34], [21, 4, 0.29], [22, 2, 0.31], [23, 2, 0.32], [24, 4, 0.13], [25, 3, 0.38]]; // which, how common, how tall
+  const pick = (cards, luck) => { let at = luck * cards.reduce((sum, c) => sum + c[1], 0); return cards.find(c => (at -= c[1]) < 0) ?? cards[0]; };
+  function gather(group, seed) {
+    const luck = (k, s) => rand(seed * 1.37 + k * 17.3 + 5, s + 300), low = height(group.x, group.z), many = [3, 4, 5][Math.floor(luck(0, 1) * 3)], stump = !group.sea && luck(0, 2) < 0.25;
+    const peak = stump ? 6 + luck(0, 3) * 5 : 9 + group.bulk * 2.1 + luck(0, 3) * 6;
+    // One column first, then others against its sides, preferring the nooks between two.
+    const round = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]], cells = [0], free = [0, 1, 2, 3, 4, 5];
+    while (cells.length < many) {
+      const nook = free.filter(c => cells.includes((c + 1) % 6 + 1) || cells.includes((c + 5) % 6 + 1)), from = nook.length && luck(cells.length, 4) < 0.7 ? nook : free;
+      const c = from[Math.floor(luck(cells.length, 5) * from.length)]; free.splice(free.indexOf(c), 1); cells.push(c + 1);
+    }
+    const spots = cells.map(c => { const [q, r] = c ? round[c - 1] : [0, 0]; return [q * ROW * 1.103, (r + q / 2) * GAP * 1.103]; });
+    const mx = spots.reduce((s, c) => s + c[0], 0) / many, mz = spots.reduce((s, c) => s + c[1], 0) / many, cos = Math.cos(group.turn), sin = Math.sin(group.turn), deck = CAPS.slice(), tallest = Math.floor(luck(0, 6) * many);
+    group.wide = 0; group.parts = [];
+    group.columns = spots.map(([a, b], k) => {
+      const u = a - mx, v = b - mz, x = group.x + u * cos + v * sin, z = group.z - u * sin + v * cos, girth = 0.97 + 0.05 * luck(k, 7);
+      group.wide = Math.max(group.wide, Math.hypot(u, v) + 4);
+      const cap = pick(deck, luck(k, 8)), capTall = 0.75 + 0.55 * luck(k, 9); deck.splice(deck.indexOf(cap), 1);
+      const share = k === tallest ? 1 : luck(k, 10) < 0.28 ? 0.26 + 0.14 * luck(k, 11) : 0.48 + 0.44 * luck(k, 11), ground = height(x, z);
+      const top = Math.max((group.sea ? Math.max(low, 0) : low) + peak * share, Math.max(ground, 0) + 3.5);
+      const put = (kind, y, tall, s) => { const m = { kind, of: group, x, y, z, size: FULL, girth, tall, wide: 4, turn: group.turn + Math.floor(luck(k, s) * 6) * Math.PI / 3, pitch: 0, sea: group.sea }; group.parts.push(m); return m; };
+      let y = top - cap[2] * capTall * FULL; const crown = put(cap[0], y, capTall, 12);
+      for (let n = 0; n < 9 && y > ground - 2.5; n++) {
+        const kit = luck(k, 20 + n) < 0.5 ? LONG : SHORT, tall = 0.85 + 0.35 * luck(k, 30 + n);
+        put(kit.at + Math.floor(luck(k, 40 + n) * kit.many), y, tall, 50 + n); y -= kit.tall * tall * FULL;
+      }
+      return { x, z, r: 0.205 * FULL * girth, crown };
+    });
+  }
   for (const [a, out, size, kind] of [[-2.33, 60, 12.5, 3], [-0.62, 70, 13.5, 0], [2.55, 58, 11.5, 1]]) { // three that stand proud
     let far = 200; while (far < 385 && outAtSea(Math.cos(a) * far, Math.sin(a) * far) < out) far += 2;
     const x = Math.cos(a) * far, z = Math.sin(a) * far;
@@ -117,6 +148,7 @@ function buildIsland(THREE) {
     if (far > 385 || out < 14 + size || out > 92 || height(x, z) > -1.5 || stacks.some(m => Math.hypot(m.x - x, m.z - z) < 34 + (m.bulk + size) * 1.5)) continue;
     stacks.push({ ...unlike(n + 2000, x, z, stacks, [0, 1, 3, 3, 2, 0, 1]), x, y: Math.max(height(x, z) + 1, size * 0.6 - 6), z, size: FULL, wide: SPREAD, bulk: size, pitch: 0, sea: true });
   }
+  stacks.forEach((m, k) => gather(m, 700 + k));
   // Then flat-topped clumps on the causeway's own honeycomb: thick near its shore, thinning to a few stepping stones, and a skirt round each stack.
   for (let q = -70; q <= 70; q++)
     for (let p = -70; p <= 70; p++) {
@@ -149,8 +181,8 @@ function buildIsland(THREE) {
       const u = cellOf(c.x) + i, v = cellOf(c.z) + j;
       if (Math.hypot(at(u) - c.x, at(v) - c.z) < 9.5) dry[v * N + u] = 1;
     }
-  for (const m of [...stacks, ...reefs]) if (m.y > -0.2 || m.kind < 7) { // and it breaks round every stone that stands clear
-    const wide = m.kind < 7 ? m.wide * 0.85 : 2.6, near = Math.ceil(wide / cell);
+  for (const m of [...stacks.flatMap(g => g.columns), ...reefs]) if (m.crown || m.y > -0.2) { // and it breaks round every stone that stands clear
+    const wide = m.crown ? 5.6 : 2.6, near = Math.ceil(wide / cell);
     for (let j = -near; j <= near; j++) for (let i = -near; i <= near; i++) {
       const u = cellOf(m.x) + i, v = cellOf(m.z) + j;
       if (u >= 0 && v >= 0 && u < N && v < N && Math.hypot(at(u) - m.x, at(v) - m.z) < wide) dry[v * N + u] = 1;
@@ -241,7 +273,7 @@ function buildIsland(THREE) {
   const map = sheet(data), bend = sheet(Uint16Array.from(round, half));
 
   // Groups of basalt columns, always upright. Lengths that fell from them lie on the turf at their edges.
-  const monoliths = [], groups = [];
+  const fallen = [], groups = [];
   for (let n = 0; groups.length < 50 && n < 1500; n++) {
     const a = rand(n, 11) * Math.PI * 2, far = (6 + 16 * rand(n, 12)) * SCALE;
     const x = -3 * SCALE + Math.cos(a) * far, z = -2 * SCALE + Math.sin(a) * far, y = height(x, z);
@@ -255,19 +287,25 @@ function buildIsland(THREE) {
     if (y < 5 || groups.some(m => Math.hypot(m.x - x, m.z - z) < (m.bulk + size) * 1.9)) continue;
     const { kind, turn } = unlike(n, x, z, stacks.concat(groups), [0, 1, 2, 3, 4]);
     const group = { kind, x, y: y - 2.4 + size * 0.35, z, size: FULL, wide: SPREAD, bulk: size, turn, pitch: 0 };
-    groups.push(group); monoliths.push(group);
+    gather(group, n); groups.push(group);
     if (rand(n, 16) < 0.35) { // and beside one in three, a length that broke off and lies where it fell
-      const out = rand(n, 17) * 6.28, lie = out + (rand(n, 30) - 0.5) * 0.9, long = 1.30 * FULL, near = SPREAD + 3;
+      const out = rand(n, 17) * 6.28, lie = out + (rand(n, 30) - 0.5) * 0.9, short = rand(n, 18) < 0.5, tall = 0.9 + 0.4 * rand(n, 19), body = (short ? SHORT : LONG).tall * tall * FULL, long = body + 6, near = group.wide + 5;
       const ax = x + Math.cos(out) * near, az = z - Math.sin(out) * near, bx = ax + Math.cos(lie) * long, bz = az - Math.sin(lie) * long;
       const ay = height(ax, az), by = height(bx, bz), mx = (ax + bx) / 2, mz = (az + bz) / 2;
       const blocked = [[ax, az], [bx, bz]].some(([u, v]) => { const f = shelf(u, v); return f && (f.inside < f.deep + 4 || f.past < 5); });
-      if (Math.min(ay, by) >= 3 && !blocked) monoliths.push({ kind: 6, of: group, x: mx, y: Math.min((ay + by) / 2, height(mx, mz)) + 0.05 * FULL, z: mz, size: FULL, wide: SPREAD, turn: lie, pitch: Math.atan2(by - ay, Math.hypot(bx - ax, bz - az)) });
+      if (Math.min(ay, by) >= 3 && !blocked) { // a body on its side, with a broken end at each end of it
+        const pitch = Math.atan2(by - ay, Math.hypot(bx - ax, bz - az)), y = Math.min((ay + by) / 2, height(mx, mz)) + 0.10 * FULL, log = { of: group, x: mx, y, z: mz, wide: long / 2 + 1, half: long / 2, turn: lie, pitch, parts: [] };
+        const lay = (kind, along, tall, tip) => log.parts.push({ kind, of: group, x: mx + Math.cos(lie) * Math.cos(pitch) * along, y: y + Math.sin(pitch) * along, z: mz - Math.sin(lie) * Math.cos(pitch) * along, size: FULL, girth: 1, tall, wide: 4, turn: lie, pitch: pitch + tip });
+        lay((short ? SHORT : LONG).at + Math.floor(rand(n, 20) * (short ? 3 : 4)), body / 2, tall, -Math.PI / 2);
+        lay(CAPS[Math.floor(rand(n, 21) * 10)][0], body / 2, 0.9, -Math.PI / 2); lay(CAPS[Math.floor(rand(n, 22) * 10)][0], -body / 2, 0.7, Math.PI / 2);
+        fallen.push(log);
+      }
     }
   }
   // Where two stood close, the greater keeps the ground. None stand on the trail, or on a place taken by hand.
   const TAKEN = [[-106.7, 176.6, 8], [-118, -10, 4], [-84, -55, 4], [-114, -45, 4], [-74, 172, 4], [-144, 157, 4]], onTrail = (x, z, r) => [0, 1, 2, 3, 4, 5, 6, 7, 8].some(k => trailOff(x + (k && r * Math.cos(k * 0.785)), z + (k && r * Math.sin(k * 0.785))) < TRACK.half + 1);
   const kept = []; for (const g of [...groups].sort((a, b) => b.bulk - a.bulk)) if (!kept.some(m => Math.hypot(m.x - g.x, m.z - g.z) < 27) && !onTrail(g.x, g.z, g.wide) && !TAKEN.some(([x, z, r]) => Math.hypot(g.x - x, g.z - z) < r)) kept.push(g);
-  const stays = m => m.kind < 5 ? kept.includes(m) : kept.includes(m.of) && !onTrail(m.x, m.z, SPREAD) && !kept.some(g => g !== m.of && Math.hypot(m.x - g.x, m.z - g.z) < 25);
+  const logs = fallen.filter(m => kept.includes(m.of) && !onTrail(m.x, m.z, m.wide + 2) && !kept.some(g => g !== m.of && Math.hypot(m.x - g.x, m.z - g.z) < g.wide + m.wide)), standing = kept.concat(stacks);
   // How far out to sea a spot is; less than nothing on land.
   const landAt = (x, z) => {
     const i = Math.floor((x / SPAN + 0.5) * N), j = Math.floor((z / SPAN + 0.5) * N);
@@ -277,6 +315,6 @@ function buildIsland(THREE) {
     const i = Math.floor((x / SPAN + 0.5) * N), j = Math.floor((z / SPAN + 0.5) * N);
     return i < 0 || j < 0 || i >= N || j >= N ? 150 : edge[j * N + i];
   };
-  return { ground: shape(170, 330), far: shape(48, 150), map, bend, offshore, landAt, shore, monoliths: monoliths.filter(stays).concat(steps, stacks, reefs), groups: groups.filter(stays).concat(stacks), height: (x, z) => height(x, z) + heapAt(x, z) * HEAP.rise, plain: height, surface: (x, z) => Math.max(surface(x, z), height(x, z) + heapAt(x, z) * HEAP.rise) };
+  return { ground: shape(170, 330), far: shape(48, 150), map, bend, offshore, landAt, shore, monoliths: standing.concat(logs).flatMap(g => g.parts).concat(steps, reefs), groups: standing, logs, height: (x, z) => height(x, z) + heapAt(x, z) * HEAP.rise, plain: height, surface: (x, z) => Math.max(surface(x, z), height(x, z) + heapAt(x, z) * HEAP.rise) };
 }
 

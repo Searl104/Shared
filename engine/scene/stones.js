@@ -1,6 +1,6 @@
-  /* Stones, stamped from nine shapes. Each frame only the sections in view are handed over. */
+  /* Stones, stamped from nine shapes and the seventeen parts of the column kit. Each frame only the sections in view are handed over. */
   const PLOT = 55, pose = new THREE.Object3D(), frustum = new THREE.Frustum(), onScreen = new THREE.Matrix4();
-  const shapes = unpackRocks(THREE), plots = new Map();
+  const shapes = unpackRocks(THREE).concat(unpackRocks(THREE, PARTS, PART_DATA, 9)), plots = new Map();
   for (const m of island.monoliths) {
     const key = Math.floor(m.x / PLOT) + ',' + Math.floor(m.z / PLOT);
     if (!plots.has(key)) plots.set(key, { stones: [], box: new THREE.Box3(), ball: new THREE.Sphere(), spans: [] });
@@ -15,7 +15,7 @@
       for (const m of plot.stones) if (m.kind === kind) {
         pose.position.set(m.x, m.y, m.z);
         pose.rotation.set(0, m.turn, m.pitch, 'YXZ');
-        pose.scale.setScalar(m.size);
+        pose.scale.set(m.size * (m.girth ?? 1), m.size * (m.tall ?? 1), m.size * (m.girth ?? 1));
         pose.updateMatrix();
         const placing = pose.matrix.clone();
         placed[kind].push(placing);
@@ -35,6 +35,7 @@
   });
   function standStones(to, look) {
     const meshes = shapes.map((shape, kind) => {
+      if (!placed[kind].length) return null;
       const mesh = add(to, new THREE.InstancedMesh(shape, look, placed[kind].length));
       mesh.instanceMatrix.array.set(allStones[kind]);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -45,10 +46,11 @@
     return (view, wanted) => {
       frustum.setFromProjectionMatrix(onScreen.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
       const seen = [...plots.values()].filter(p => frustum.intersectsSphere(p.ball) && frustum.intersectsBox(p.box) && (!wanted || wanted(p)));
-      const now = seen.map(p => p.spans[0].join() + p.spans[7].join() + p.spans[8].join() + p.box.min.x).join();
+      const now = seen.map(p => p.spans[16].join() + p.spans[7].join() + p.spans[8].join() + p.box.min.x).join();
       if (now === shown) return;
       shown = now;
       meshes.forEach((mesh, kind) => {
+        if (!mesh) return;
         let n = 0;
         for (const { spans: { [kind]: [from, to] } } of seen) { mesh.instanceMatrix.array.set(allStones[kind].subarray(from * 16, to * 16), n * 16); n += to - from; }
         mesh.count = n;

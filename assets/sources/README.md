@@ -5,6 +5,7 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 | In the page | Models | Sculpted by | Packed by |
 |---|---|---|---|
 | `ROCKS` | `stones/whole/`, `stones/rocks/` | `make.py`, then `whole.py` | `pack-whole.py` |
+| `PARTS` | `stones/parts/` | `parts.py` | `pack-parts.py`, then move `parts.js` to `assets/data/column-parts.js` |
 | `MONO` | `stones/mono/mono*` | `mono.py` | `pack-mono.py` |
 | `SEATS` | `stones/mono/seat*` | `seat.py` | `seat.py` |
 | `DAIS`, `CAPS` | `stones/dais/` | `dais.py` | `pack-dais.py` |

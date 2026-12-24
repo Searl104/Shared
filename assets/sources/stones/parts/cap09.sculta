@@ -1,0 +1,1 @@
+rock = cyl(0.205,0.13,segs=6,z0=0) | bevel(top_rim,0.045) | mat("c1", color=(0.5,0.5,0.5))

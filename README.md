@@ -11,7 +11,7 @@
 - `dev-tools/`: the build script, in-page diagnostics, browser checks, the foliage viewer and the art browser.
 - `documents/`: how it fits together, and how the laser pointer is read.
 - `island/`: the published page, built from the above, with its copy of three.js.
-- `sky/`: a small page that shows where the sun and moons are.
+- `sky/`: a small 3D orrery (`orrery.js`) that shows where the sun and moons are.
 - `pictures/`: the album and flip show, and the front page pictures. Album pictures carry the time they were made (`dev-tools/tag-times.py`).
 - `fonts/`: Alegreya (SIL Open Font License).
 

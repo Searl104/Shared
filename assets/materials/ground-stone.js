@@ -476,7 +476,8 @@ const stoneFragment = /* glsl */`
         // A film of rain gives back the sky; the puddles give it back clearly, broken by the rings of falling drops.
         vec3 look = vWorld - cameraPosition; float far = length(look), t = uTime / ${LOOP}.0; look /= far;
         vec2 drops = far < 130.0 ? (ring(vWorld.xz / 1.5, 163.0, t) + ring(vWorld.xz / 1.05 + 5.3, 191.0, t)) * (1.0 - smoothstep(50.0, 130.0, far)) : vec2(0.0);
-        vec3 flat_ = normalize(vec3(N.x, N.y, N.z) + vec3(grain - 0.5, 0.0, 0.5 - grain) * 0.35 * (1.0 - pool) + vec3(drops.x, 0.0, drops.y) * (0.35 + 0.65 * pool) * 1.6);
+        float level = mix(0.88, 1.0, pool) * smoothstep(0.80, 0.97, N.y); // water lies level, whatever way the stone's own facets lean: else each would hold its own slice of the moon
+        vec3 flat_ = normalize(mix(N, vec3(0.0, 1.0, 0.0), level) + vec3(grain - 0.5, 0.0, 0.5 - grain) * 0.35 * (1.0 - pool) + vec3(drops.x, 0.0, drops.y) * (0.35 + 0.65 * pool) * 1.6);
         vec3 R = reflect(look, flat_); R.y = abs(R.y) + 0.02; R = normalize(R);
         float graze = pow(1.0 - clamp(-dot(look, flat_), 0.0, 1.0), 3.0);
         col = mix(col, skyColor(R, mix(3.5, 0.3, pool)) * mix(1.0, 1.10, pool), rained * mix(0.07 + 0.42 * graze, 0.24 + 0.72 * graze, pool));

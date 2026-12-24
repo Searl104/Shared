@@ -1,0 +1,6 @@
+_foot = cyl(0.300, 0.060, segs=6, z0=-0.02) | bevel(top_rim, 0.012) | mat("a", color=(0.40,0.5,0.5))
+_foot2 = cyl(0.235, 0.050, segs=6, z0=0.035) | bevel(top_rim, 0.012) | mat("b", color=(0.62,0.5,0.5))
+_shaft = cone(0.185, 0.135, 0.245, segs=6) | move(0,0,0.1975) | mat("c", color=(0.50,0.5,0.5))
+_neck = cone(0.140, 0.215, 0.050, segs=6) | move(0,0,0.335) | mat("d", color=(0.40,0.5,0.5))
+_desk = box(0.540, 0.410, 0.050, at=(0,0,0.380)) | bevel(all, 0.008) | cut(box(0.440, 0.310, 0.05, at=(0,0,0.420))) | mat("e", color=(0.70,0.5,0.5))
+rock = _foot | add(_foot2) | add(_shaft) | add(_neck) | add(_desk)

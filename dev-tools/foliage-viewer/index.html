@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Island foliage</title>
+<meta name="claude:search" content="A 3D plant viewer with twelve numbered, hand-painted shrubs, reeds and sea grasses in low golden light. Turn each plant, see it alone or as a patch beside a basalt column, and pick the ones to grow on a storybook island.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#18261d;--ink:#f2f1e6;--soft:#b9c4b4;--pink:#f49ab8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.35 'Alegreya Sans',system-ui,sans-serif;display:grid;grid-template-rows:minmax(300px,54%) minmax(0,1fr);-webkit-tap-highlight-color:transparent}
+#stage{position:relative;background:#8f959f;overflow:hidden}
+#view{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#wait{position:absolute;inset:0;display:grid;place-items:center;margin:0;background:var(--bg)}
+#top{position:absolute;inset:0 0 auto;padding:max(14px,env(safe-area-inset-top)) 16px 34px;pointer-events:none;background:linear-gradient(#18261dc0,#18261d00)}
+h1{margin:0;font:700 34px/1.05 Alegreya,Georgia,serif}
+#top p{margin:3px 0 0}#cost{font-size:14px;opacity:.85}
+#bar{position:absolute;left:16px;right:16px;bottom:14px;display:flex;justify-content:space-between;gap:12px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#view:focus-visible{outline:0}
+#how{display:flex;border-radius:24px;background:#18261dd9;padding:3px}
+#how button{min-height:44px;padding:0 18px;border-radius:21px;background:none}
+#how button[aria-pressed=true]{background:#476350}
+#use{min-height:50px;padding:0 24px;border-radius:25px;background:var(--ink);color:#18261d;font-weight:700}
+#use[aria-pressed=true]{background:var(--pink)}
+#picks{overflow-y:auto;padding:14px max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-overflow-scrolling:touch}
+#sum{margin:0;display:flex;gap:12px;justify-content:space-between;align-items:baseline}
+#state{color:var(--soft);font-size:15px;flex:none;max-width:45%;text-align:right}
+h2{margin:16px 0 8px;font:700 22px/1.1 Alegreya,Georgia,serif}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.row button{display:flex;flex-direction:column;justify-content:flex-start;position:relative;padding:0;background:none;text-align:left;border-radius:12px}
+.row canvas{width:100%;height:auto;aspect-ratio:13/15;display:block;border-radius:12px;background:#2b3d31}
+.row b{display:block;font-weight:500;font-size:15px;line-height:1.15;padding:5px 1px 0}
+.row em{position:absolute;left:5px;top:5px;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#18261dd9;font:700 16px/26px 'Alegreya Sans',sans-serif;text-align:center}
+.row .on em{background:var(--pink);color:#18261d}
+.row i{position:absolute;right:5px;top:8px;padding:0 6px;border-radius:10px;background:var(--pink);color:#18261d;font:700 13px/1.5 'Alegreya Sans',sans-serif;opacity:0}
+.row .on i{opacity:1}
+.row [aria-current=true] canvas{box-shadow:0 0 0 3px var(--ink)}
+@media(min-width:760px){body{grid-template:minmax(0,1fr)/minmax(0,1.25fr) minmax(340px,1fr)}}
+@media(max-height:480px){body{grid-template:minmax(0,1fr)/minmax(0,1.2fr) minmax(0,1fr)}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="The chosen plant in 3D. Drag to turn it, pinch to zoom."></canvas>
+  <div id="top"><h1 id="name">Island foliage</h1><p id="note"></p><p id="cost"></p></div>
+  <div id="bar"><div id="how"><button id="one" aria-pressed="true">One</button><button id="many" aria-pressed="false">Patch</button></div><button id="use" aria-pressed="false">Pick this</button></div>
+  <p id="wait">Growing twelve plants…</p>
+</div>
+<main id="picks"><p id="sum"><span id="list">Nothing picked yet</span><span id="state" role="status"></span></p><div id="groups"></div></main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const LIT = /* glsl */`
+  precision highp sampler2DShadow;
+  uniform sampler2DShadow uDepth;
+  uniform mat4 uSunView;
+  float sunAt(vec3 p) {
+    vec3 s = (uSunView * vec4(p, 1.0)).xyz;
+    if (abs(s.x - 0.5) > 0.49 || abs(s.y - 0.5) > 0.49) return 1.0;
+    vec2 r = vec2(0.0009, 0.0024);
+    return (textureLod(uDepth, s + vec3(r, 0.0), 0.0) + textureLod(uDepth, s - vec3(r, 0.0), 0.0) + textureLod(uDepth, s + vec3(r.x, -r.y, 0.0), 0.0) + textureLod(uDepth, s - vec3(r.x, -r.y, 0.0), 0.0)) * 0.25;
+  }`;
+const SUNWARD = [0.718, 0.064, 0.696]; // low, in the gap between cloud and sea
+const LIGHT = /* glsl */`
+  const vec3 SUN = normalize(vec3(${SUNWARD}));
+  const vec3 SUNLIGHT = vec3(3.10, 1.72, 0.74);
+  vec3 skylight(vec3 n) { return mix(vec3(0.34, 0.33, 0.40), vec3(0.60, 0.67, 0.78), n.y * 0.5 + 0.5); }
+  vec3 develop(vec3 c) { c = 1.0 - exp(-1.3 * c); return mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.12); }
+  float sunward(vec3 d) { return max(dot(normalize(d.xz + 1e-5), normalize(SUN.xz)), 0.0); }
+  // Rain greys the distance, except toward the sun, where it glows.
+  vec3 haze(vec3 c, vec3 fromEye) {
+    float gold = pow(sunward(fromEye), 6.0);
+    return mix(c, mix(vec3(0.50, 0.56, 0.64), vec3(0.98, 0.74, 0.47), gold), 1.0 - exp(-max(length(fromEye) - 160.0, 0.0) / mix(1900.0, 1500.0, gold)));
+  }
+  // What a wet face gives back: the dull sky at a glance, and the gold of the gap when it lies toward us.
+  vec3 sheen(vec3 look, vec3 n, float sun) {
+    float graze = pow(1.0 - clamp(-dot(look, n), 0.0, 1.0), 4.0);
+    float glint = max(dot(reflect(look, n), SUN), 0.0);
+    return vec3(0.40, 0.45, 0.53) * graze * 0.45 + vec3(1.0, 0.66, 0.32) * (pow(glint, 10.0) * 0.35 + pow(glint, 70.0) * 0.55) * (0.25 + 0.75 * graze) * sun;
+  }
+`;
+function buildDetail(THREE) {
+  const N = 256, data = new Uint8Array(N * N * 4);
+  const rand = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+  const wrap = (i, n) => ((i % n) + n) % n;
+  const noise = (u, v, n) => {
+    const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y);
+    let a = x - i, b = y - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+    const at = (p, q) => rand(wrap(p, n) + n, wrap(q, n));
+    const top = at(i, j) + (at(i + 1, j) - at(i, j)) * a, low = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * a;
+    return top + (low - top) * b;
+  };
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const u = i / N, v = j / N, k = (j * N + i) * 4;
+      data[k] = 85;
+      data[k + 1] = 255 * (noise(u, v, 9) * 0.3 + noise(u, v, 27) * 0.35 + noise(u, v, 83) * 0.35);
+      data[k + 2] = 255 * (noise(u, v, 3) * 0.5 + noise(u, v, 7) * 0.32 + noise(u, v, 17) * 0.18);
+      data[k + 3] = 255;
+    }
+  for (let n = 0; n < 5200; n++) {
+    const x = rand(n, 31) * N, y = rand(n, 32) * N, lean = (rand(n, 33) - 0.5) * 1.2, long = 5 + rand(n, 34) * 10, tone = 90 + rand(n, 35) * 165;
+    for (let t = 0; t < long; t++) data[(wrap(Math.round(y + t), N) * N + wrap(Math.round(x + t * lean), N)) * 4] = tone * (0.4 + 0.6 * t / long);
+  }
+  const map = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  return map;
+}
+/* ---------- foliage: twelve plants, modelled in code ----------
+   Every plant is one opaque mesh, so many can stand together without the cost of see-through layers.
+   aLeaf: along (0 root to 1 tip), across (-1 to 1), how much it sways, and a tone. aTint: colour. aRoot: how dark it is down among the stems. */
+function makePlant(THREE, build, seed = 7) {
+  let s = seed * 7919 + 13;
+  const dice = (a = 0, b = 1) => a + (b - a) * ((s = s * 48271 % 2147483647) / 2147483647);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), places = [], normals = [], leaves = [], tints = [], index = [];
+  const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+  const put = (p, n, leaf, tint) => { places.push(p.x, p.y, p.z); normals.push(n.x, n.y, n.z); leaves.push(...leaf); tints.push(...tint); return places.length / 3 - 1; };
+  const kit = {
+    dice, V, mix, LEE: V(0.72, 0, -0.35),       // the way the wind has combed everything
+    around: (k, n, wobble = 0.5) => (k + dice(-wobble, wobble)) / n * Math.PI * 2,
+    /* A blade: a ribbon that rises, leans and bows over. */
+    blade({ from, turn = dice(0, 6.283), lean = 0.2, bow = 0.6, long, wide, steps = 5, low, high, face = null, lee = 0.25, sway = 1, shape = t => Math.pow(1 - t, 0.7), dark = 0.45, twist = 0, base = 0 }) {
+      const out = V(Math.cos(turn), 0, Math.sin(turn)).addScaledVector(kit.LEE, lee), p = from.clone(), tone = dice(), rows = [], bend = face ?? turn + Math.PI / 2;
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps, tilt = lean + bow * t * t, way = V(out.x * Math.sin(tilt), Math.cos(tilt), out.z * Math.sin(tilt)).normalize();
+        const side = V(Math.cos(bend + twist * t), 0, Math.sin(bend + twist * t)), w = wide * shape(t), n = side.clone().cross(way).normalize();
+        if (n.y < 0) n.negate();
+        n.addScaledVector(V(out.x, 0.5, out.z), 0.45).normalize();
+        const tint = mix(low, high, t), leaf = x => [t, x, base + sway * t * t * long * 0.10, tone];
+        const shaded = tint.map(v => v * (dark + (1 - dark) * Math.min(t * 2.2, 1)));
+        rows.push(k === steps ? [put(p, n, leaf(0), shaded)] : [put(p.clone().addScaledVector(side, -w), n, leaf(-1), shaded), put(p.clone().addScaledVector(side, w), n, leaf(1), shaded)]);
+        if (k < steps) p.addScaledVector(way, long / steps);
+      }
+      for (let k = 0; k < steps; k++) { const [a, b] = rows[k], [c, d] = rows[k + 1]; index.push(a, b, c); if (d !== undefined) index.push(b, d, c); }
+      return p;
+    },
+    /* A leaf: a kite with a crease. */
+    leaf({ at, way, size, wide = 0.4, tint, sway = 0.15, up = V(0, 1, 0), tip = 1.25 }) {
+      const side = way.clone().cross(up).normalize(), n = side.clone().cross(way).normalize(), tone = dice();
+      if (side.lengthSq() < 0.1) side.set(1, 0, 0);
+      const soft = n.clone().lerp(up, 0.4).normalize(), mid = at.clone().addScaledVector(way, size * 0.45);
+      const a = put(at, soft, [0, 0, sway, tone], tint.map(v => v * 0.6)), z = put(at.clone().addScaledVector(way, size), soft, [1, 0, sway, tone], tint.map(v => v * tip));
+      const l = put(mid.clone().addScaledVector(side, -size * wide).addScaledVector(n, size * 0.08), soft.clone().addScaledVector(side, -0.4).normalize(), [0.5, -1, sway, tone], tint);
+      const r = put(mid.clone().addScaledVector(side, size * wide).addScaledVector(n, size * 0.08), soft.clone().addScaledVector(side, 0.4).normalize(), [0.5, 1, sway, tone], tint);
+      index.push(a, r, z, a, z, l);
+    },
+    /* A rounded thing: heart of a bush, seed head, flower. */
+    ball({ at, size, detail = 0, tint, sway = 0, rough = 0, shade = 0.4 }) {
+      const g = new THREE.IcosahedronGeometry(1, detail), q = g.attributes.position, from = places.length / 3, known = new Map();
+      for (let k = 0; k < q.count; k++) {
+        const v = V(q.getX(k), q.getY(k), q.getZ(k)), key = v.toArray().map(x => x.toFixed(2)).join();
+        if (!known.has(key)) known.set(key, 1 + dice(-rough, rough));
+        const n = v.clone(); v.multiplyScalar(known.get(key));
+        put(V(at.x + v.x * size.x, at.y + v.y * size.y, at.z + v.z * size.z), n, [0.5 + n.y * 0.5, 0, sway, dice()], tint.map(c => c * (1 - shade + shade * (n.y * 0.5 + 0.5))));
+        index.push(from + k);
+      }
+    },
+    tube({ a, b, thick, thin = thick, sides = 5, tint, swayA = 0, swayB = 0 }) {
+      const way = b.clone().sub(a).normalize(), u = way.clone().cross(Math.abs(way.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).normalize(), w = way.clone().cross(u), from = places.length / 3;
+      for (let k = 0; k < sides; k++) { const t = k / sides * 6.283, n = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)); put(a.clone().addScaledVector(n, thick), n, [0, 0, swayA, 0.5], tint.map(v => v * 0.7)); put(b.clone().addScaledVector(n, thin), n, [1, 0, swayB, 0.5], tint); }
+      for (let k = 0; k < sides; k++) { const p = from + k * 2, q = from + (k + 1) % sides * 2; index.push(p, q, p + 1, q, q + 1, p + 1); }
+    },
+    /* A spot on a dome, and which way it faces. */
+    dome(k, n, w, h, low = 0.02) { const y = low + (1 - low) * (k + 0.5) / n, a = k * 2.39996 + dice(-0.3, 0.3), r = Math.sqrt(1 - y * y); return { at: V(Math.cos(a) * r * w, y * h, Math.sin(a) * r * w), way: V(Math.cos(a) * r / w, y / h, Math.sin(a) * r / w).normalize() }; },
+  };
+  build(kit);
+  const shape = new THREE.BufferGeometry(), set = (name, list, n) => shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), n));
+  set('position', places, 3); set('normal', normals, 3); set('aLeaf', leaves, 4); set('aTint', tints, 3);
+  shape.setIndex(index); shape.computeBoundingBox(); shape.computeBoundingSphere();
+  return shape;
+}
+
+const PLANTS = [
+  { id: 'gorse', kind: 'Shrubs', name: 'Gorse', note: 'Spiny dome, gold with flower', ground: 0, build({ dice, V, dome, ball, blade, leaf }) {
+    for (const [x, z, w, h] of [[0, 0, 2.5, 3.5], [1.9, -0.9, 1.7, 2.3], [-1.7, 1.1, 1.6, 2.0]]) {
+      ball({ at: V(x, h * 0.36, z), size: V(w * 0.84, h * 0.52, w * 0.84), detail: 1, tint: [0.040, 0.085, 0.034], rough: 0.12 });
+      const n = Math.round(w * w * 26);
+      for (let k = 0; k < n; k++) {
+        const { at, way } = dome(k, n, w * 0.8, h * 0.84), p = at.add(V(x, 0, z)), bright = 0.55 + 0.45 * way.y;
+        for (let j = 0; j < 3; j++) leaf({ at: p, way: way.clone().add(V(dice(-0.65, 0.65), dice(-0.1, 0.7), dice(-0.65, 0.65))).normalize(), size: dice(0.55, 0.95), wide: 0.12, tint: [0.075 * bright, 0.165 * bright, 0.055 * bright], sway: 0.06, tip: 1.6 });
+        if (dice() < 0.38 + way.y * 0.4) for (let j = 0; j < 3; j++) {
+          const f = p.clone().addScaledVector(way, dice(0.2, 0.6)).add(V(dice(-0.3, 0.3), dice(-0.1, 0.2), dice(-0.3, 0.3)));
+          for (let i = 0; i < 2; i++) leaf({ at: f, way: way.clone().multiplyScalar(0.6).add(V(dice(-0.8, 0.8), dice(0, 0.8), dice(-0.8, 0.8))).normalize(), size: dice(0.24, 0.36), wide: 0.48, tint: [0.92, 0.60, 0.055], sway: 0.07 });
+        }
+      }
+    }
+  } },
+  { id: 'heather', kind: 'Shrubs', name: 'Heather', note: 'Low mounds of purple spires', ground: 0, build({ dice, V, dome, ball, leaf }) {
+    for (const [x, z, w, h] of [[0, 0, 2.2, 1.3], [2.1, 0.7, 1.5, 0.9], [-1.8, -0.8, 1.6, 1.0], [0.3, 1.9, 1.3, 0.8]]) {
+      ball({ at: V(x, h * 0.2, z), size: V(w * 0.86, h * 0.66, w * 0.86), detail: 1, tint: [0.045, 0.062, 0.030], rough: 0.1 });
+      const n = Math.round(w * w * 34);
+      for (let k = 0; k < n; k++) {
+        const { at, way } = dome(k, n, w * 0.82, h * 0.78), p = at.add(V(x, 0, z)), up = way.clone().multiplyScalar(0.55).add(V(dice(-0.15, 0.15) + 0.12, 1, dice(-0.15, 0.15))).normalize(), size = dice(0.7, 1.15), pink = dice();
+        const bloom = [0.33 + 0.20 * pink, 0.105 + 0.07 * pink, 0.33 + 0.08 * pink];
+        for (const spin of [V(1, 0.1, 0), V(0, 0.1, 1)]) {
+          leaf({ at: p, way: up, size: size * 0.62, wide: 0.17, tint: [0.070, 0.125, 0.048], up: spin, sway: 0.04 });
+          leaf({ at: p.clone().addScaledVector(up, size * 0.36), way: up, size: size * 0.7, wide: 0.17, tint: bloom, up: spin, sway: 0.09, tip: 1.35 });
+        }
+      }
+    }
+  } },
+  { id: 'thorn', kind: 'Shrubs', name: 'Wind-bent thorn', note: 'Bare trunk, crown swept to lee', ground: 0, build({ dice, V, ball, leaf, tube }) {
+    const bark = [0.135, 0.105, 0.085], pads = [];
+    const limb = (a, b, thick, deep) => {
+      const mid = a.clone().lerp(b, 0.5).add(V(dice(-0.2, 0.2), dice(0.1, 0.4), dice(-0.2, 0.2)));
+      tube({ a, b: mid, thick, thin: thick * 0.8, tint: bark }); tube({ a: mid, b, thick: thick * 0.8, thin: thick * 0.5, tint: bark, swayB: 0.05 });
+      if (!deep) return pads.push(b);
+      for (let k = 0; k < 3; k++) limb(b, b.clone().add(V(dice(0.2, 2.3) , dice(0.25, 0.95), dice(-1.5, 1.2))), thick * 0.5, deep - 1);
+    };
+    limb(V(-2.0, -0.2, 0.7), V(-1.3, 1.9, 0.5), 0.27, 1); limb(V(-1.9, -0.2, 0.6), V(0.0, 1.6, -0.6), 0.22, 1); limb(V(0.0, 1.6, -0.6), V(1.5, 2.2, -1.1), 0.13, 1);
+    for (const p of pads) {
+      const w = dice(0.8, 1.15), h = w * 0.45;
+      ball({ at: p.clone().add(V(0.25, 0.05, 0)), size: V(w * 0.9, h * 0.7, w * 0.75), detail: 1, tint: [0.026, 0.058, 0.024], rough: 0.15 });
+      for (let k = 0; k < 74; k++) {
+        const y = dice(-0.35, 1), a = dice(0, 6.283), r = Math.sqrt(1 - y * y), n = V(Math.cos(a) * r, y, Math.sin(a) * r), at = p.clone().add(V(0.25 + n.x * w, 0.05 + n.y * h, n.z * w * 0.85)), light = 0.55 + 0.45 * Math.max(y, 0), warm = dice();
+        leaf({ at, way: n.add(V(1.0, dice(-0.1, 0.5), dice(-0.6, 0.3))).normalize(), size: dice(0.38, 0.62), wide: 0.34, tint: [(0.085 + 0.06 * warm) * light, (0.185 + 0.03 * warm) * light, 0.050 * light], sway: 0.12, tip: 1.4 });
+      }
+    }
+  } },
+  { id: 'bracken', kind: 'Shrubs', name: 'Bracken', note: 'Arching fern, rust at the edges', ground: 0, build({ dice, V, mix, around, blade, leaf, LEE }) {
+    const N = 18;
+    for (let f = 0; f < N; f++) {
+      const turn = around(f, N, 0.35), inner = f % 3 === 0, long = dice(3.2, 4.8), lean = inner ? dice(0.08, 0.25) : dice(0.4, 0.75), bow = dice(1.1, 1.6), rust = dice() ** 2.5, PAIRS = 13, p = V(Math.cos(turn) * 0.25, 0, Math.sin(turn) * 0.25);
+      const green = mix([0.105, 0.215, 0.050], [0.34, 0.155, 0.045], rust);
+      blade({ from: p, turn, lean, bow, long, wide: 0.055, steps: 6, low: [0.13, 0.10, 0.05], high: green, lee: 0.2 });
+      const out = V(Math.cos(turn), 0, Math.sin(turn)).addScaledVector(LEE, 0.2);
+      for (let k = 0; k <= 60; k++) {
+        const t = k / 60, tilt = lean + bow * t * t, way = V(out.x * Math.sin(tilt), Math.cos(tilt), out.z * Math.sin(tilt)).normalize();
+        if (k > 7 && k % 4 === 0) for (const side of [-1, 1]) {
+          const flat = V(-Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(side), n = way.clone().cross(flat).multiplyScalar(-side), u = Math.max(t - 0.12, 0) / 0.88, size = long * 0.36 * Math.pow(1 - u, 0.75) + 0.12;
+          leaf({ at: p, way: flat.addScaledVector(way, 0.45).add(V(0, -0.12, 0)).normalize(), size, wide: 0.17, tint: mix(green, [0.30, 0.17, 0.05], u * rust), up: n.y < 0 ? n.negate() : n, sway: 0.10 * long * t * t, tip: 1.3 });
+        }
+        p.addScaledVector(way, long / 60);
+      }
+    }
+  } },
+  { id: 'reed', kind: 'Reeds', name: 'Common reed', note: 'Tall, with feathered plumes', ground: 1, build({ dice, V, blade, LEE }) {
+    for (let k = 0; k < 17; k++) {
+      const a = k * 2.4, r = 0.32 * Math.sqrt(k) * 1.15, from = V(Math.cos(a) * r, 0, Math.sin(a) * r), long = dice(6.2, 9.0), turn = dice(0, 6.283), lean = dice(0.02, 0.10), bow = dice(0.10, 0.24);
+      const straw = [0.30, 0.25, 0.115], green = [0.165, 0.235, 0.080], out = V(Math.cos(turn), 0, Math.sin(turn)).addScaledVector(LEE, 0.6), p = from.clone();
+      for (const face of [0, 1.57]) blade({ from, turn, lean, bow, long, wide: 0.075, steps: 5, low: straw, high: green, face, lee: 0.6, shape: t => 1 - t * 0.6 });
+      for (let j = 1; j <= 20; j++) {
+        const t = j / 20, tilt = lean + bow * t * t; p.addScaledVector(V(out.x * Math.sin(tilt), Math.cos(tilt), out.z * Math.sin(tilt)).normalize(), long / 20);
+        if (j > 4 && j < 18 && j % 3 === k % 3) blade({ from: p.clone(), turn: -0.45 + dice(-0.9, 0.9) + (j % 2 ? 0 : 2.6), lean: 0.55, bow: 1.25, long: dice(1.7, 2.7), wide: 0.13, steps: 4, low: green, high: [0.27, 0.32, 0.12], dark: 0.8, base: t * t * long * 0.1, shape: u => Math.sin(Math.min(u * 1.1 + 0.25, 1) * Math.PI * 0.9 + 0.2) });
+      }
+      for (let j = 0; j < 13; j++) blade({ from: p.clone().add(V(0, -1.3 + j * 0.11, 0)), turn: -0.45 + dice(-1.5, 1.5), lean: 0.12 + j * 0.02, bow: dice(0.7, 1.3), long: dice(0.8, 1.35), wide: 0.10, steps: 3, low: [0.25, 0.155, 0.125], high: [0.50, 0.38, 0.30], dark: 0.9, base: long * 0.09 });
+    }
+  } },
+  { id: 'bulrush', kind: 'Reeds', name: 'Bulrush', note: 'Broad blades, brown velvet heads', ground: 1, build({ dice, V, around, blade, tube, ball, LEE }) {
+    for (let k = 0; k < 24; k++) { const a = k * 2.4, r = 0.24 * Math.sqrt(k); blade({ from: V(Math.cos(a) * r, 0, Math.sin(a) * r), turn: a, lean: dice(0.03, 0.16), bow: dice(0.12, 0.65), long: dice(4.4, 7.2), wide: 0.15, steps: 6, low: [0.125, 0.165, 0.060], high: [0.190, 0.285, 0.115], twist: dice(-1.2, 1.2), shape: t => Math.pow(1 - t, 0.45) }); }
+    for (let k = 0; k < 6; k++) {
+      const a = around(k, 6), foot = V(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45), h = dice(5.2, 7.0), top = foot.clone().add(V(Math.cos(a) * 0.45 + 0.35, h, Math.sin(a) * 0.45)), at = t => foot.clone().lerp(top, t), sway = 0.4;
+      tube({ a: foot, b: top, thick: 0.07, thin: 0.05, tint: [0.24, 0.25, 0.11], swayB: sway });
+      const lo = at(1), hi = lo.clone().add(V(0.05, 1.25, 0)), brown = [0.155, 0.072, 0.034];
+      tube({ a: lo, b: hi, thick: 0.20, thin: 0.19, sides: 8, tint: brown.map(v => v * 1.15), swayA: sway, swayB: sway });
+      ball({ at: lo, size: V(0.2, 0.13, 0.2), detail: 1, tint: brown, sway }); ball({ at: hi, size: V(0.19, 0.14, 0.19), detail: 1, tint: brown.map(v => v * 1.3), sway });
+      tube({ a: hi, b: hi.clone().add(V(0.03, 0.75, 0)), thick: 0.045, thin: 0.01, sides: 4, tint: [0.36, 0.28, 0.13], swayA: sway, swayB: sway });
+    }
+  } },
+  { id: 'rush', kind: 'Reeds', name: 'Soft rush', note: 'A fountain of fine green needles', ground: 1, build({ dice, V, blade, ball }) {
+    for (let k = 0; k < 92; k++) {
+      const a = k * 2.4, r = 0.085 * Math.sqrt(k), t = k / 92, from = V(Math.cos(a) * r, 0, Math.sin(a) * r), dry = dice() < 0.14, long = dice(3.0, 4.7) * (1 - t * 0.15);
+      const p = blade({ from, turn: a + dice(-0.4, 0.4), lean: 0.03 + t * 0.42, bow: dice(0.10, 0.38), long, wide: 0.062, steps: 4, low: [0.075, 0.115, 0.035], high: dry ? [0.42, 0.33, 0.14] : [0.150, 0.275, 0.075], face: dice(0, 3.14), shape: u => 1 - u * 0.55 });
+      if (k % 4 === 0) ball({ at: p, size: V(0.12, 0.15, 0.12), tint: [0.27, 0.155, 0.065], sway: long * 0.1, rough: 0.2 });
+    }
+  } },
+  { id: 'iris', kind: 'Reeds', name: 'Flag iris', note: 'Sword leaves, yellow flags', ground: 1, build({ dice, V, around, blade, leaf, tube }) {
+    for (let k = 0; k < 26; k++) { const a = k * 2.4, r = 0.24 * Math.sqrt(k); blade({ from: V(Math.cos(a) * r, 0, Math.sin(a) * r), turn: a, lean: dice(0.05, 0.30), bow: dice(0.05, 0.55), long: dice(3.0, 4.8), wide: 0.20, steps: 5, low: [0.085, 0.150, 0.055], high: [0.170, 0.300, 0.105], shape: t => Math.pow(Math.max(1 - t, 0), 0.5) * (0.75 + 0.5 * t) }); }
+    for (let k = 0; k < 6; k++) {
+      const a = around(k, 6), foot = V(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5), top = foot.clone().add(V(Math.cos(a) * 0.7 + 0.2, dice(3.9, 5.1), Math.sin(a) * 0.7)), sway = 0.3, spin = dice(0, 6);
+      tube({ a: foot, b: top, thick: 0.07, thin: 0.05, tint: [0.15, 0.24, 0.08], swayB: sway });
+      for (let j = 0; j < 3; j++) {
+        const t = spin + j * 2.094, out = V(Math.cos(t), 0, Math.sin(t)), gold = [0.92, 0.64, 0.055];
+        leaf({ at: top, way: out.clone().add(V(0, 0.25, 0)).normalize(), size: 0.42, wide: 0.4, tint: gold, sway });
+        leaf({ at: top.clone().addScaledVector(out, 0.36).add(V(0, 0.08, 0)), way: out.clone().add(V(0, -1.1, 0)).normalize(), size: 0.62, wide: 0.5, tint: gold, sway, up: out.clone().add(V(0, 0.6, 0)).normalize() });
+        leaf({ at: top, way: V(-out.x * 0.4, 1, -out.z * 0.4).normalize(), size: 0.55, wide: 0.24, tint: [1.0, 0.76, 0.16], sway, up: out });
+      }
+    }
+  } },
+  { id: 'marram', kind: 'Sea grass', name: 'Marram', note: 'Dune grass, combed by the wind', ground: 2, build({ dice, V, blade, LEE }) {
+    for (let k = 0; k < 110; k++) {
+      const a = k * 2.4, r = 0.10 * Math.sqrt(k), t = k / 110, dry = dice() < 0.3;
+      blade({ from: V(Math.cos(a) * r, 0, Math.sin(a) * r), turn: a + dice(-0.5, 0.5), lean: 0.05 + t * 0.5, bow: dice(0.5, 1.35), long: dice(2.6, 4.4), wide: 0.075, steps: 5, low: [0.135, 0.150, 0.060], high: dry ? [0.56, 0.45, 0.21] : [0.275, 0.345, 0.135], lee: 0.75 });
+    }
+    for (let k = 0; k < 7; k++) { const from = V(dice(-0.4, 0.4), 0, dice(-0.4, 0.4)), o = { from, turn: dice(0, 6.28), lean: 0.08, bow: 0.28, lee: 0.7 }, tall = dice(3.6, 4.6), p = blade({ ...o, long: tall, wide: 0.05, steps: 5, low: [0.25, 0.22, 0.10], high: [0.46, 0.37, 0.18], shape: () => 1 }); blade({ from: p, turn: o.turn, lean: 0.36, bow: 0.25, lee: 0.7, long: 1.0, wide: 0.12, steps: 4, low: [0.50, 0.39, 0.20], high: [0.62, 0.49, 0.27], dark: 1, base: tall * 0.1, shape: t => Math.sin(Math.min(t + 0.15, 1) * 3.0) }); }
+  } },
+  { id: 'lyme', kind: 'Sea grass', name: 'Lyme grass', note: 'Broad, blue-grey, loose', ground: 2, build({ dice, V, blade }) {
+    for (let k = 0; k < 40; k++) { const a = k * 2.4, r = 0.21 * Math.sqrt(k), t = k / 40; blade({ from: V(Math.cos(a) * r, 0, Math.sin(a) * r), turn: a + dice(-0.4, 0.4), lean: 0.08 + t * 0.4, bow: dice(0.6, 1.5), long: dice(2.4, 4.0), wide: 0.145, steps: 6, low: [0.130, 0.190, 0.150], high: [0.300, 0.425, 0.385], lee: 0.45, twist: dice(-1, 1), shape: u => Math.pow(1 - u, 0.6) }); }
+    for (let k = 0; k < 5; k++) { const from = V(dice(-0.6, 0.6), 0, dice(-0.6, 0.6)), turn = dice(0, 6.28), tall = dice(3.2, 4.2), p = blade({ from, turn, lean: 0.06, bow: 0.16, long: tall, wide: 0.055, steps: 4, low: [0.20, 0.25, 0.16], high: [0.40, 0.42, 0.26], shape: () => 1, lee: 0.4 }); for (const face of [0, 1.57]) blade({ from: p, turn, lean: 0.2, bow: 0.12, long: 1.25, wide: 0.13, steps: 5, low: [0.45, 0.42, 0.26], high: [0.60, 0.54, 0.34], face, dark: 1, base: tall * 0.1, lee: 0.4, shape: t => (t * 5 % 2 < 1 ? 1 : 0.6) * (1 - t * 0.4) }); }
+  } },
+  { id: 'thrift', kind: 'Sea grass', name: 'Sea thrift', note: 'Tight cushion, pink pompoms', ground: 2, build({ dice, V, dome, ball, leaf, blade }) {
+    ball({ at: V(0, 0.12, 0), size: V(1.75, 0.72, 1.55), detail: 2, tint: [0.045, 0.085, 0.034], rough: 0.05 });
+    for (let k = 0; k < 230; k++) { const { at, way } = dome(k, 230, 1.7, 0.78), dry = dice() < 0.1; leaf({ at: V(at.x, at.y * 0.95, at.z * 0.9), way: way.multiplyScalar(0.7).add(V(dice(-0.5, 0.5), 0.7, dice(-0.5, 0.5))).normalize(), size: dice(0.34, 0.58), wide: 0.11, tint: dry ? [0.24, 0.20, 0.09] : [0.095, 0.190, 0.070], sway: 0.02, tip: 1.6 }); }
+    for (let k = 0; k < 26; k++) {
+      const { at, way } = dome(k, 26, 1.45, 0.7, 0.2), pink = dice(), tall = dice(1.0, 1.75), p = blade({ from: at, turn: Math.atan2(way.z, way.x), lean: 0.10 + (1 - way.y) * 0.35, bow: 0.15, long: tall, wide: 0.035, steps: 3, low: [0.16, 0.20, 0.09], high: [0.30, 0.26, 0.15], shape: () => 1, sway: 2 });
+      ball({ at: p, size: V(0.23, 0.18, 0.23), detail: 1, tint: [0.70 + 0.14 * pink, 0.235 + 0.12 * pink, 0.40 + 0.12 * pink], sway: tall * 0.2, rough: 0.13 });
+    }
+  } },
+  { id: 'eelgrass', kind: 'Sea grass', name: 'Eelgrass', note: 'Ribbons under the shallows', ground: 3, build({ dice, V, blade }) {
+    for (let k = 0; k < 64; k++) { const a = k * 2.4, r = 0.19 * Math.sqrt(k); blade({ from: V(Math.cos(a) * r, 0, Math.sin(a) * r), turn: dice(-0.9, 0.5), lean: dice(0.05, 0.30), bow: dice(0.5, 1.25), long: dice(2.0, 3.9), wide: 0.115, steps: 7, low: [0.055, 0.120, 0.050], high: [0.150, 0.310, 0.110], lee: 0.5, twist: dice(-1.4, 1.4), sway: 2.6, shape: t => t > 0.92 ? 0.6 : 1 }); }
+  } },
+];
+
+const leafVertex = /* glsl */`
+  attribute vec4 aLeaf;
+  attribute vec3 aTint;
+  uniform float uTime;
+  varying vec3 vWorld, vN, vTint;
+  varying vec4 vLeaf;
+  vec3 breeze(vec3 p, float amount, vec3 root) { // gusts cross the island; each stem answers a little late
+    float gust = sin(uTime * 0.9 + dot(root.xz, vec2(0.11, 0.07))) * 0.5 + 0.5, flutter = sin(uTime * 3.1 + root.x * 1.7 + root.z * 2.3 + p.y * 0.8);
+    return p + vec3(0.72, -0.12, -0.35) * amount * (0.35 + gust * 0.9 + flutter * 0.22);
+  }
+  void main() {
+    mat4 m = modelMatrix;
+    #ifdef USE_INSTANCING
+      m = m * instanceMatrix;
+    #endif
+    vec4 w = m * vec4(position, 1.0);
+    w.xyz = breeze(w.xyz, aLeaf.z * length(m[1].xyz), m[3].xyz + position * 0.15);
+    vWorld = w.xyz; vN = normalize(mat3(m) * normal); vLeaf = aLeaf; vTint = aTint;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+const leafFragment = /* glsl */`
+  precision highp float;
+  uniform sampler2D uDetail;
+  varying vec3 vWorld, vN, vTint;
+  varying vec4 vLeaf;
+  ${LIGHT}
+  ${LIT}
+  void main() {
+    vec3 N = normalize(vN), look = normalize(vWorld - cameraPosition);
+    // Painted, not photographed: long strokes down each leaf, a pale rib, broad dabs of colour across the plant.
+    float stroke = texture2D(uDetail, vec2(vLeaf.y * 0.10 + vLeaf.w * 5.0, vLeaf.x * 0.35 + vLeaf.w)).g, dab = texture2D(uDetail, vWorld.xz / 9.0 + vWorld.y / 7.0).b;
+    vec3 c = vTint * (0.55 + 0.90 * stroke) * (0.80 + 0.40 * dab);
+    c *= 1.0 + 0.22 * (1.0 - smoothstep(0.0, 0.35, abs(vLeaf.y))) * step(0.001, abs(vLeaf.y));
+    float sun = sunAt(vWorld + SUN * 0.15), face = dot(N, SUN), wrap = max(face * 0.75 + 0.25, 0.0);
+    vec3 lit = c * (SUNLIGHT * wrap * sun * 0.85 + skylight(N));
+    lit += c * SUNLIGHT * vec3(0.9, 1.0, 0.55) * sun * (pow(max(dot(look, SUN), 0.0), 3.0) * 1.1 + max(-face, 0.0) * 0.30); // the low sun shines through
+    gl_FragColor = vec4(develop(lit) + sheen(look, N, sun * 0.8) * 0.22, 1.0);
+  }
+`;
+
+PLANTS.forEach((p, k) => { p.no = k + 1; });
+const LEVEL = [0, 0.5, 0, 3.1]; // how deep the water stands on each ground
+const kinds = [...new Set(PLANTS.map(p => p.kind))], picks = new Set();
+$('groups').innerHTML = kinds.map(kind => `<section><h2>${kind}</h2><div class="row">${PLANTS.filter(p => p.kind === kind).map(p => `<button id="t-${p.id}" data-id="${p.id}"><canvas width="260" height="300"></canvas><em>${p.no}</em><b>${p.name}</b><i>Picked</i></button>`).join('')}</div></section>`).join('');
+
+async function start() {
+  const THREE = await import('three');
+  const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the shaders write finished colour, as on the island
+  renderer.debug.onShaderError = (gl, program, v, f) => { say('This device could not draw the plants.'); console.error(gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)); };
+  const depth = new THREE.WebGLRenderTarget(2048, 768, { format: THREE.RedFormat });
+  depth.depthTexture = new THREE.DepthTexture(2048, 768, THREE.UnsignedIntType);
+  depth.depthTexture.compareFunction = THREE.LessEqualCompare; depth.depthTexture.minFilter = depth.depthTexture.magFilter = THREE.LinearFilter;
+  const uniforms = { uTime: { value: 0 }, uDetail: { value: buildDetail(THREE) }, uDepth: { value: depth.depthTexture }, uSunView: { value: new THREE.Matrix4() }, uGround: { value: 0 }, uLevel: { value: 0 }, uFlip: { value: 0 } };
+  const mat = (vertexShader, fragmentShader, more) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: THREE.DoubleSide, ...more });
+  const plain = 'varying vec3 vWorld, vN; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }';
+  const AIR = `
+    uniform float uTime; uniform float uGround, uLevel; uniform sampler2D uDetail; varying vec3 vWorld, vN;
+    vec3 air(vec3 d) { float gold = pow(sunward(d), 5.0); vec3 c = mix(mix(vec3(0.55, 0.60, 0.68), vec3(1.0, 0.76, 0.46), gold), mix(vec3(0.30, 0.32, 0.42), vec3(0.62, 0.50, 0.50), gold), smoothstep(0.0, 0.45, d.y)); return mix(c, vec3(1.0, 0.95, 0.80), pow(max(dot(d, SUN), 0.0), 300.0)); }`;
+  const head = 'precision highp float;' + LIGHT + LIT + AIR;
+  const scene = new THREE.Scene(), casters = new THREE.Scene();
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), mat(plain, head + 'void main() { gl_FragColor = vec4(air(normalize(vWorld - cameraPosition)), 1.0); }', { depthWrite: false }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(280, 48).rotateX(-Math.PI / 2), mat(plain, head + `
+    void main() {
+      vec2 p = vWorld.xz; vec3 look = vWorld - cameraPosition; float far = length(look), fine = texture2D(uDetail, p / 6.0).r, mid = texture2D(uDetail, p / 17.0).g, wide = texture2D(uDetail, p / 61.0).b;
+      vec3 c, N = vec3(0.0, 1.0, 0.0);
+      if (uGround < 0.5) { c = mix(vec3(0.060, 0.125, 0.030), vec3(0.200, 0.260, 0.070), smoothstep(0.25, 0.75, wide * 0.6 + mid * 0.4)); c *= 0.55 + 0.95 * fine; N = normalize(vec3((fine - 0.5) * 0.7, 1.0, (mid - 0.5) * 0.7)); }
+      else if (uGround < 1.5) c = vec3(0.085, 0.080, 0.062) * (0.6 + 0.8 * mid);
+      else { float wave = sin(p.y * 1.9 + p.x * 0.35 + (wide - 0.5) * 9.0 + (mid - 0.5) * 2.0); c = mix(vec3(0.085, 0.082, 0.095), vec3(0.205, 0.188, 0.182), wave * 0.32 + 0.42 + (mid - 0.5) * 0.5) * (0.85 + 0.3 * texture2D(uDetail, p / 2.0).g); N = normalize(vec3(0.0, 1.0, cos(p.y * 1.9 + p.x * 0.35) * 0.22)); }
+      float sun = sunAt(vWorld + vec3(0.0, 0.05, 0.0));
+      vec3 lit = c * (SUNLIGHT * (max(dot(N, SUN), 0.0) * 2.0 + 0.10) * sun + skylight(N) * 0.95);
+      vec3 col = develop(lit);
+      if (uGround > 2.5) col = mix(col, vec3(0.10, 0.30, 0.33), 0.35);
+      gl_FragColor = vec4(mix(col, air(normalize(vec3(look.x, 0.01, look.z))), smoothstep(45.0, 210.0, far)), 1.0);
+    }`));
+  const water = new THREE.Mesh(new THREE.CircleGeometry(280, 48).rotateX(-Math.PI / 2), mat(plain, head + `
+    void main() {
+      vec3 look = normalize(vWorld - cameraPosition); float far = length(vWorld - cameraPosition), t = uTime * 0.05;
+      vec2 r = vec2(texture2D(uDetail, vWorld.xz / 23.0 + t).b + texture2D(uDetail, vWorld.zx / 31.0 - t * 0.7).b - 1.0, texture2D(uDetail, vWorld.zx / 19.0 + t * 0.8).b - 0.5) * 0.10;
+      vec3 N = normalize(vec3(r.x, 1.0, r.y)), back = reflect(look, N); back.y = abs(back.y);
+      float edge = 0.06 + 0.94 * pow(1.0 - max(dot(-look, N), 0.0), 4.0);
+      vec3 deep = uGround < 2.0 ? vec3(0.090, 0.150, 0.165) : vec3(0.070, 0.235, 0.270);
+      float hold = uGround < 2.0 ? 0.50 : 0.24;
+      vec3 col = mix(deep, air(back), edge);
+      gl_FragColor = vec4(mix(col, air(normalize(vec3(look.x, 0.01, look.z))), smoothstep(45.0, 210.0, far)), max(mix(hold, 0.94, edge * (uGround < 2.0 ? 0.45 : 1.0)), smoothstep(40.0, 120.0, far)));
+    }`, { transparent: true, depthWrite: false }));
+  sky.renderOrder = -1; water.renderOrder = 5;
+  // One of the island's own columns, for scale.
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(3.75, 3.95, 9, 6).toNonIndexed(), mat(plain, head + `
+    void main() { vec3 N = normalize(cross(dFdx(vWorld), dFdy(vWorld))); if (dot(N, vWorld - cameraPosition) > 0.0) N = -N;
+      vec2 on = N.y > 0.9 ? vWorld.xz : vec2(dot(vWorld.xz, vec2(-N.z, N.x)), vWorld.y); float g = texture2D(uDetail, on / 9.0).g;
+      vec3 c = mix(vec3(0.105, 0.110, 0.140), vec3(0.260, 0.255, 0.275), 0.35 + g * 0.3) * (0.7 + 0.6 * g); if (N.y > 0.9) c = mix(c, vec3(0.13, 0.20, 0.06), smoothstep(0.35, 0.6, g));
+      float sun = sunAt(vWorld + N * 0.2); gl_FragColor = vec4(develop(c * 0.9 * (SUNLIGHT * max(dot(N, SUN), 0.0) * sun * 0.85 + skylight(N) * mix(0.5, 1.0, smoothstep(0.0, 4.0, vWorld.y)))), 1.0); }`));
+  scene.add(sky, ground, water, column);
+  const sunEye = new THREE.OrthographicCamera(-34, 34, 17, -8, 1, 160), SUNWARDS = new THREE.Vector3(...SUNWARD).normalize();
+  sunEye.position.copy(SUNWARDS).multiplyScalar(80); sunEye.lookAt(0, 0, 0); sunEye.updateMatrixWorld();
+  uniforms.uSunView.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(sunEye.projectionMatrix).multiply(sunEye.matrixWorldInverse);
+  const cast = mat('void main() { mat4 m = modelMatrix;\n#ifdef USE_INSTANCING\nm = m * instanceMatrix;\n#endif\ngl_Position = projectionMatrix * viewMatrix * m * vec4(position, 1.0); }', 'void main() { gl_FragColor = vec4(1.0); }');
+  const leafMat = mat(leafVertex, leafFragment);
+  const shapes = {}, shapeOf = p => shapes[p.id] ??= makePlant(THREE, p.build);
+
+  const across = new THREE.Vector3(-SUNWARDS.z, 0, SUNWARDS.x).normalize(), base = Math.atan2(across.z, across.x) + Math.PI * 0.30, right = new THREE.Vector3(Math.sin(base), 0, -Math.cos(base)), away = new THREE.Vector3(-Math.cos(base), 0, -Math.sin(base));
+  let here = [], plant = PLANTS[0], patch = false, tall = 5;
+  function stage(p, many, scale = true) {
+    for (const m of here) { m.parent.remove(m); m.dispose?.(); }
+    here = [];
+    const shape = shapeOf(p), deep = LEVEL[p.ground], n = many ? 34 : 1, pose = new THREE.Object3D(); let seed = 5;
+    const dice = () => (seed = seed * 48271 % 2147483647) / 2147483647, spots = [];
+    for (let k = 0; k < n; k++) { const a = k * 2.4 + dice(), r = many ? Math.sqrt(k + 0.3) * 2.5 : 0; spots.push([Math.cos(a) * r, Math.sin(a) * r * 0.8, many ? dice() * 0.9 - 0.45 : 0, many ? 0.65 + dice() * 0.55 : 1]); }
+    const lay = (to, look, flip) => {
+      const m = new THREE.InstancedMesh(shape, look, n); m.frustumCulled = false;
+      spots.forEach(([x, z, turn, size], k) => { pose.position.set(x, 0, z); pose.rotation.set(0, turn, 0); pose.scale.setScalar(size); pose.updateMatrix(); m.setMatrixAt(k, pose.matrix); });
+      if (flip) { m.scale.y = -1; m.position.y = deep * 2; }
+      to.add(m); here.push(m);
+    };
+    lay(scene, leafMat); lay(casters, cast);
+    if (p.ground === 1) lay(scene, leafMat, true);
+    column.visible = scale; column.position.copy(right).multiplyScalar(many ? -13 : -8).addScaledVector(away, many ? 14 : 5).setY(many ? 4.5 : 4.2);
+    if (scale) { const c = new THREE.Mesh(column.geometry, cast); c.position.copy(column.position); casters.add(c); here.push(c); }
+    uniforms.uGround.value = p.ground; uniforms.uLevel.value = deep;
+    ground.position.y = 0; water.visible = deep > 0; water.position.y = deep; ground.visible = p.ground !== 1;
+    sky.position.set(0, 0, 0);
+    tall = shape.boundingBox.max.y;
+    renderer.setClearColor(0xffffff, 1); renderer.setRenderTarget(depth); renderer.clear(); renderer.render(casters, sunEye); renderer.setRenderTarget(null);
+  }
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.3, 700), orbit = { turn: 0, lift: 0.20, zoom: 1 };
+  function aim(w, h, close) {
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    const box = shapeOf(plant).boundingBox, wide = close ? Math.max(box.max.x - box.min.x, box.max.z - box.min.z) : patch ? 34 : 14, high = patch && !close ? 11 : tall;
+    const far = Math.max(high * 1.22, wide * (close ? 1.02 : 0.92) / Math.max(camera.aspect, 0.4)) / (2 * Math.tan(17 * Math.PI / 180)) * orbit.zoom + (close ? 1.5 : 2), a = base + orbit.turn, mid = plant.ground === 3 ? 1.9 : high * 0.46;
+    const aside = close || patch ? 0 : -2.2;
+    camera.position.set(right.x * aside + Math.cos(a) * Math.cos(orbit.lift) * far, Math.max(mid + Math.sin(orbit.lift) * far, LEVEL[plant.ground] + 0.6), right.z * aside + Math.sin(a) * Math.cos(orbit.lift) * far);
+    camera.lookAt(right.x * aside, mid, right.z * aside);
+  }
+
+  // Small pictures of all twelve, taken with the same light.
+  renderer.setPixelRatio(1); renderer.setSize(260, 300, false);
+  for (const p of PLANTS) {
+    plant = p; stage(p, false, false); orbit.lift = p.ground === 3 ? 0.62 : 0.16; aim(260, 300, true); renderer.render(scene, camera);
+    $('t-' + p.id).querySelector('canvas').getContext('2d').drawImage(canvas, 0, 0);
+    await new Promise(r => setTimeout(r));
+  }
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let touched = false, last = 0, frame = 0;
+  function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); wake(); }
+  function draw(now) {
+    frame = 0; const dt = Math.min(now - last, 100) / 1000; last = now;
+    if (!still.matches) { uniforms.uTime.value += dt; if (!touched) orbit.turn = Math.sin(uniforms.uTime.value * 0.22) * 0.55; }
+    aim(canvas.clientWidth, canvas.clientHeight); renderer.render(scene, camera);
+    if (!still.matches) wake();
+  }
+  const wake = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(draw); };
+  document.addEventListener('visibilitychange', wake);
+  function show(p, many = patch) {
+    plant = p; patch = many; stage(p, many); orbit.lift = p.ground === 3 ? 0.55 : 0.17; orbit.zoom = 1;
+    $('name').textContent = `${p.no}. ${p.name}`; $('note').textContent = p.note;
+    $('cost').textContent = `${Math.round(shapeOf(p).index.count / 3).toLocaleString()} triangles`;
+    for (const q of PLANTS) $('t-' + q.id).setAttribute('aria-current', q === p);
+    $('one').setAttribute('aria-pressed', !many); $('many').setAttribute('aria-pressed', many);
+    mark(); wake();
+  }
+  const mark = () => {
+    for (const p of PLANTS) $('t-' + p.id).classList.toggle('on', picks.has(p.id));
+    $('use').setAttribute('aria-pressed', picks.has(plant.id)); $('use').textContent = picks.has(plant.id) ? 'Picked' : 'Pick this';
+    const names = PLANTS.filter(p => picks.has(p.id)).map(p => `${p.no} ${p.name}`);
+    $('list').textContent = names.length ? names.join(', ') : 'Nothing picked yet';
+  };
+  const say = text => { $('state').textContent = text; };
+
+  // Picks are kept in this page's own database, where Claude can read them.
+  let db = null, saving = false, again = false, changed = false;
+  async function save() {
+    changed = true;
+    if (!db) return say('Not saved yet');
+    if (saving) { again = true; return; }
+    saving = true; say('Saving…');
+    try { await db.doc('picks/foliage').set({ ids: [...picks], names: PLANTS.filter(p => picks.has(p.id)).map(p => p.name), saved: new Date().toISOString() }); say('Saved'); }
+    catch { say('Could not save. Tell Claude your picks by number.'); }
+    saving = false; if (again) { again = false; save(); }
+  }
+  window.claude?.use?.('db').then(async it => {
+    if (!it) return say('Tell Claude your picks by number');
+    try { const old = await it.doc('picks/foliage').get(); if (old.exists && !changed) { for (const id of old.data().ids ?? []) if (PLANTS.some(p => p.id === id)) picks.add(id); mark(); say('Saved'); } } catch { /* first visit */ }
+    db = it; if (changed) save();
+  }, () => {});
+  $('use').onclick = () => { picks.has(plant.id) ? picks.delete(plant.id) : picks.add(plant.id); mark(); save(); };
+  $('one').onclick = () => show(plant, false); $('many').onclick = () => show(plant, true);
+  $('groups').onclick = e => { const b = e.target.closest('button'); if (b) show(PLANTS.find(p => p.id === b.dataset.id)); };
+
+  const fingers = new Map();
+  canvas.addEventListener('pointerdown', e => { fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); touched = true; });
+  canvas.addEventListener('pointermove', e => {
+    const was = fingers.get(e.pointerId); if (!was) return;
+    const now = [e.clientX, e.clientY], other = [...fingers].find(([id]) => id !== e.pointerId)?.[1], span = (a, b) => Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), 20);
+    if (other) orbit.zoom = Math.min(Math.max(orbit.zoom * span(was, other) / span(now, other), 0.35), 2);
+    else { orbit.turn += (now[0] - was[0]) * 0.008; orbit.lift = Math.min(Math.max(orbit.lift + (now[1] - was[1]) * 0.005, 0.03), 1.35); }
+    fingers.set(e.pointerId, now); wake();
+  });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, e => fingers.delete(e.pointerId));
+  canvas.addEventListener('wheel', e => { e.preventDefault(); orbit.zoom = Math.min(Math.max(orbit.zoom * Math.exp(e.deltaY * 0.002), 0.35), 2); wake(); }, { passive: false });
+  for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+  new ResizeObserver(size).observe(canvas);
+  show(PLANTS[0], false); size();
+  $('wait').hidden = true;
+  /* rig */
+}
+start().catch(e => { console.error(e); $('wait').textContent = 'The plants did not load. Check your connection and reopen.'; });
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+_c = cyl(0.205, 1.35, segs=6, z0=-1.35) | bevel(top_rim, 0.022, segs=2) | cut(sphere(1.6, segs=24, rings=48, at=(0,0,1.590))) | mat("c", color=(0.55,0.5,0.5))
+rock = _c | move(0,0,0)

@@ -1,0 +1,14 @@
+# Browser checks
+
+They open `island/index.html` in headless Chromium. Run `npm install` here first; Playwright must be installed too.
+
+| Command | What it checks |
+|---|---|
+| `node loads-alone.js` | The page loads by itself, and the ring and rising columns are there |
+| `node outside-requests.js` | Every address the page asks for |
+| `node rising-columns.js drip 0.9 1.3` | Columns rise between those two days, in the live loop |
+| `node two-cycles.js drip` | Rising columns keep their hours over two 12-day cycles |
+| `node sight-lines.js drip` | How much of each rising column can be seen from the ring and the plinth |
+| `node basalt-cost.js opening` | Triangles and overdraw in the stone (`opening`, `ring` or `plinth`) |
+
+Most print what they find for you to read, rather than pass or fail.

@@ -15,6 +15,8 @@ Turning the engine into real modules with explicit inputs is the next step.
 
 `dev-tools/in-page/` is part of the published page, so it is in the manifest too.
 
+`assets/sources/` holds the models and textures that `assets/data/` is packed from. They are not part of the page.
+
 `island/phase-1.5/` is an earlier milestone with its own sources and checks, left as it was.
 
 See [source-map.md](source-map.md) for what each file holds.

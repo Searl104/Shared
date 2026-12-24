@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Browser checks for the island",
+  "dependencies": { "three": "0.188.0" }
+}

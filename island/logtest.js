@@ -1,0 +1,19 @@
+// Real touches: aim, hold while flying, pinch, center, and stick + drag together.
+const {chromium,devices}=require('playwright'),fs=require('fs'),root=__dirname;(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),c=await b.newContext({viewport:{width:390,height:664},hasTouch:true,isMobile:true}),p=await c.newPage(),err=[];p.on('pageerror',e=>err.push(e.message));p.on('console',m=>m.type()==='error'&&err.push(m.text().slice(0,300)));
+await p.route('https://rig.test/**',r=>r.fulfill({body:fs.readFileSync(root+'/index.html','utf8').replace('/* rig */','window.__g={log,note,setPaused,tell,camera,gimbal,facing,sticks,speed,THREE,flying:()=>flying,fly,steady,point,takeOff,keys};'),contentType:'text/html'}));
+await p.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**',r=>r.fulfill({body:fs.readFileSync(`${root}/deps/node_modules/three/${new URL(r.request().url()).pathname.split('three@0.188.0/')[1]}`),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
+await p.addInitScript(()=>{window.__docs=new Map();window.__n=0;window.__most=0;let live=0;window.claude={use:async n=>n==='db'?{doc:k=>({set:async d=>{live++;__n++;__most=Math.max(__most,live);await new Promise(r=>setTimeout(r,200));__docs.set(k,JSON.parse(JSON.stringify(d)));live--}})}:null}});
+await p.goto('https://rig.test/');await p.waitForFunction(()=>window.__g&&!document.getElementById('reset').disabled,null,{timeout:30000});
+const cdp=await c.newCDPSession(p),T=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id])=>({x,y,id}))}),D=57.2958;
+const st=()=>p.evaluate(()=>{const G=__g,e=new G.THREE.Euler().setFromQuaternion(G.camera.quaternion,'YXZ'),r=x=>+(x*57.2958).toFixed(1);return{yaw:r(e.y),pitch:r(e.x),roll:r(e.z),body:r(G.facing.y),spin:+G.gimbal.spin.toFixed(0),held:G.gimbal.toPitch!==null,zoom:+G.camera.zoom.toFixed(2),flying:G.flying(),pos:G.camera.position.toArray().map(v=>+v.toFixed(1))}});
+const settle=async()=>{await p.waitForFunction(()=>!__g.gimbal.busy,null,{timeout:15000}).catch(()=>console.log('  still easing'))};
+const swipe=async(x0,y0,x1,y1)=>{await T('touchStart',[[x0,y0,1]]);for(let i=1;i<=4;i++)await T('touchMove',[[x0+(x1-x0)*i/4,y0+(y1-y0)*i/4,1]]);await T('touchEnd',[]);await settle()};
+const say=async n=>console.log(n.padEnd(22),JSON.stringify(await st()));
+
+const mid=async s=>{const b=await p.locator(s).boundingBox();return[b.x+b.width/2,b.y+b.height/2]},wait=ms=>p.waitForTimeout(ms),W=await mid('#wheel'),L=await mid('#left'),R=await mid('#right');
+
+const show=async n=>{const r=await p.evaluate(()=>({docs:[...__docs.values()],label:document.getElementById('fps').textContent,w:__n,most:__most}));console.log(n,'|',r.label,'| writes',r.w,'at once',r.most);for(const d of r.docs)console.log('  '+d.columns+'\n  '+d.rows.join('\n  '))};
+await wait(6000);await T('touchStart',[[...L,1]]);await T('touchMove',[[L[0],L[1]-30,1]]);await wait(16000);await T('touchEnd',[]);await wait(4500);await p.evaluate(()=>__g.setPaused(true));await wait(1500);await show('paused early');
+console.log('clock',new Date().toISOString());
+// run the note keeper through 15 minutes of 60 fps
+console.log('long visit',await p.evaluate(async()=>{const l=__g.log;l.logged=0;l.rows=[];l.part=50;l.from=null;let t=performance.now();const n0=__n;for(let i=0;i<54000;i++){t+=1000/60;__g.note(t,true);if(i%600===0)await new Promise(r=>setTimeout(r,20))}await new Promise(r=>setTimeout(r,900));const d=[...__docs].filter(([k])=>/-5\d$/.test(k));return{rows:d.map(([,x])=>x.rows.length),minutes:l.logged/60000,last:d.at(-1)[1].rows.at(-1)}}));console.log('errors',err);await b.close()})()

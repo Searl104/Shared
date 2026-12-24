@@ -30,26 +30,58 @@
     display: grid; grid-template-columns: var(--stick) 1fr var(--stick); align-items: end; justify-items: center; }
   figure { margin: 0; grid-row: 1; text-align: center; }
   figure:last-child { grid-column: 3; }
+  figure:has(.wheel) { grid-column: 2; }
   figcaption { margin-top: 6px; font-size: 13px; font-weight: 600; text-shadow: 0 1px 4px rgba(8, 16, 44, .9); }
-  .stick { width: var(--stick); height: var(--stick); display: grid; place-items: center; border-radius: 50%; pointer-events: auto; touch-action: none;
-    background: rgba(36, 42, 60, .46); box-shadow: inset 0 0 0 2px rgba(255,255,255,.34); }
-  .stick i { width: 40%; height: 40%; border-radius: 50%; background: rgba(238, 241, 248, .86); box-shadow: 0 3px 10px rgba(8, 16, 44, .4); pointer-events: none; }
-  .stick.live { background: rgba(42, 85, 196, .42); box-shadow: inset 0 0 0 3px rgba(255,255,255,.75); }
-  #motion { grid-column: 2; grid-row: 1; pointer-events: auto; min-width: 76px; min-height: 48px; margin-bottom: calc(var(--stick) / 2); border-radius: 24px;
+  .stick { position: relative; width: var(--stick); height: var(--stick); display: grid; place-items: center; border-radius: 50%; pointer-events: auto; touch-action: none; }
+  .stick::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(36, 42, 60, .46); box-shadow: inset 0 0 0 2px rgba(255,255,255,.34); }
+  .stick::after { content: ""; position: absolute; inset: 0; margin: auto; width: 10px; height: 10px; border-radius: 50%; opacity: 0;
+    background: rgba(238, 241, 248, .75); box-shadow: 0 0 0 1.5px rgba(20, 26, 44, .4); }
+  .stick i { position: relative; width: 40%; height: 40%; border-radius: 50%; background: rgba(238, 241, 248, .86); box-shadow: 0 3px 10px rgba(8, 16, 44, .4); pointer-events: none; }
+  .stick.live::before { background: rgba(42, 85, 196, .42); box-shadow: inset 0 0 0 3px rgba(255,255,255,.75); }
+  .wheel { position: relative; width: 64px; height: var(--stick); pointer-events: auto; touch-action: none; }
+  .wheel i { position: absolute; inset: 0 9px; border-radius: 14px; overflow: hidden; pointer-events: none; box-shadow: 0 0 0 2px rgba(255,255,255,.34), 0 3px 10px rgba(8, 16, 44, .4);
+    background: linear-gradient(rgba(12, 16, 28, .92), rgba(12, 16, 28, .1) 38%, rgba(255,255,255,.14) 50%, rgba(12, 16, 28, .1) 62%, rgba(12, 16, 28, .92)),
+      repeating-linear-gradient(rgba(238, 241, 248, .8) 0 3px, rgba(20, 26, 44, .85) 3px 5px, rgba(74, 84, 112, .85) 5px 12px) 0 var(--roll, 0px) / 100% 1200px; }
+  .wheel i::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 2.5px); height: 5px; background: #3d8bff; box-shadow: 0 0 0 1px rgba(10, 14, 28, .7), 0 0 8px rgba(61, 139, 255, .8); transform: translateY(var(--level, 0px)); }
+  .wheel::after { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 22px; border-radius: 3px; opacity: 0;
+    background: rgba(238, 241, 248, .75); box-shadow: 0 0 0 1.5px rgba(20, 26, 44, .4); }
+  #motion { grid-column: 2; grid-row: 1; pointer-events: auto; min-width: 76px; min-height: 48px; margin-bottom: calc(var(--stick) + 36px); border-radius: 24px;
     background: rgba(36, 42, 60, .82); box-shadow: inset 0 0 0 2px rgba(255,255,255,.34); }
   #motion[aria-pressed="true"] { background: #2a55c4; box-shadow: inset 0 0 0 2px rgba(255,255,255,.8); }
-  #note { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 190px); transform: translateX(-50%); box-sizing: border-box; width: min(340px, calc(100% - 32px)); margin: 0;
+  .quiet :is(header, nav, section button, figcaption, .stick i, .wheel i), .quiet .stick::before { opacity: 0; transition: opacity 1s ease-in; }
+  :is(.stick, .wheel)::after { transition: none; }
+  .quiet :is(.stick, .wheel)::after { transition: opacity 1s ease-in; }
+  .fly :is(.stick, .wheel)::after { opacity: 1; transition-duration: .2s; }
+  .gone :is(nav, section button) { pointer-events: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #fps { position: fixed; top: env(safe-area-inset-top); right: env(safe-area-inset-right); min-width: 64px; min-height: 44px; padding: 12px 12px 0 0; text-align: right; line-height: 1.4;
+    display: flex; justify-content: flex-end; align-items: flex-start; font-weight: 400;
+    font-size: 11px; font-variant-numeric: tabular-nums; opacity: .6; text-shadow: 0 1px 3px rgba(10, 14, 30, .9); }
+  @media (orientation: landscape) { /* beside the wheel, as there is no height to spare */
+    #motion { margin-bottom: calc(var(--stick) / 2); }
+    #motion { transform: translateX(-88px); }
+    }
+  #fps:active { background: none; opacity: 1; }
+  #log { box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; background: #141824; color: #eef1f8;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #log[open] { display: flex; flex-direction: column; }
+  #log header { position: static; opacity: 1; display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 8px 16px; font-size: 17px; pointer-events: auto; }
+  #logs { flex: 1; overflow: auto; padding: 0 16px 24px; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; -webkit-user-select: text; user-select: text; }
+  #logs h2 { position: sticky; left: 0; width: max-content; margin: 16px 0 6px; font-size: 15px; }
+  #logs table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #logs th { font-weight: 500; color: #aab3c8; text-align: right; padding: 4px 14px 4px 0; border-bottom: 1px solid #39415a; }
+  #logs td { text-align: right; padding: 5px 14px 5px 0; border-bottom: 1px solid #252c40; }
+  #logs :is(th, td):first-child { text-align: left; }
+  #note { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + min(300px, 100vh - 110px)); transform: translateX(-50%); box-sizing: border-box; width: min(340px, calc(100% - 32px)); margin: 0;
     padding: 10px 14px; border-radius: 14px; background: rgba(24, 30, 48, .9); font-size: 14px; text-align: center; pointer-events: none; }
 </style>
 <script type="importmap">
 {"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"
 }}
 </script>
 </head>
 <body>
-<canvas id="view" aria-label="A painted green island with black beaches in a calm ocean. Fly over it with the two sticks. Drag to look around, pinch to zoom."></canvas>
+<canvas id="view" aria-label="A painted green island with black beaches in a calm ocean. Fly over it with the two sticks. Roll the wheel between them to tilt the camera, pinch to zoom."></canvas>
 <div id="vignette"></div>
 <header>
   <h1>New island</h1>
@@ -60,15 +92,54 @@
   <button id="tiles" disabled aria-pressed="false">Tiles</button>
   <button id="reset" disabled>Reset</button>
 </nav>
+<button id="fps" aria-label="Speed log">log</button>
+<dialog id="log" aria-label="Speed log"><header><b>Speed log</b><button id="logclose">Close</button></header><div id="logs" tabindex="0"></div></dialog>
 <p id="note" role="status" hidden></p>
 <section aria-label="Flight controls">
   <figure><div id="left" class="stick" role="img" aria-label="Left stick: move forward, back and sideways. On a keyboard, use W, A, S and D."><i></i></div><figcaption>Move</figcaption></figure>
+  <figure><div id="wheel" class="wheel" role="img" aria-label="Wheel: roll up or down to tilt the camera, tap twice to center it."><i></i></div><figcaption>Tilt</figcaption></figure>
   <button id="motion" disabled hidden aria-pressed="false">Motion</button>
   <figure><div id="right" class="stick" role="img" aria-label="Right stick: up and down for height, left and right to turn. On a keyboard, use the arrow keys."><i></i></div><figcaption>Height · Turn</figcaption></figure>
 </section>
 <script type="module">
 const $ = id => document.getElementById(id);
-const fail = text => { $('status').textContent = text; };
+const fail = text => { $('status').textContent = text; shown.stuck = true; show(); };
+
+/* The view stays clear. A touch brings the controls up at once; when the last finger lifts they fade over a second.
+   While flying they fade as well, all but the fps and a mark at the middle of each stick and the wheel.
+   A hidden stick still works the moment it is touched. A hidden button does not: the touch only reveals it. */
+const FADE = 1000, FLIGHT = /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/, ui = document.documentElement.classList;
+const shown = { touches: new Map(), keys: new Set(), tilting: false, stuck: true, timer: 0, blind: false }; // touches: each finger is on a 'stick' (or the wheel), the 'view', or was aiming in 'flight'
+function show() {
+  clearTimeout(shown.timer); shown.timer = 0;
+  if (!ui.contains('quiet')) return;
+  ui.remove('quiet', 'fly', 'gone');
+  getComputedStyle(document.querySelector('nav')).opacity; // settle it now, so that the next fade starts afresh
+}
+function refresh() {
+  const steering = shown.keys.size > 0 || [...shown.touches.values()].includes('stick');
+  if (steering) for (const [id, on] of shown.touches) if (on === 'view') shown.touches.set(id, 'flight');
+  if (shown.stuck || !$('note').hidden || document.activeElement?.matches('button:focus-visible') || [...shown.touches.values()].includes('view')) return show();
+  ui.toggle('fly', steering || shown.tilting);
+  if (ui.contains('quiet')) return;
+  ui.add('quiet');
+  shown.timer = setTimeout(() => ui.add('gone'), FADE);
+}
+addEventListener('pointerdown', e => { shown.blind = ui.contains('gone'); if (!e.target.closest?.('#fps, dialog')) shown.touches.set(e.pointerId, e.target.closest?.('.stick, .wheel') ? 'stick' : 'view'); refresh(); }, true);
+addEventListener('click', e => { if (shown.blind && !e.target.closest?.('#fps, dialog')) { shown.blind = false; e.stopPropagation(); e.preventDefault(); } }, true); // that finger could not see the button
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { shown.touches.delete(e.pointerId); refresh(); }, true);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons && !shown.keys.size) { show(); refresh(); } }, true);
+addEventListener('keydown', e => {
+  shown.blind = false;
+  if (FLIGHT.test(e.code)) shown.keys.add(e.code); else show();
+  refresh();
+}, true);
+addEventListener('keyup', e => { shown.keys.delete(e.code); refresh(); }, true);
+addEventListener('focusin', refresh);
+addEventListener('focusout', () => setTimeout(refresh));
+const letAllGo = () => { shown.touches.clear(); shown.keys.clear(); refresh(); };
+addEventListener('blur', letAllGo);
+document.addEventListener('visibilitychange', letAllGo);
 // iOS Safari ignores user-scalable=no; stop page zoom so pinch reaches the scene.
 for (const type of ['gesturestart', 'gesturechange', 'dblclick'])
   document.addEventListener(type, e => e.preventDefault(), { passive: false });
@@ -350,7 +421,7 @@ const SHADOWS = /* glsl */`
       vec2 edge = abs(n.xy - 0.5);
       float fine = 1.0 - smoothstep(0.43, 0.49, max(edge.x, edge.y)), lit = 0.0, wide = 0.0;
       if (fine < 1.0) {
-        const vec2 r = vec2(0.28 / 860.0, 0.20 / 145.0);
+        const vec2 r = vec2(0.28 / 860.0, 0.20 / 173.0);
         wide = (textureLod(uFarDepth, s + vec3(r, 0.0), 0.0) + textureLod(uFarDepth, s - vec3(r, 0.0), 0.0)) * 0.5;
       }
       if (fine > 0.0) {
@@ -452,8 +523,10 @@ const stoneVertex = /* glsl */`
   attribute vec2 aStone; // the column's tone, and distance along it
   varying vec3 vWorld, vN;
   varying vec2 vStone;
+  varying vec3 vRoot;
   void main() {
     vec4 w = vec4((instanceMatrix * vec4(position, 1.0)).xyz, 1.0);
+    vRoot = instanceMatrix[3].xyz;
     vWorld = w.xyz;
     vN = normalize(mat3(instanceMatrix) * normal);
     vStone = vec2(fract(aStone.x + instanceMatrix[3].x * 0.37), aStone.y);
@@ -465,6 +538,7 @@ const stoneFragment = /* glsl */`
   uniform sampler2D uPaint, uShade, uDetail, uGrain;
   varying vec3 vWorld, vN;
   varying vec2 vStone;
+  varying vec3 vRoot;
   ${LIGHT}
   ${LAND}
   ${SOLID}
@@ -475,17 +549,43 @@ const stoneFragment = /* glsl */`
     #endif
     vec3 N = normalize(vN);
     float up = vWorld.y - land(vWorld.xz).r;
-    float grain = texture2D(uDetail, vec2(vWorld.x + vWorld.z, vWorld.y * 1.4) / 9.0).g;
+    // Lay every texture flat on the face it covers, whichever way that face leans.
+    vec3 along = N.y > 0.94 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-N.z, 0.0, N.x) + 1e-5), across = N.y > 0.94 ? vec3(0.0, 0.0, 1.0) : cross(N, along);
+    vec3 spot = vWorld - vRoot;
+    vec2 on = vec2(dot(spot, along), dot(spot, across)) + vRoot.xz * 0.37;
+    float grain = texture2D(uDetail, on / 9.0).g;
     vec3 c = mix(vec3(0.105, 0.110, 0.140), vec3(0.260, 0.255, 0.275), vStone.x * 0.75 + grain * 0.2) * vec3(1.02, 1.05, 1.22); // the bedrock's own colours
     c *= 0.80 + grain * 0.40;
     // Chipped, pitted faces, laid flat on whichever side this is.
-    vec2 side = normalize(vec2(-N.z, N.x) + 1e-4);
-    vec2 on = N.y > 0.75 ? vWorld.xz : vec2(dot(vWorld.xz, side), vWorld.y);
     c *= 1.0 + (texture2D(uGrain, on / 8.0 + vStone.x).b - 0.5) * 1.5;
     float joint = abs(fract(vStone.y * 0.75 + vStone.x * 5.0) - 0.5);
     c *= 1.0 - 0.16 * (1.0 - smoothstep(0.01, 0.03, joint));
     // Moss and lichen where rain can rest.
-    c = mix(c, mix(vec3(0.17, 0.27, 0.08), vec3(0.42, 0.42, 0.17), grain), smoothstep(0.45, 0.85, N.y + (grain - 0.5) * 0.7) * 0.8 * smoothstep(4.0, 15.0, vWorld.y + grain * 4.0));
+    float rest = N.y + (grain - 0.5) * 0.5, high = smoothstep(4.0, 15.0, vWorld.y + grain * 4.0);
+    float cover = smoothstep(0.34, 0.60, rest * 0.62 + (grain - 0.5) * 0.9) * high, away = length(vWorld - cameraPosition);
+    #ifdef MIRROR
+      c = mix(c, vec3(0.165, 0.230, 0.070), cover * 0.94);
+    #else
+    if (rest > 0.2 && high > 0.0) {
+      // Cushions first. Tufts, dry patches and sprigs join in as we come nearer; far off they are too small to see.
+      float close = 1.0 - smoothstep(110.0, 170.0, away), tuft = grain, frond = 0.5, dry = grain;
+      vec2 turned = mat2(0.80, 0.60, -0.60, 0.80) * on;
+      if (close > 0.0) {
+        vec4 patches = texture2D(uDetail, turned / 13.0 + 0.3);
+        float fine = texture2D(uDetail, on / 3.1).g;
+        tuft = mix(grain, fine, close); frond = mix(0.5, patches.g, close); dry = mix(grain, patches.b, close);
+      }
+      float deep = dry * 0.5 + tuft * 0.32 + frond * 0.18;
+      cover = smoothstep(0.34, 0.60, rest * 0.62 + (deep - 0.5) * 1.5) * high;
+      vec3 moss = mix(vec3(0.075, 0.135, 0.040), vec3(0.235, 0.330, 0.085), smoothstep(0.30, 0.68, deep));
+      moss = mix(moss, vec3(0.40, 0.40, 0.15), smoothstep(0.54, 0.76, dry) * 0.45); // drier, yellower patches
+      moss *= 0.62 + 0.76 * tuft + (frond - 0.5) * 0.5;
+      float reach = 1.0 - smoothstep(10.0, 45.0, away);
+      if (reach > 0.0) moss *= max(1.0 + (texture2D(uDetail, on / 11.0).r + texture2D(uDetail, turned / 8.0).r - 0.90) * 1.7 * reach, 0.45); // sprigs
+      c *= 1.0 - 0.35 * smoothstep(0.0, 0.5, cover) * (1.0 - cover);     // a dark rim where the cushion meets the stone
+      c = mix(c, moss, cover * 0.94);
+    }
+    #endif
     float open = smoothstep(-0.5, 5.0, up);
     c *= 0.82; // wet
     float facing = max(dot(N, SUN), 0.0), sun = facing > 0.0 || up < 2.0 ? sunAt(vWorld, N * 0.22 + vec3(0.0, 0.05, 0.0)) : 0.0;
@@ -495,7 +595,12 @@ const stoneFragment = /* glsl */`
     #ifndef MIRROR
       col += sheen(normalize(vWorld - cameraPosition), normalize(N + vec3(grain - 0.5, 0.0, 0.5 - grain) * 0.22), 0.25 + 0.75 * sun) * mix(0.45, 0.8, smoothstep(0.5, 0.9, N.y));
     #endif
-    col = mix(mix(texture2D(uShade, vWorld.xz / ${2 * HALF}.0 + 0.5).rgb, texture2D(uPaint, vWorld.xz / ${2 * HALF}.0 + 0.5).rgb, sun) * 0.62, col, smoothstep(0.0, 1.1, up + (grain - 0.5) * 1.2)); // turf creeps up the foot
+    // Turf creeps up the foot in ragged tufts. It borrows only the meadow's broad colour, so nothing smears down the side.
+    if (up < 1.7) {
+      float tufts = texture2D(uDetail, on.yx / 11.0).r, foot = 1.0 - smoothstep(0.0, 0.9, up + (tufts - 0.45) * 1.3);
+      vec2 at = vWorld.xz / ${2 * HALF}.0 + 0.5;
+      col = mix(col, mix(textureLod(uShade, at, 3.0).rgb, textureLod(uPaint, at, 4.0).rgb, sun) * (0.40 + 0.95 * tufts), foot);
+    }
     gl_FragColor = vec4(haze(col, vWorld - cameraPosition), SOLID);
   }
 `;
@@ -891,11 +996,204 @@ async function loadGrain(THREE) {
 
 /* ---------- the scene ---------- */
 
+/* ---------- the Christmas tree on the summit ---------- */
+const TREE = { x: -9, z: 21, tall: 60, wide: 19 };
+// One mesh for boughs, trunk, baubles and star, in world space. aTree: what it is (0 bough, 1 trunk, 2 bauble, 3 star), how far out along the bough, how far from its rib, and a tone. A bough's tint holds its length.
+function buildTree(THREE, foot) {
+  let seed = 25122026;
+  const dice = (a = 0, b = 1) => a + (b - a) * ((seed = seed * 48271 % 2147483647) / 2147483647);
+  const { tall, wide } = TREE, places = [], normals = [], marks = [], tints = [], index = [], lamps = [];
+  const reach = up => wide * Math.pow(Math.max(1 - up, 0), 0.86) + 0.9;
+  const point = (p, n, mark, tint = [1, 1, 1]) => { places.push(TREE.x + p[0], foot + p[1], TREE.z + p[2]); normals.push(...n); marks.push(...mark); tints.push(...tint); return places.length / 3 - 1; };
+  const solid = (shape, at, size, mark, tint) => {
+    const p = shape.attributes.position, n = shape.attributes.normal, from = places.length / 3;
+    for (let k = 0; k < p.count; k++) point([at[0] + p.getX(k) * size, at[1] + p.getY(k) * size, at[2] + p.getZ(k) * size], [n.getX(k), n.getY(k), n.getZ(k)], mark, tint);
+    for (let k = 0; k < (shape.index?.count ?? p.count); k++) index.push(from + (shape.index ? shape.index.getX(k) : k));
+  };
+  // Trunk, and a dark heart so nothing shows through.
+  solid(new THREE.CylinderGeometry(1.1, 2.1, 12, 9, 1, true), [0, 4, 0], 1, [1, 0, 0, 0.5]);
+  for (const [low, high] of [[0.05, 0.5], [0.42, 0.95]]) solid(new THREE.CylinderGeometry(reach(high) * 0.25, reach(low) * 0.58, (high - low) * tall, 12, 1, true), [0, (low + high) / 2 * tall, 0], 1, [0, 0.12, 0, 0.2], [6, 1, 1]);
+  solid(new THREE.CylinderGeometry(0.16, 1.5, 8.5, 9, 1, true), [0, tall - 3.6, 0], 1, [0, 0.75, 0, 0.6], [6, 1, 1]); // the leading shoot, up to the star
+
+  const LAYERS = 18, balls = [[0.62, 0.035, 0.035], [0.80, 0.47, 0.10], [0.62, 0.035, 0.035], [0.10, 0.22, 0.55], [0.72, 0.70, 0.74]];
+  const glows = [[1.0, 0.62, 0.22], [1.0, 0.72, 0.36], [1.0, 0.22, 0.14], [1.0, 0.62, 0.22], [0.30, 0.62, 1.0], [0.35, 0.95, 0.42]];
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const up = layer / LAYERS, y = tall * (0.115 + 0.90 * Math.pow(up, 0.94)), out = reach(up), count = Math.round(7 + 12 * (1 - up));
+    for (let b = 0; b < count; b++) {
+      const turn = (b + dice(-0.22, 0.22)) / count * Math.PI * 2 + layer * 2.4, long = out * dice(0.88, 1.12), tone = dice(), high = y + dice(-0.5, 0.5);
+      const cos = Math.cos(turn), sin = Math.sin(turn), broad = Math.PI * 2 * out / count * 0.78, STEPS = 14, rows = [];
+      const along = s => [long * s, high - long * (0.16 * s + 0.36 * s * s - 0.10 * s ** 5)];
+      for (let k = 0; k <= STEPS; k++) {
+        const s = k / STEPS, [r, h] = along(s);
+        // Broad at the shoulder, pointed at the tip, with a toothed edge.
+        const half = broad * (k === STEPS ? 0 : (0.35 + 1.25 * s) * Math.pow(1 - s, 0.62) * (k % 2 ? 1.18 : 0.70)), sag = half * 0.42 + (k % 2 ? 0.25 : 0);
+        rows.push([-1, 0, 1].map(side => {
+          const w = side * half, p = [cos * r - sin * w, h - Math.abs(side) * sag, sin * r + cos * w];
+          const n = new THREE.Vector3(cos * 0.62 - sin * side * 0.62, 0.62, sin * 0.62 + cos * side * 0.62).normalize();
+          return point(p, n.toArray(), [0, s, w, tone], [long, 1, 1]);
+        }));
+      }
+      for (let k = 0; k < STEPS; k++) for (const j of [0, 1]) index.push(rows[k][j], rows[k + 1][j], rows[k][j + 1], rows[k][j + 1], rows[k + 1][j], rows[k + 1][j + 1]);
+      const hang = (s, drop, aside = 0) => { const [r, h] = along(s); return [cos * r - sin * aside, h - drop, sin * r + cos * aside]; };
+      if (dice() < 0.36 && layer < LAYERS - 1) {
+        const size = dice(0.75, 1.15) * (1 - up * 0.35);
+        solid(new THREE.SphereGeometry(1, 14, 9), hang(0.93, size * 0.9), size, [2, 0, 0, dice()], balls[Math.floor(dice(0, balls.length))]);
+      }
+      for (const s of up < 0.7 ? [dice(0.5, 0.7), dice(0.85, 1)] : [dice(0.8, 1)]) {
+        const p = hang(s, -0.35, dice(-0.3, 0.3) * broad * (1 - s));
+        lamps.push([TREE.x + p[0], foot + p[1], TREE.z + p[2], ...glows[Math.floor(dice(0, glows.length))], dice(0.75, 1.1), Math.floor(dice(18, 60)) + dice()]);
+      }
+    }
+  }
+  // The star: five points, a ridge down each.
+  const crown = tall + 1.6, R = 4.2;
+  for (const face of [1, -1]) for (let k = 0; k < 10; k++) {
+    const rim = n => { const a = n / 10 * Math.PI * 2, r = n % 2 ? R * 0.42 : R; return [Math.sin(a) * r * 0.707, crown + Math.cos(a) * r, -Math.sin(a) * r * 0.707]; };
+    const tip = [face * 0.75, crown, face * 0.75], a = rim(k), b = rim(k + 1);
+    const n = new THREE.Vector3(...a).sub(new THREE.Vector3(...tip)).cross(new THREE.Vector3(...b).sub(new THREE.Vector3(...tip))).normalize();
+    if (n.x * face < 0) n.negate();
+    index.push(...[tip, a, b].map(p => point(p, n.toArray(), [3, 0, 0, 1])));
+  }
+  lamps.push([TREE.x, foot + crown, TREE.z, 1.0, 0.66, 0.26, 7.5, 6.25]);
+
+  const shape = new THREE.BufferGeometry(), put = (name, list, n) => shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), n));
+  put('position', places, 3); put('normal', normals, 3); put('aTree', marks, 4); put('aTint', tints, 3);
+  shape.setIndex(index); shape.computeBoundingSphere();
+  const glow = new THREE.InstancedBufferGeometry();
+  glow.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); glow.setIndex([0, 1, 2, 0, 2, 3]);
+  const lamp = new Float32Array(lamps.flat()), sheet = new THREE.InstancedInterleavedBuffer(lamp, 8);
+  glow.setAttribute('aSpot', new THREE.InterleavedBufferAttribute(sheet, 3, 0)); glow.setAttribute('aGlow', new THREE.InterleavedBufferAttribute(sheet, 3, 3)); glow.setAttribute('aLamp', new THREE.InterleavedBufferAttribute(sheet, 2, 6));
+  glow.instanceCount = lamps.length;
+  glow.boundingSphere = shape.boundingSphere;
+  return { shape, glow, top: foot + tall + 6 };
+}
+const treeVertex = /* glsl */`
+  attribute vec4 aTree;
+  attribute vec3 aTint;
+  varying vec3 vWorld, vN, vTint;
+  varying vec4 vTree;
+  void main() { vWorld = position; vN = normal; vTree = aTree; vTint = aTint; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }
+`;
+const treeFragment = /* glsl */`
+  precision highp float;
+  uniform sampler2D uDetail;
+  varying vec3 vWorld, vN, vTint;
+  varying vec4 vTree;
+  ${LIGHT}
+  ${SOLID}
+  ${SHADOWS}
+  void main() {
+    vec3 N = normalize(vN), look = normalize(vWorld - cameraPosition), c, glow = vec3(0.0);
+    float facing = dot(N, SUN), sun = sunAt(vWorld, N * 0.5), open = 1.0;
+    if (vTree.x < 0.5) {
+      // Boughs: dark within, fresh at the tips, brushed outward in needles.
+      // Needles sweep out and forward from the rib, in strokes of two sizes.
+      float out_ = vTree.y, side = abs(vTree.z), sweep = out_ * vTint.x - side * 0.85;
+      vec2 at = vec2(sweep, side * 0.22 + vTree.w * 9.0);
+      float brush = texture2D(uDetail, at / vec2(4.2, 9.0)).g * 0.6 + texture2D(uDetail, at.yx / vec2(5.0, 1.9) + vTree.w).g * 0.4;
+      brush = smoothstep(0.22, 0.78, brush);
+      float dab = texture2D(uDetail, vWorld.xz / 23.0 + vWorld.y / 17.0).b;
+      float fresh = smoothstep(0.15, 1.0, out_ + (brush - 0.5) * 0.9);
+      c = mix(vec3(0.018, 0.055, 0.040), mix(vec3(0.060, 0.165, 0.070), vec3(0.150, 0.250, 0.075), dab), fresh);
+      c *= (0.42 + 1.05 * brush) * (1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.22, side)));
+      open = mix(0.30, 1.0, smoothstep(0.0, 0.8, out_)) * (0.72 + 0.28 * smoothstep(-0.2, 0.3, N.y));
+      glow = c * SUNLIGHT * pow(max(dot(look, SUN), 0.0), 3.0) * sun * fresh * 0.55; // low sun through the needles
+    } else if (vTree.x < 1.5) c = vec3(0.115, 0.075, 0.052) * (0.7 + 0.6 * texture2D(uDetail, vec2(vWorld.x + vWorld.z, vWorld.y * 0.25) / 7.0).g);
+    else c = vTint;
+    vec3 lit = c * (SUNLIGHT * max(facing, 0.0) * sun * 0.85 + skylight(N) * open) + glow, col;
+    if (vTree.x > 2.5) col = vec3(1.0, 0.70, 0.27) * (0.62 + 0.55 * max(dot(N, -look), 0.0));       // the star shines by itself
+    else {
+      col = develop(lit);
+      if (vTree.x > 1.5) col += sheen(look, N, 0.25 + 0.75 * sun) + vec3(1.0, 0.85, 0.65) * pow(max(dot(N, normalize(vec3(0.2, 0.75, -0.5) - look * 0.6)), 0.0), 40.0) * 0.55;
+    }
+    gl_FragColor = vec4(haze(col, vWorld - cameraPosition), SOLID);
+  }
+`;
+const glowVertex = /* glsl */`
+  attribute vec3 aSpot, aGlow;
+  attribute vec2 aLamp; // size, and how often it twinkles
+  uniform float uTime;
+  varying vec2 vAt;
+  varying vec3 vGlow;
+  void main() {
+    vec3 eye = (viewMatrix * vec4(aSpot, 1.0)).xyz;
+    float far = length(eye), twinkle = 0.72 + 0.28 * sin(${(2 * Math.PI / LOOP).toFixed(6)} * floor(aLamp.y) * uTime + fract(aLamp.y) * 6.28318);
+    float size = max(aLamp.x * 1.5, far * 0.0042);          // still a spark from across the water
+    eye.xy += position.xy * size;
+    eye.z += min(aLamp.x * 0.8, 1.2);                      // a little toward us, clear of the needles
+    vAt = position.xy;
+    vGlow = aGlow * twinkle * mix(1.0, 0.55, smoothstep(250.0, 900.0, far));
+    gl_Position = projectionMatrix * vec4(eye, 1.0);
+  }
+`;
+const glowFragment = /* glsl */`
+  precision highp float;
+  varying vec2 vAt;
+  varying vec3 vGlow;
+  void main() {
+    float d = length(vAt), halo = pow(max(1.0 - d, 0.0), 2.6), core = 1.0 - smoothstep(0.10, 0.26, d);
+    gl_FragColor = vec4(vGlow * halo * 0.75 + (vGlow * 0.5 + 0.5) * core * 0.85, 1.0);
+  }
+`;
+
+/* Sharpness: as many pixels as the phone can draw at 60 frames a second.
+   A page can only see late frames, not spare time, so it climbs in small steps while every frame is on time, and steps back the moment they are not.
+   The level that failed is then left alone for a while, longer each time it fails again. */
+function makeTuner(most, least = 1) {
+  const UP = 1.08, DOWN = 0.87, WARM = 2500, CALM = 1000, SETTLE = 5, WATCH = 30;
+  let now = 0, period = 1000 / 60, ratio = Math.min(most, 2), skip = 0, gaps = [], calm = 0;
+  let wall = Infinity, retry = 0, wait = 8000, climbed = -Infinity, before = ratio, failed = 0;
+  let recheck = Infinity, patience = 30000, held = 0; // while settling for 30: when to try for 60 again
+  const set = next => { ratio = Math.min(Math.max(next, least), most); skip = SETTLE; gaps = []; calm = 0; return ratio; };
+  return {
+    get ratio() { return ratio; },
+    late: gap => gap > period * 1.35,
+    // The view is a different one now, so what failed there may work here.
+    elsewhere() { retry = Math.min(retry, failed + 10000); wait = 8000; },
+    rest() { gaps = []; calm = 0; skip = SETTLE; },
+    frame(gap) { // milliseconds since the last frame; returns the ratio to draw at
+      if (gap > 250) { this.rest(); return ratio; }
+      now += gap;
+      if (now < WARM || skip-- > 0) return ratio; // loading and resizing make frames late too
+      gaps.push(gap); if (gaps.length > WATCH) gaps.shift();
+      if (held) { // a short look at whether 60 is possible after all, with the fewest pixels
+        if (gaps.length < 12) return ratio;
+        const back = held; held = 0;
+        if (gaps.filter(g => g < period * 0.75).length >= 9) { period = 1000 / 60; recheck = Infinity; patience = 30000; wall = Infinity; return set(least); }
+        patience = Math.min(patience * 2, 240000); recheck = now + patience;
+        return set(back);
+      }
+      if (now > recheck) { held = ratio; return set(least); }
+      const late = gaps.filter(this.late).length;
+      if (late >= 3) {
+        if (ratio <= least) {
+          // Slow and even with the fewest pixels: the phone is limiting the page (Low Power Mode gives 30), so aim for that instead.
+          const sorted = [...gaps].sort((a, b) => a - b), middle = sorted[sorted.length >> 1];
+          if (gaps.length === WATCH && middle < 36 && sorted[26] - sorted[3] < 4) { period = middle; recheck = now + patience; wall = Infinity; wait = 8000; gaps = []; }
+          return ratio;
+        }
+        const probing = now - climbed < 2500;
+        if (ratio >= wall * 0.999) wait = Math.min(wait * 2, 60000); else wait = 8000;
+        wall = ratio; failed = now; retry = now + wait;
+        climbed = -Infinity;
+        return set(probing ? before : ratio * DOWN);
+      }
+      if (gaps.length === WATCH && Math.max(...gaps) < period * 0.75 && period > 17) { period = 1000 / 60; recheck = Infinity; this.rest(); return ratio; } // the limit was lifted
+      calm = late ? 0 : calm + gap;
+      if (calm < CALM || ratio >= most) return ratio;
+      let next = Math.min(ratio * UP, most);
+      if (next >= wall * 0.999) { if (now < retry) return ratio; next = Math.min(next, Math.max(wall, ratio * 1.02)); }
+      if (next < ratio * 1.015 && next < most) return ratio;
+      before = ratio; climbed = now;
+      return set(next);
+    },
+  };
+}
+
 async function start(saved) {
-  let THREE, OrbitControls;
+  let THREE;
   try {
     THREE = await import('three');
-    ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
   } catch { return fail('The 3D library did not load. Check your connection and reopen.'); }
 
   const canvas = $('view');
@@ -907,23 +1205,30 @@ async function start(saved) {
   await new Promise(done => setTimeout(done, 30)); // let the words appear first
 
   const camera = new THREE.PerspectiveCamera(55, 1, 0.8, 5000);
-  const controls = new OrbitControls(camera, canvas);
-  Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 90, maxDistance: 1300,
-    minPolarAngle: Math.PI * 0.15, maxPolarAngle: Math.PI * 0.49 });
+  // Set a target and the drone faces it, with its gimbal centred.
+  const controls = { target: new THREE.Vector3(), faced: new THREE.Vector3(Infinity), update() {
+    if (this.faced.equals(this.target)) return false;
+    this.faced.copy(this.target);
+    camera.lookAt(this.target);
+    facing.setFromQuaternion(camera.quaternion);
+    Object.assign(gimbal, { spin: 0, pitch: facing.x, toPitch: null, zoom: 1, toZoom: 1, busy: false });
+    point();
+    return true;
+  } };
 
   const island = buildIsland(THREE);
   const sheet = (size, wrap, more) => new THREE.WebGLRenderTarget(size, size, {
     depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: wrap, wrapT: wrap, anisotropy: 4, ...more });
-  const paint = sheet(PAINT, THREE.ClampToEdgeWrapping), shade = sheet(PAINT, THREE.ClampToEdgeWrapping), clouds = sheet(CLOUDS, THREE.ClampToEdgeWrapping, { anisotropy: 1 }), waves = sheet(WAVES, THREE.RepeatWrapping);
+  const paint = sheet(PAINT, THREE.ClampToEdgeWrapping), shade = sheet(PAINT / 2, THREE.ClampToEdgeWrapping, { anisotropy: 2 }), clouds = sheet(CLOUDS, THREE.ClampToEdgeWrapping, { anisotropy: 1 }), waves = sheet(WAVES, THREE.RepeatWrapping);
   const mirror = new THREE.WebGLRenderTarget(16, 16, { samples: 0 });
-  const sunMap = (w, h) => {
-    const map = new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    map.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+  const sunMap = (w, h, generateMipmaps) => {
+    const map = new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat, generateMipmaps, minFilter: generateMipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter });
+    map.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType);
     map.depthTexture.compareFunction = THREE.LessEqualCompare;
     map.depthTexture.minFilter = map.depthTexture.magFilter = THREE.LinearFilter;
     return map;
   };
-  const farMap = sunMap(SHADOW * 2, SHADOW / 2), nearMap = sunMap(SHADOW, SHADOW / 2);
+  const farMap = sunMap(SHADOW * 2, SHADOW / 2, false), nearMap = sunMap(SHADOW, SHADOW / 2, true);
   const uniforms = { uShade: { value: shade.texture }, uFarDepth: { value: farMap.depthTexture }, uNearDepth: { value: nearMap.depthTexture }, uNearCast: { value: nearMap.texture },
     uFarSun: { value: new THREE.Matrix4() }, uNearSun: { value: new THREE.Matrix4() }, uTime: { value: 0 }, uDrift: { value: 0 }, uTiles: { value: 0 }, uSize: { value: new THREE.Vector2() },
     uLand: { value: island.map }, uBend: { value: island.bend }, uShore: { value: island.shore }, uDetail: { value: buildDetail(THREE) }, uGrain: { value: await loadGrain(THREE) }, uPaint: { value: paint.texture },
@@ -1034,6 +1339,14 @@ async function start(saved) {
   sunEye.lookAt(0, 0, 0);
   sunEye.updateMatrixWorld();
   let nearAt = '';
+
+  // The Christmas tree: boughs, baubles, a star, and lights that twinkle.
+  const tree = buildTree(THREE, island.landAt(TREE.x, TREE.z) - 0.6);
+  const treeMaterial = more => material(treeVertex, treeFragment, more);
+  add(scene, new THREE.Mesh(tree.shape, treeMaterial())).frustumCulled = true;
+  add(reflected, new THREE.Mesh(tree.shape, treeMaterial({ defines: { MIRROR: 1 } }))).frustumCulled = true;
+  add(casters, new THREE.Mesh(tree.shape, caster)).frustumCulled = true;
+  add(scene, new THREE.Mesh(tree.glow, material(glowVertex, glowFragment, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), 4).frustumCulled = true;
   function castShadows(map, matrix, left, right, top, bottom) {
     Object.assign(sunEye, { left, right, top, bottom });
     sunEye.updateProjectionMatrix();
@@ -1110,7 +1423,7 @@ async function start(saved) {
     stamp(clouds, cloudPainting);
     stamp(waves, wavePainting);
 
-    castShadows(farMap, uniforms.uFarSun, -430, 430, 100, -45);
+    castShadows(farMap, uniforms.uFarSun, -430, 430, 128, -45);
     nearAt = '';
     const s = new THREE.Scene(), m = new THREE.ShaderMaterial({
       uniforms: { uLand: uniforms.uLand, uLit: { value: 1 } },
@@ -1128,7 +1441,8 @@ async function start(saved) {
   /* Drawing. */
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let paused = saved?.paused ?? calm.matches, time = saved?.time ?? 8, drift = 0, last = null, frame = 0;
-  let sharp = Math.min(devicePixelRatio, 2), slow = 0, counted = 0;
+  const tuner = makeTuner(Math.max(devicePixelRatio, 1)), judged = { place: new THREE.Vector3(), facing: 0, tilt: 0 };
+  let sharp = tuner.ratio;
 
   const upsideDown = new THREE.PerspectiveCamera(), flipY = new THREE.Matrix4().makeScale(1, -1, 1);
   upsideDown.matrixAutoUpdate = upsideDown.matrixWorldAutoUpdate = false;
@@ -1154,20 +1468,22 @@ async function start(saved) {
   // The lowest we may be: skimming turf, water, column tops and fallen stones.
   const SKIM = 2.6;
   const under = (x, z) => Math.max(island.surface(x, z), island.surface(x + 5, z), island.surface(x - 5, z), island.surface(x, z + 5), island.surface(x, z - 5), 0);
+  const treeFoot = tree.top - TREE.tall - 6, roomAt = (g, y) => g.cone ? 4.5 + (TREE.wide + 2.5) * clamp(1 - (y - treeFoot) / TREE.tall, 0.06, 1) : g.wide;
   // Standing stones are solid: we go round them, or over the top. Fallen ones we lift over.
   const standing = island.groups.map(g => ({ x: g.x, z: g.z, top: g.top, wide: g.size * girth[g.kind] + 5.5 }));
+  standing.push({ x: TREE.x, z: TREE.z, top: tree.top, cone: true });
   const fallen = island.monoliths.filter(m => m.kind === 5 || m.kind === 6).map(m => ({ x: m.x, z: m.z, top: m.top, wide: m.size * girth[m.kind] + 4 }));
   function floorAt(x, z) {
     let floor = under(x, z);
     for (const m of fallen) if (Math.hypot(x - m.x, z - m.z) < m.wide) floor = Math.max(floor, m.top);
-    for (const g of standing) if (camera.position.y > g.top && Math.hypot(x - g.x, z - g.z) < g.wide) floor = Math.max(floor, g.top);
+    for (const g of standing) if (camera.position.y > g.top && Math.hypot(x - g.x, z - g.z) < roomAt(g, g.top)) floor = Math.max(floor, g.top);
     return floor + SKIM;
   }
   function goRound(p) {
     for (const g of standing) {
-      const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz) || 0.01;
-      if (d >= g.wide || p.y > g.top + 0.5) continue;
-      p.x = g.x + dx / d * g.wide; p.z = g.z + dz / d * g.wide;
+      const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz) || 0.01, wide = roomAt(g, p.y);
+      if (d >= wide || p.y > g.top + 0.5) continue;
+      p.x = g.x + dx / d * wide; p.z = g.z + dz / d * wide;
       const into = (speed.x * dx + speed.z * dz) / d;
       if (into < 0) { speed.x -= dx / d * into; speed.z -= dz / d * into; } // slide along it
     }
@@ -1177,20 +1493,96 @@ async function start(saved) {
   // The higher we are, the more we look down; skimming, we look ahead.
   const gaze = y => -0.05 - 0.12 * clamp((y - 5) / 80, 0, 1) - 0.42 * clamp((y - 90) / 330, 0, 1);
   function takeOff() {
-    if (!flying) {
-      flying = true; controls.enabled = false; turnRate = 0; speed.set(0, 0, 0);
-      facing.setFromQuaternion(camera.quaternion);
-      last = null;
-    }
+    if (!flying) { flying = true; turnRate = 0; speed.set(0, 0, 0); last = null; }
     draw();
   }
-  // Hand the view back to drag and pinch, from exactly where we are.
-  function land() {
-    flying = false; controls.enabled = true;
-    for (const k in input) input[k] = 0;
-    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    controls.target.copy(camera.position).addScaledVector(ahead, clamp((camera.position.y - 5) / -ahead.y, controls.minDistance + 1, 700));
+  function land() { flying = false; for (const k in input) input[k] = 0; }
+
+  /* The gimbal. The body flies, banks and turns; the camera hangs beneath it, always faces the nose, and tilts.
+     The tilt is held level with the world once aimed (null: look as the drone does). */
+  const gimbal = { spin: 0, pitch: 0, toPitch: null, zoom: 1, toZoom: 1, busy: false }, view = new THREE.Euler(0, 0, 0, 'YXZ');
+  const DOWN = -1.5, UP = 1.05;
+  let ridges = '';
+  function point() {
+    view.set(clamp(gimbal.pitch, DOWN, UP), facing.y, facing.z * (gimbal.toPitch === null ? 1 : 0.35));
+    camera.quaternion.setFromEuler(view);
+    if (camera.zoom !== gimbal.zoom) { camera.zoom = gimbal.zoom; camera.updateProjectionMatrix(); }
+    const rolled = (-gimbal.pitch / GEAR).toFixed(1) + 'px', level = ((facing.x - gimbal.pitch) / GEAR).toFixed(1) + 'px';
+    if (rolled + level !== ridges) {
+      ridges = rolled + level;
+      $('wheel').style.setProperty('--roll', rolled);
+      $('wheel').style.setProperty('--level', level); // the blue line: in the middle when the camera is centred
+    }
   }
+  function steady(dt) { // small motors, quick and smooth
+    const g = gimbal;
+    if (g.spin) { // the wheel, flicked, runs on and slows
+      aim(g.spin * dt);
+      g.spin *= Math.exp(-6 * dt);
+      if (Math.abs(g.spin) < 12 || g.toPitch === UP || g.toPitch === DOWN) g.spin = 0;
+    }
+    const pitch = g.toPitch ?? facing.x, k = ease(14, dt);
+    g.pitch = g.toPitch === null && !g.busy ? pitch : g.pitch + (pitch - g.pitch) * k;
+    g.zoom += (g.toZoom - g.zoom) * k;
+    if (g.busy && !g.spin && Math.abs(pitch - g.pitch) < 0.0005 && Math.abs(g.toZoom - g.zoom) < 0.001) {
+      g.busy = false; g.pitch = pitch; g.zoom = g.toZoom;
+    }
+    point();
+  }
+  const GEAR = 0.0075; // radians for each pixel the wheel rolls
+  function aim(up) { // in pixels
+    if (!up) return;
+    const g = gimbal, turn = GEAR / g.toZoom;
+    g.toPitch = clamp((g.toPitch ?? g.pitch) + up * turn, DOWN, UP);
+    g.busy = true; draw();
+  }
+  function lens(times) { gimbal.toZoom = clamp(gimbal.toZoom * times, 1, 5); gimbal.busy = true; draw(); }
+  function center() {
+    const g = gimbal;
+    g.spin = 0; g.toPitch = null; g.toZoom = 1; g.busy = true; draw();
+  }
+  const fingers = new Map();
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button || fingers.size > 1) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ }
+  });
+  canvas.addEventListener('pointermove', e => {
+    const was = fingers.get(e.pointerId);
+    if (!was) return;
+    const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1], now = { x: e.clientX, y: e.clientY };
+    if (other) lens(Math.max(Math.hypot(now.x - other.x, now.y - other.y), 20) / Math.max(Math.hypot(was.x - other.x, was.y - other.y), 20));
+    fingers.set(e.pointerId, now);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, e => fingers.delete(e.pointerId));
+  canvas.addEventListener('wheel', e => { e.preventDefault(); lens(Math.exp(-clamp(e.deltaY, -60, 60) * 0.004)); }, { passive: false });
+
+  // The tilt wheel: roll it up to look up. Flick it and it runs on. Tap it twice to centre the camera.
+  let grip = null, tapped = -Infinity;
+  $('wheel').addEventListener('pointerdown', e => {
+    if (grip || e.button) return;
+    grip = { id: e.pointerId, y: e.clientY, at: e.timeStamp, pace: 0, from: e.clientY, since: e.timeStamp, far: 0 };
+    gimbal.spin = 0;
+    try { $('wheel').setPointerCapture(e.pointerId); } catch { /* it may already be gone */ }
+  });
+  $('wheel').addEventListener('pointermove', e => {
+    if (grip?.id !== e.pointerId) return;
+    const up = grip.y - e.clientY, gap = Math.max(e.timeStamp - grip.at, 1) / 1000;
+    grip.pace += (up / gap - grip.pace) * Math.min(gap / 0.04, 1);
+    grip.far = Math.max(grip.far, Math.abs(e.clientY - grip.from));
+    grip.y = e.clientY; grip.at = e.timeStamp;
+    aim(up);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('wheel').addEventListener(type, e => {
+    if (grip?.id !== e.pointerId) return;
+    const tap = type === 'pointerup' && grip.far < 10 && e.timeStamp - grip.since < 300;
+    if (tap && e.timeStamp - tapped < 450) { center(); tapped = -Infinity; }
+    else if (tap) tapped = e.timeStamp;
+    else tapped = -Infinity;
+    if (!tap && type === 'pointerup' && e.timeStamp - grip.at < 60 && Math.abs(grip.pace) > 80) { gimbal.spin = clamp(grip.pace, -900, 900); gimbal.busy = true; draw(); }
+    grip = null;
+  });
 
   function fly(dt) {
     const phone = readTilt(), soft = v => Math.sign(v) * Math.min(Math.abs(v), 1) ** 1.5, key = (more, less) => keys.has(more) - keys.has(less);
@@ -1224,9 +1616,7 @@ async function start(saved) {
     for (const soon of [0, 0.2, 0.45, 0.7, 0.95]) floor = Math.max(floor, floorAt(p.x + speed.x * soon, p.z + speed.z * soon));
     if (p.y < floor) { p.y += (floor - p.y) * ease(5, dt); speed.y = Math.max(speed.y, 0); }
     p.y = Math.max(p.y, floorAt(p.x, p.z) - 0.8);
-    camera.quaternion.setFromEuler(facing);
-
-    if (!using && speed.length() < 0.4 && Math.abs(facing.z) < 0.002 && Math.abs(facing.x - gaze(p.y)) < 0.01) { facing.z = 0; camera.quaternion.setFromEuler(facing); land(); }
+    if (!using && speed.length() < 0.4 && Math.abs(facing.z) < 0.002 && Math.abs(facing.x - gaze(p.y)) < 0.01) { facing.z = 0; land(); }
   }
 
   /* Motion. The centre button asks the phone, then switches tilt on and off. The sticks always work. */
@@ -1268,6 +1658,7 @@ async function start(saved) {
   }
   function setTilt(state) {
     tilt = state;
+    shown.tilting = state === 'on'; refresh();
     level = tiltNow; // however the phone is being held right now counts as level
     $('motion').setAttribute('aria-pressed', String(state === 'on'));
     $('motion').textContent = 'Motion';
@@ -1275,7 +1666,14 @@ async function start(saved) {
     $('status').textContent = hint();
     if (state === 'on') { tell(''); takeOff(); }
   }
-  function tell(text) { $('note').textContent = text; $('note').hidden = !text; }
+  // A message holds the controls up long enough to read it.
+  let reading = 0;
+  function tell(text) {
+    clearTimeout(reading);
+    $('note').textContent = text; $('note').hidden = !text;
+    if (text) reading = setTimeout(tell, 9000, '');
+    refresh();
+  }
 
   // Apple shows its question only if we ask in the very instant of the tap, so nothing may come before this.
   function askPhone() {
@@ -1365,7 +1763,9 @@ async function start(saved) {
 
   function render(now) {
     frame = 0;
-    const running = !paused || flying;
+    const running = !paused || flying || gimbal.busy;
+    rate(now, running);
+    note(now, running);
     if (running && last !== null) {
       const gap = now - last, dt = Math.min(gap, 100) / 1000;
       if (!paused) {
@@ -1373,17 +1773,18 @@ async function start(saved) {
         drift = (drift + dt * 0.0012) % (Math.PI * 2);
       }
       if (flying) fly(dt);
-      // If the phone can't hold a smooth rate, draw slightly fewer pixels instead of stuttering.
-      if (gap < 250) { slow += gap; counted++; }
-      if (counted === 45) {
-        if (slow / counted > 21 && sharp > 1) { sharp = Math.max(1, sharp - 0.25); resize(); }
-        slow = counted = 0;
+      if (flying || gimbal.busy) steady(dt);
+      // As sharp as 60 frames a second allows.
+      if (camera.position.distanceTo(judged.place) > 60 || Math.abs(facing.y - judged.facing) > 0.5 || Math.abs(gimbal.pitch - judged.tilt) > 0.3) {
+        judged.place.copy(camera.position); judged.facing = facing.y; judged.tilt = gimbal.pitch;
+        tuner.elsewhere();
       }
+      if (tuner.frame(gap) !== sharp) { sharp = tuner.ratio; resize(); }
     }
     last = running ? now : null;
     uniforms.uTime.value = time;
     uniforms.uDrift.value = drift;
-    const moving = flying || controls.update();
+    const moving = flying || controls.update() || gimbal.busy;
     if (!flying) camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z) - 0.8);
     followShadows();
     drawReflection();
@@ -1391,15 +1792,85 @@ async function start(saved) {
     renderer.render(scene, camera);
     if (!paused || moving || flying) draw();
   }
+  // Frames per second, averaged over half a second or more. Just "log" when nothing is moving, as nothing is being drawn.
+  let since = null, frames = 0;
+  function rate(now, running) {
+    if (!running || last === null) { since = now; frames = 0; if (!running) $('fps').textContent = 'log'; return; }
+    frames++;
+    if (now - since < 500) return;
+    $('fps').textContent = `${Math.round(frames * 1000 / (now - since))} fps ${sharp.toFixed(1)}×${log.saved && log.logged < ENOUGH ? ' ·' : ''}`;
+    since = now; frames = 0;
+  }
+  /* The speed log: six rows a minute, kept in this artifact's own database (collection "fps"), which only its owner can read.
+     Each row averages the fps and the velocity over ten seconds of drawing, and says where the drone ended and what it faced.
+     Pausing or leaving the page ends a row early, and ten minutes of rows end the log. A dot after the fps means the log is saving. */
+  const SPELL = 10000, ENOUGH = 600000, ROW = ['time UTC', 'at s', 'over s', 'fps', 'pixel ratio', 'x', 'height', 'z', 'heading deg', 'tilt deg', 'velocity x', 'velocity up', 'velocity z', 'speed', 'slowest ms', 'late frames'];
+  const log = { db: null, saved: false, busy: false, again: false, run: new Date().toISOString().replace(/[:.]/g, '-'), part: 0, rows: [], unsaved: 0, start: null, from: null, seen: null, frames: 0, sharp: 0, slowest: 0, late: 0, logged: 0, moved: new THREE.Vector3() };
+  function note(now, running) {
+    if (!running) return closeRow();
+    if (log.from === null) { log.from = log.seen = now; return; }
+    log.start ??= log.from;
+    if (flying) log.moved.addScaledVector(speed, Math.min(now - log.seen, 100) / 1000);
+    const gap = now - log.seen;
+    log.sharp += sharp * gap; log.slowest = Math.max(log.slowest, gap); log.late += tuner.late(gap);
+    log.frames++; log.seen = now;
+    if (now - log.from >= SPELL) { closeRow(); log.from = now; }
+  }
+  function closeRow() {
+    const spent = log.seen - log.from;
+    if (log.from !== null && spent >= 2000 && log.logged < ENOUGH) {
+      const p = camera.position, v = log.moved.multiplyScalar(1000 / spent), r = (n, places = 1) => +n.toFixed(places), degrees = 180 / Math.PI;
+      log.rows.push([new Date(Date.now() - performance.now() + log.seen).toISOString().slice(0, 19) + 'Z', r((log.seen - log.start) / 1000), r(spent / 1000), r(log.frames * 1000 / spent), r(log.sharp / spent, 2), r(p.x), r(p.y), r(p.z),
+        (Math.round(-facing.y * degrees) % 360 + 360) % 360, r(gimbal.pitch * degrees), r(v.x), r(v.y), r(v.z), r(v.length()), r(log.slowest), log.late]);
+      log.logged += spent; log.unsaved++;
+      save();
+    }
+    log.from = null; log.frames = log.sharp = log.slowest = log.late = 0; log.moved.set(0, 0, 0);
+  }
+  async function save() {
+    if (!log.db || !log.unsaved) return;
+    if (log.busy) { log.again = true; return; } // one at a time
+    log.busy = true; log.unsaved = 0;
+    const id = log.run + '-' + String(log.part).padStart(2, '0'), rows = log.rows.map(row => row.join(' '));
+    if (log.rows.length >= 60) { log.part++; log.rows = []; }
+    try {
+      await log.db.doc('fps/' + id).set({ run: log.run, saved: new Date().toISOString(), columns: ROW.join(', '), rows, screen: `${canvas.clientWidth}x${canvas.clientHeight} at ${devicePixelRatio}`, device: navigator.userAgent });
+      log.saved = true;
+    } catch (e) { log.saved = false; console.warn('The speed log was not saved.', e); }
+    log.busy = false;
+    if (log.again) { log.again = false; save(); }
+  }
+  window.claude?.use?.('db').then(db => { log.db = db; save(); }, () => {});
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closeRow(); });
+  addEventListener('pagehide', closeRow);
+  // Tap the fps to read the log: newest visit first, times on this device's clock.
+  const SHOWN = [['Time', 0], ['fps', 3], ['Resolution', 4, '×'], ['Slowest', 14, ' ms'], ['Late', 15], ['Speed', 13], ['Height', 6], ['Facing', 8, '°'], ['Tilt', 9, '°'], ['x', 5], ['z', 7], ['Velocity x', 10], ['up', 11], ['z', 12]];
+  const make = (tag, text, ...inside) => { const e = document.createElement(tag); if (text) e.textContent = text; e.append(...inside); return e; };
+  async function openLog() {
+    const say = text => $('logs').replaceChildren(make('p', text));
+    say('Reading the log…');
+    $('log').showModal();
+    if (!log.db) return say('The log can’t be reached from here. Open the page from your own Claude account.');
+    let docs;
+    try { docs = (await log.db.collection('fps').get()).docs.map(d => d.data()); }
+    catch { return say('The log could not be read. Close this and try again.'); }
+    const visits = new Map();
+    for (const d of docs.sort((a, b) => a.saved < b.saved ? -1 : 1)) if (Array.isArray(d.rows)) visits.set(d.run, [...visits.get(d.run) ?? [], ...d.rows.map(row => String(row).split(' '))]);
+    if (!visits.size) return say('Nothing logged yet. Fly for ten seconds and look again.');
+    $('logs').replaceChildren(...[...visits.values()].reverse().flatMap(rows => [
+      make('h2', new Date(rows[0][0]).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })),
+      make('table', '', make('thead', '', make('tr', '', ...SHOWN.map(([name]) => make('th', name)))),
+        make('tbody', '', ...rows.map(row => make('tr', '', ...SHOWN.map(([, at, unit = '']) => make('td', at ? (row[at] === undefined ? '–' : row[at] + unit) : new Date(row[0]).toLocaleTimeString()))))))]));
+  }
+  $('fps').onclick = openLog;
+  $('logclose').onclick = () => $('log').close();
   function draw() { if (!frame && !document.hidden) frame = requestAnimationFrame(render); }
-  controls.addEventListener('change', draw);
-  document.addEventListener('visibilitychange', () => { last = null; slow = counted = 0; draw(); });
+  document.addEventListener('visibilitychange', () => { last = null; tuner.rest(); draw(); });
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(sharp);
-    renderer.setSize(w, h, false);
+    renderer.setDrawingBufferSize(w, h, sharp);
     renderer.getDrawingBufferSize(uniforms.uSize.value);
     mirror.setSize(Math.ceil(uniforms.uSize.value.x / 2), Math.ceil(uniforms.uSize.value.y / 2));
     camera.aspect = w / h;
@@ -1412,13 +1883,14 @@ async function start(saved) {
   function reset() {
     if (flying) land();
     controls.target.set(-14, 34, -60);
+    controls.faced.set(Infinity, 0, 0); // face it again, wherever we were looking
     camera.position.set(-352, 92, -452);
     controls.update();
     level = tiltNow;
     if (inUse()) takeOff();
     draw();
   }
-  function hint() { return tilt === 'on' ? 'Tilt to fly and turn · Right stick for height' : 'Left stick: move · Right stick: height, turn'; }
+  function hint() { return tilt === 'on' ? 'Tilt phone: fly, turn · Wheel: camera · Right: height' : 'Left: move · Wheel: tilt · Right: height, turn'; }
   function setPaused(on) {
     paused = on; last = null;
     $('pause').setAttribute('aria-pressed', String(on));
@@ -1435,18 +1907,19 @@ async function start(saved) {
   $('reset').onclick = reset;
   calm.addEventListener('change', () => setPaused(calm.matches));
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('Graphics paused by the system…'); });
-  canvas.addEventListener('webglcontextrestored', () => { paintAll(); $('status').textContent = hint(); draw(); });
+  canvas.addEventListener('webglcontextrestored', () => { paintAll(); $('status').textContent = hint(); draw(); shown.stuck = false; refresh(); });
 
   reset();
-  if (saved?.story) { camera.position.fromArray(saved.story); if (saved.aim) controls.target.fromArray(saved.aim); }
+  if (saved?.story) { camera.position.fromArray(saved.story); if (saved.aim) controls.target.fromArray(saved.aim); controls.update(); }
   resize();
   setPaused(paused);
   setTiles(saved?.tiles ?? false);
   setTilt(tilt);
   for (const id of ['pause', 'tiles', 'reset', 'motion']) $(id).disabled = false;
+  shown.stuck = false; refresh();
   /* rig */
 
-  window.claude?.hot?.snapshot(() => flying && land() || ({ paused, time, tiles: Boolean(uniforms.uTiles.value), story: camera.position.toArray(), aim: controls.target.toArray() }));
+  window.claude?.hot?.snapshot(() => ({ paused, time, tiles: Boolean(uniforms.uTiles.value), story: camera.position.toArray(), aim: camera.getWorldDirection(focus).multiplyScalar(100).add(camera.position).toArray() }));
 }
 
 if (window.claude?.hot?.ready) window.claude.hot.ready(start);

@@ -30,26 +30,58 @@
     display: grid; grid-template-columns: var(--stick) 1fr var(--stick); align-items: end; justify-items: center; }
   figure { margin: 0; grid-row: 1; text-align: center; }
   figure:last-child { grid-column: 3; }
+  figure:has(.wheel) { grid-column: 2; }
   figcaption { margin-top: 6px; font-size: 13px; font-weight: 600; text-shadow: 0 1px 4px rgba(8, 16, 44, .9); }
-  .stick { width: var(--stick); height: var(--stick); display: grid; place-items: center; border-radius: 50%; pointer-events: auto; touch-action: none;
-    background: rgba(36, 42, 60, .46); box-shadow: inset 0 0 0 2px rgba(255,255,255,.34); }
-  .stick i { width: 40%; height: 40%; border-radius: 50%; background: rgba(238, 241, 248, .86); box-shadow: 0 3px 10px rgba(8, 16, 44, .4); pointer-events: none; }
-  .stick.live { background: rgba(42, 85, 196, .42); box-shadow: inset 0 0 0 3px rgba(255,255,255,.75); }
-  #motion { grid-column: 2; grid-row: 1; pointer-events: auto; min-width: 76px; min-height: 48px; margin-bottom: calc(var(--stick) / 2); border-radius: 24px;
+  .stick { position: relative; width: var(--stick); height: var(--stick); display: grid; place-items: center; border-radius: 50%; pointer-events: auto; touch-action: none; }
+  .stick::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(36, 42, 60, .46); box-shadow: inset 0 0 0 2px rgba(255,255,255,.34); }
+  .stick::after { content: ""; position: absolute; inset: 0; margin: auto; width: 10px; height: 10px; border-radius: 50%; opacity: 0;
+    background: rgba(238, 241, 248, .75); box-shadow: 0 0 0 1.5px rgba(20, 26, 44, .4); }
+  .stick i { position: relative; width: 40%; height: 40%; border-radius: 50%; background: rgba(238, 241, 248, .86); box-shadow: 0 3px 10px rgba(8, 16, 44, .4); pointer-events: none; }
+  .stick.live::before { background: rgba(42, 85, 196, .42); box-shadow: inset 0 0 0 3px rgba(255,255,255,.75); }
+  .wheel { position: relative; width: 64px; height: var(--stick); pointer-events: auto; touch-action: none; }
+  .wheel i { position: absolute; inset: 0 9px; border-radius: 14px; overflow: hidden; pointer-events: none; box-shadow: 0 0 0 2px rgba(255,255,255,.34), 0 3px 10px rgba(8, 16, 44, .4);
+    background: linear-gradient(rgba(12, 16, 28, .92), rgba(12, 16, 28, .1) 38%, rgba(255,255,255,.14) 50%, rgba(12, 16, 28, .1) 62%, rgba(12, 16, 28, .92)),
+      repeating-linear-gradient(rgba(238, 241, 248, .8) 0 3px, rgba(20, 26, 44, .85) 3px 5px, rgba(74, 84, 112, .85) 5px 12px) 0 var(--roll, 0px) / 100% 1200px; }
+  .wheel i::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 2.5px); height: 5px; background: #3d8bff; box-shadow: 0 0 0 1px rgba(10, 14, 28, .7), 0 0 8px rgba(61, 139, 255, .8); transform: translateY(var(--level, 0px)); }
+  .wheel::after { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 22px; border-radius: 3px; opacity: 0;
+    background: rgba(238, 241, 248, .75); box-shadow: 0 0 0 1.5px rgba(20, 26, 44, .4); }
+  #motion { grid-column: 2; grid-row: 1; pointer-events: auto; min-width: 76px; min-height: 48px; margin-bottom: calc(var(--stick) + 36px); border-radius: 24px;
     background: rgba(36, 42, 60, .82); box-shadow: inset 0 0 0 2px rgba(255,255,255,.34); }
   #motion[aria-pressed="true"] { background: #2a55c4; box-shadow: inset 0 0 0 2px rgba(255,255,255,.8); }
-  #note { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 190px); transform: translateX(-50%); box-sizing: border-box; width: min(340px, calc(100% - 32px)); margin: 0;
+  .quiet :is(header, nav, section button, figcaption, .stick i, .wheel i), .quiet .stick::before { opacity: 0; transition: opacity 1s ease-in; }
+  :is(.stick, .wheel)::after { transition: none; }
+  .quiet :is(.stick, .wheel)::after { transition: opacity 1s ease-in; }
+  .fly :is(.stick, .wheel)::after { opacity: 1; transition-duration: .2s; }
+  .gone :is(nav, section button) { pointer-events: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #fps { position: fixed; top: env(safe-area-inset-top); right: env(safe-area-inset-right); min-width: 64px; min-height: 44px; padding: 12px 12px 0 0; text-align: right; line-height: 1.4;
+    display: flex; justify-content: flex-end; align-items: flex-start; font-weight: 400;
+    font-size: 11px; font-variant-numeric: tabular-nums; opacity: .6; text-shadow: 0 1px 3px rgba(10, 14, 30, .9); }
+  @media (orientation: landscape) { /* beside the wheel, as there is no height to spare */
+    #motion { margin-bottom: calc(var(--stick) / 2); }
+    #motion { transform: translateX(-88px); }
+    }
+  #fps:active { background: none; opacity: 1; }
+  #log { box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; background: #141824; color: #eef1f8;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #log[open] { display: flex; flex-direction: column; }
+  #log header { position: static; opacity: 1; display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 8px 16px; font-size: 17px; pointer-events: auto; }
+  #logs { flex: 1; overflow: auto; padding: 0 16px 24px; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; -webkit-user-select: text; user-select: text; }
+  #logs h2 { position: sticky; left: 0; width: max-content; margin: 16px 0 6px; font-size: 15px; }
+  #logs table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #logs th { font-weight: 500; color: #aab3c8; text-align: right; padding: 4px 14px 4px 0; border-bottom: 1px solid #39415a; }
+  #logs td { text-align: right; padding: 5px 14px 5px 0; border-bottom: 1px solid #252c40; }
+  #logs :is(th, td):first-child { text-align: left; }
+  #note { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + min(300px, 100vh - 110px)); transform: translateX(-50%); box-sizing: border-box; width: min(340px, calc(100% - 32px)); margin: 0;
     padding: 10px 14px; border-radius: 14px; background: rgba(24, 30, 48, .9); font-size: 14px; text-align: center; pointer-events: none; }
 </style>
 <script type="importmap">
 {"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"
 }}
 </script>
 </head>
 <body>
-<canvas id="view" aria-label="A painted green island with black beaches in a calm ocean. Fly over it with the two sticks. Drag to look around, pinch to zoom."></canvas>
+<canvas id="view" aria-label="A painted green island with black beaches in a calm ocean. Fly over it with the two sticks. Roll the wheel between them to tilt the camera, pinch to zoom."></canvas>
 <div id="vignette"></div>
 <header>
   <h1>New island</h1>
@@ -60,9 +92,12 @@
   <button id="tiles" disabled aria-pressed="false">Tiles</button>
   <button id="reset" disabled>Reset</button>
 </nav>
+<button id="fps" aria-label="Speed log">log</button>
+<dialog id="log" aria-label="Speed log"><header><b>Speed log</b><button id="logclose">Close</button></header><div id="logs" tabindex="0"></div></dialog>
 <p id="note" role="status" hidden></p>
 <section aria-label="Flight controls">
   <figure><div id="left" class="stick" role="img" aria-label="Left stick: move forward, back and sideways. On a keyboard, use W, A, S and D."><i></i></div><figcaption>Move</figcaption></figure>
+  <figure><div id="wheel" class="wheel" role="img" aria-label="Wheel: roll up or down to tilt the camera, tap twice to center it."><i></i></div><figcaption>Tilt</figcaption></figure>
   <button id="motion" disabled hidden aria-pressed="false">Motion</button>
   <figure><div id="right" class="stick" role="img" aria-label="Right stick: up and down for height, left and right to turn. On a keyboard, use the arrow keys."><i></i></div><figcaption>Height · Turn</figcaption></figure>
 </section>

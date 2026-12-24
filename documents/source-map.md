@@ -50,6 +50,7 @@ In build order (`dev-tools/manifest.txt`).
 | `engine/laser/laser.js` | Pointing dot |
 | `dev-tools/in-page/layer-tracker.js` | Per-layer frame cost |
 | `dev-tools/in-page/speed-log.js` | Frame rate label and log |
+| `engine/scene/sky-clock.js` | Notes the time of day for the sky page |
 | `engine/ui/controls.js` | Draw, resize, pause, settings |
 | `engine/ui/marking-bar.js` | Command bar |
 | `engine/ui/capture.js` | Screenshot, observer and capture |

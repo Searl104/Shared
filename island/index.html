@@ -219,6 +219,7 @@
 <dialog id="log" aria-label="Speed log"><header><b>Speed log</b><button id="logclose">Close</button></header><p id="pads" style="margin:8px 16px;font-size:14px"></p><div id="logs" tabindex="0"></div></dialog>
 <dialog id="shot" aria-label="Screenshot"><header><b>Screenshot</b><button id="shotclose">Close</button></header><p id="shotwhy" role="status"></p><div id="shottools"><button id="shotsave" hidden>Save picture</button><button id="shotagain">Try copying again</button></div><img id="shotimage" alt="The island as you saw it"></dialog>
 <p id="note" role="status" hidden></p>
+<p id="sky-clock" hidden></p>
 <section aria-label="Flight controls">
   <figure><div id="left" class="stick" role="img" aria-label="Left stick: move forward, back and sideways. On a keyboard, use W, A, S and D."><i></i></div><figcaption>Move</figcaption></figure>
   <figure><div id="wheel" class="wheel" role="img" aria-label="Wheel: roll up or down to tilt the camera, tap twice to center it."><i></i></div><div class="legs"><div id="run" class="leg" role="button" aria-label="Hold to run. On a keyboard, hold Shift.">Run</div><div id="jump" class="leg" role="button" aria-label="Jump. On a keyboard, press Space.">Jump</div></div><figcaption id="tiltsays">Tilt</figcaption></figure>
@@ -4516,6 +4517,19 @@ async function start(saved) {
   $('fps').onclick = () => openTrace();
   $('tracelog').onclick = () => { $('trace').close(); openLog(); };
   $('logclose').onclick = () => $('log').close();
+  /* The sky's clock, written down for the page that shows the heavens (sky/): which day of the twelve, how far through it, and how fast it runs, in days a second.
+     Only when that changes, every second while time races, and otherwise every 20 seconds. */
+  const skyClock = { how: '', at: -1e9, busy: false, mine: false, off: false };
+  async function tellSky() {
+    if (!log.db || skyClock.busy || skyClock.off) return;
+    const how = paused || document.hidden ? 'still' : heaven.fast ? 'racing' : 'running', now = performance.now();
+    if (how === skyClock.how && (how === 'still' || now - skyClock.at < (how === 'racing' ? 950 : 20000))) return;
+    skyClock.busy = true;
+    try { await log.db.doc('laser/sky').set({ day: Number(heaven.today.toFixed(5)), pace: how === 'still' ? 0 : heaven.rate / (Math.PI * 2), time: new Date().toISOString() }); Object.assign(skyClock, { how, at: now, mine: true }); }
+    catch { skyClock.off = !skyClock.mine; } // not the owner: leave it be
+    skyClock.busy = false;
+  }
+  setInterval(tellSky, 1000); document.addEventListener('visibilitychange', tellSky);
   function draw() { if (!frame && !held && !document.hidden) frame = requestAnimationFrame(render); }
   document.addEventListener('visibilitychange', () => { last = null; tuner.rest(); draw(); });
 
@@ -4748,7 +4762,18 @@ async function start(saved) {
   window.claude?.hot?.snapshot(() => ({ paused, time, tiles: Boolean(uniforms.uTiles.value), story: camera.position.toArray(), aim: camera.getWorldDirection(focus).multiplyScalar(100).add(camera.position).toArray() }));
 }
 
-if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+// Opened at #sky-clock, inside the sky page, the island stays asleep and only passes on the time.
+async function passTime() {
+  const says = document.getElementById('sky-clock'); document.body.replaceChildren(says); says.hidden = false;
+  Object.assign(document.body.style, { background: '#0f2a2e', color: '#cfe0dc', font: '15px/1.4 system-ui, sans-serif' }); says.style.cssText = 'margin:0;padding:10px 14px'; says.textContent = 'Listening for the island…';
+  const [embed, db] = await Promise.all([window.claude?.use?.('embed'), window.claude?.use?.('db')]);
+  if (!db) { says.textContent = 'The island’s clock can’t be reached from here.'; return; }
+  let sky = null; const tell = () => { if (sky) embed?.emit?.({ sky }); };
+  db.doc('laser/sky').onSnapshot(snap => { sky = snap.exists ? snap.data() : null; says.textContent = sky ? 'Linked to the island’s clock' : 'Open the island once to start its clock.'; tell(); }, () => { says.textContent = 'Only the island’s owner can read its clock.'; });
+  setInterval(tell, 3000); // for a listener that came late
+}
+if (location.hash === '#sky-clock') passTime();
+else if (window.claude?.hot?.ready) window.claude.hot.ready(start);
 else start(window.claude?.hot?.data);
 </script>
 </body>

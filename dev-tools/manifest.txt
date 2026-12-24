@@ -44,6 +44,7 @@ assets/world/calendar-ring.js
 engine/laser/laser.js
 dev-tools/in-page/layer-tracker.js
 dev-tools/in-page/speed-log.js
+engine/scene/sky-clock.js
 engine/ui/controls.js
 engine/ui/marking-bar.js
 engine/ui/capture.js

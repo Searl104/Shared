@@ -1,7 +1,7 @@
 /* The orrery: the island in the middle, and the sun and moons running round it, each on a fixed hoop of its own: a true circle with the island at its centre.
    The moons' hoops are tilted to the sun's, and cross it where they eclipse it. Two pins hold each hoop to the flat ring.
    That ring is the horizon, and the twelve-day calendar is written on it. What stands above the ring is up. */
-export function orrery(THREE, canvas, { rise, across, pole, events }) {
+export function orrery(THREE, canvas, { rise, across, pole, events, silver = [] }) {
   const V = a => new THREE.Vector3(...a), RISE = V(rise), ACROSS = V(across), POLE = V(pole), UP = V([0, 1, 0]), FULL = Math.PI * 2;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(28, 1, 1, 120);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -38,6 +38,8 @@ export function orrery(THREE, canvas, { rise, across, pole, events }) {
   engrave(); document.fonts?.load?.("700 40px 'Alegreya Sans'").then(() => { engrave(); names(); show(); }, () => {});
   const face = put(new THREE.RingGeometry(IN, OUT, 128).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: engraving, roughness: 0.55, metalness: 0.15 })); face.position.y = 0.05; { const p = face.geometry.attributes.position, uv = face.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / OUT / 2 + 0.5, 0.5 - p.getZ(i) / OUT / 2); }
   put(new THREE.RingGeometry(IN, OUT, 128).rotateX(Math.PI / 2), old).position.y = -0.05; for (const r of [IN, OUT]) put(new THREE.TorusGeometry(r, 0.065, 10, 128).rotateX(Math.PI / 2), brass);
+  // Silver studs where a moon is at its fullest, the larger for the greater.
+  for (const [a, b, , , big] of silver) { const at = angle((a + b) / 2), stud = put(new THREE.SphereGeometry(big ? 0.15 : 0.11, 20, 14), new THREE.MeshStandardMaterial({ color: '#e6ebf2', metalness: 0.85, roughness: 0.25, emissive: '#aab4c2', emissiveIntensity: 0.35 })); stud.position.set(Math.cos(at) * 6.45, 0.09, Math.sin(at) * 6.45); }
   const bead = put(new THREE.SphereGeometry(0.17, 20, 14), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff', emissiveIntensity: 0.35, roughness: 0.3 })); bead.position.y = 0.16;
 
   // The island, afloat on its piece of sea.

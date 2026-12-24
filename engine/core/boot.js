@@ -12,7 +12,7 @@
   shown.stuck = false; refresh();
   /* rig */
 
-  window.claude?.hot?.snapshot(() => ({ paused, time, tiles: Boolean(uniforms.uTiles.value), story: camera.position.toArray(), aim: camera.getWorldDirection(focus).multiplyScalar(100).add(camera.position).toArray() }));
+  window.claude?.hot?.snapshot(() => ({ paused, time, day: heaven.today, tiles: Boolean(uniforms.uTiles.value), story: camera.position.toArray(), aim: camera.getWorldDirection(focus).multiplyScalar(100).add(camera.position).toArray() }));
 }
 
 // Opened at #sky-clock, inside the sky page, the island stays asleep and only passes on the time.
@@ -25,7 +25,7 @@ async function passTime() {
   db.doc('laser/sky').onSnapshot(snap => { sky = snap.exists ? snap.data() : null; says.textContent = sky ? 'Linked to the island’s clock' : 'Open the island once to start its clock.'; tell(); }, () => { says.textContent = 'Only the island’s owner can read its clock.'; });
   setInterval(tell, 3000); // for a listener that came late
 }
-if (location.hash === '#sky-clock') passTime();
+if (location.hash.includes('sky-clock') || (innerHeight > 0 && innerHeight < 120)) passTime(); // the strip is never tall enough to be a visit
 else if (window.claude?.hot?.ready) window.claude.hot.ready(start);
 else start(window.claude?.hot?.data);
 </script>

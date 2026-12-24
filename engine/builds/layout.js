@@ -5,7 +5,7 @@ function layOut(recipe, ground, numbered = { n: 0 }) {
   const { shape = 'boulder', how = 'one', at = [0, 0] } = recipe, RAD = Math.PI / 180, [cx, cz] = [num(at[0], 0), num(at[1], 0)], size = num(recipe.size, 4, 0.3, 40);
   let state = [...String(recipe.seed ?? recipe.id ?? how)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
   const dice = () => { state = state + 0x6D2B79F5 | 0; let t = Math.imul(state ^ state >>> 15, 1 | state); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, about = () => dice() * 2 - 1;
-  const wide = { menhir: 0.44, tower: 1.9, shed: 1.9, snapped: 1.9, twins: 1.9, worn: 2.2 }[shape] * size || (COLUMNS.includes(shape) ? size * 0.45 : size);
+  const wide = { menhir: 0.44, tower: 1.2, shed: 1.1, snapped: 1.1, twins: 1.2, worn: 1.1 }[shape] * size || (COLUMNS.includes(shape) ? size * 0.45 : size);
   const loose = num(recipe.loose, 0.15, 0, 1), vary = num(recipe.vary, 0.15, 0, 1), radius = num(recipe.radius, 14, 0, 400), gap = num(recipe.gap, how === 'scatter' ? wide * 1.4 : wide * 1.9, 0.2, 400), spots = []; // each: x, z, and the way "out" points
   const many = or => Math.round(num(recipe.count, or, 1, 400)), way = deg => [Math.sin(deg * RAD), -Math.cos(deg * RAD)];
   let datum = null;

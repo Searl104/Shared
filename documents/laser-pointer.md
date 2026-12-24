@@ -77,7 +77,7 @@ Rings, henges, rows, grids, cairns, spirals, scatters and single stones are reci
 |---|---|
 | `shape` | `boulder`, `menhir` (standing stone), `block`, `slab`, or a column group: `tower`, `shed`, `snapped`, `twins`, `worn`, `step`, `chipped`. Also `column` (one six-sided stone, `size` across) and `clearing` (a round of bare earth, `size` wide, where nothing grows; 12 at most), `cap` (a column with a weathered top; size 19 matches the shore), `plinth` (size 12) and `shelter` (size 20, tall 14, which leaves a walkway of about 7 around the plinth) |
 | `how` | `one`, `ring`, `line`, `grid`, `scatter`, `spiral`, `pile` (cairn), `comb` (honeycomb of `column`s out to `radius`, `gap` a hair over `size`, `uneven` tops; a pavement), `platform` (a level floor of `cap`s out to `radius`, breaking into steps where the land falls away; give it `level` equal to its radius) |
-| `size` | boulder, block, slab: width. menhir: height. Column groups: scale, 3 to 9 |
+| `size` | boulder, block, slab: width. menhir: height. Column groups: scale, 19 is full size |
 | `count`, `radius`, `gap` | How many, how far out, how far apart. Leave out `count` or `gap` and it follows from the other |
 | `from`, `sweep` | Ring: start and extent in degrees, 0 north (-z), 90 east (+x). A gap of 60 is `sweep: 300` |
 | `to`, or `heading` + `length` | Line: its end. `rows`, `cols`, `heading`: grid. `turns`: spiral. `layers`: pile |

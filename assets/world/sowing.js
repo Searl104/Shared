@@ -16,7 +16,7 @@ function sowIsland(island, turf) {
     if (off > 6.5) { if (y < -1.6 && y > -6.6 && drift(x * 0.024 + 11, z * 0.024) * 0.75 + drift(x * 0.08, z * 0.08) * 0.25 + luck * 0.20 > 0.60) put(5, Math.min(size * 1.25, -y * 0.25), rand(q, p) * 0.9 - 0.45); continue; } // meadows, with clear sand between
     if (off > -7) { if (y > -1.7 && land > 0.52 && drift(x * 0.030 + 50, z * 0.030) > 0.40 && luck < 0.86) put(2, size * (0.72 + 0.25 * drift(x * 0.1, z * 0.1))); continue; }
     const kind = turf(x, z), close = stones.get(key(x, z)) ?? [];
-    let near = 99; for (const m of close) near = Math.min(near, Math.hypot(m.x - x, m.z - z) - m.size * (m.kind < 5 ? 1.15 : 0.95));
+    let near = 99; for (const m of close) near = Math.min(near, Math.hypot(m.x - x, m.z - z) - m.wide * (m.kind < 5 ? 1 : 0.9));
     if (near < 0.8) continue;
     if (kind > 0.25 && kind < 0.60) { // sand: thick along the dune's edge, thinning toward the sea
       let green = 0; for (let k = 0; k < 6; k++) green = Math.max(green, turf(x + Math.cos(k * 1.047) * 9, z + Math.sin(k * 1.047) * 9));

@@ -1,4 +1,4 @@
-// Five column groups, two fallen lengths and two step columns, sculpted in Sculta and packed small. Each keeps flat, chiselled faces.
+// Five clusters of three to five whole columns, two fallen lengths and two step columns, sculpted in Sculta and packed small. Each keeps flat, chiselled faces.
 function unpackRocks(THREE, table = ROCKS, packed = ROCK_DATA, first = 0) {
   const bytes = Uint8Array.from(atob(packed), c => c.charCodeAt(0)).buffer;
   const xyz = new Int16Array(bytes), tone = new Uint8Array(bytes);

@@ -50,13 +50,13 @@ const GROW = /* glsl */`
     float s = root.x * 0.37 + root.z * 0.53, far = length(aColumn.xy);
     float k = 0.10 * sin(s + aColumn.z * 41.0) + 0.09 * sin(s * 1.7 + aColumn.z * 97.0) + 0.24 * dot(aColumn.xy, vec2(cos(s * 2.3), sin(s * 2.3)));
     k -= 0.55 * smoothstep(0.35, 0.75, sin(s * 3.1 + aColumn.z * 67.0)) * smoothstep(0.45, 0.70, far);
-    return position.y > -0.9 ? clamp(k, -0.62, 0.16) * aColumn.w : 0.0;
+    return position.y > -0.9 ? clamp(k, -0.30, 0.16) * aColumn.w : 0.0;
   }`;
 const grown = ([x, z, tone, tall], root) => {
   const s = root.x * 0.37 + root.z * 0.53, ease = (a, b, v) => { const t = Math.min(Math.max((v - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
   const k = 0.10 * Math.sin(s + tone * 41) + 0.09 * Math.sin(s * 1.7 + tone * 97) + 0.24 * (x * Math.cos(s * 2.3) + z * Math.sin(s * 2.3))
     - 0.55 * ease(0.35, 0.75, Math.sin(s * 3.1 + tone * 67)) * ease(0.45, 0.70, Math.hypot(x, z));
-  return Math.min(Math.max(k, -0.62), 0.16) * tall;
+  return Math.min(Math.max(k, -0.30), 0.16) * tall;
 };
 const casterVertex = `
 #ifdef USE_INSTANCING

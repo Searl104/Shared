@@ -18,7 +18,10 @@
     }
   }); });
   wish.set(0, 0, 0);
-  const fallen = island.monoliths.filter(m => m.kind === 5 || m.kind === 6 || (m.sea && m.kind > 6 && m.y > -0.5)).map(m => ({ x: m.x, z: m.z, top: m.top, wide: m.size * girth[m.kind] * 0.85 + HULL }));
+  const fallen = island.monoliths.filter(m => m.sea && m.kind > 6 && m.y > -0.5).map(m => ({ x: m.x, z: m.z, top: m.top, wide: m.size * girth[m.kind] * 0.85 + HULL }));
+  for (const m of island.monoliths) if (m.kind === 5 || m.kind === 6) for (const t of [-0.5, -0.25, 0, 0.25, 0.5]) { // a length on its side is solid along its own body
+    const along = t * m.size * Math.cos(m.pitch); fallen.push({ x: m.x + Math.cos(m.turn) * along, z: m.z - Math.sin(m.turn) * along, top: m.y + Math.sin(m.pitch) * t * m.size + m.size * 0.18, wide: m.size * 0.2 + HULL });
+  }
   // Builds are solid too: low stones we lift over, tall ones we go round, slabs overhead we may pass beneath.
   const natural = [standing.length, fallen.length];
   builds.after = () => {

@@ -8,7 +8,7 @@
      how     platform (a level floor of caps out to radius, on the shore's own honeycomb, breaking down where the land falls away)
              one, ring, line, grid, scatter, spiral, pile (a cairn), comb (a honeycomb out to radius, gap apart; uneven: how much the tops differ)
      at      [x, z], the middle (or the start, for a line)
-     size    boulder, block and slab: width. menhir: height. column groups: their scale (3 to 9 suit the island)
+     size    boulder, block and slab: width. menhir: height. column groups: their scale (19 is full size, as wide as the shore's columns)
      count, radius, gap      how many, how far out, how far apart. Leave count or gap out and it follows from the other
      from, sweep             ring: where it starts and how far round it goes, in degrees. 0 is north (-z), 90 east (+x)
      to or heading, length   line: where it ends.      rows, cols, heading: grid.      turns: spiral.      layers: pile

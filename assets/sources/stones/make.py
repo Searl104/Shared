@@ -24,19 +24,24 @@ def bundle(seed,cells,top,z0=-0.95,**k):
         i=seed+n; x=DX*q; y=DY*(r+q/2)
         out.append(column(f"_a{i}",i,x,y,z0,top(q,r,i),(rnd(i,5)*3-1.5,rnd(i,6)*3-1.5),snap=(12+22*rnd(i,7)) if rnd(i,8)<0.4 else 0,**k))
     return out
-c2=[c for c in HEX if ring(*c)<=2]
-# Every group stands upright. Fallen lengths are their own pieces, so the page can lay each one on the slope beside its group.
-def without(*gone): return [c for c in c2 if c not in gone]
-# tower: tallest off-centre, one length at its foot
-build("tower",bundle(100,c2,lambda q,r,i:2.9-0.55*ring(q-1,r)+0.7*rnd(i,1)-0.35))
-# shed: one side has come away; its columns lie where they dropped
-build("shed",bundle(200,without((2,0),(2,-1),(2,-2),(1,1)),lambda q,r,i:2.3-0.62*max(q,0)-0.2*ring(q,r)+0.5*rnd(i,1)))
-# snapped: a broken stump ringed by short lengths
-build("snapped",bundle(300,without((2,0),(0,2),(-2,0)),lambda q,r,i:0.55+0.75*rnd(i,1)+(0.9 if (q,r) in[(-1,0),(-1,1)] else 0)))
-# twins: two upright clumps with a gap, one column fallen from each
-build("twins",bundle(400,[(-2,0),(-2,1),(-2,2),(-1,-1),(-1,0),(-1,1),(-3,1),(-3,2),(1,-1),(1,0),(2,-2),(2,-1),(2,0)],lambda q,r,i:(2.35 if q<0 else 1.35)-0.25*abs(abs(q)-1.6)+0.65*rnd(i,1)))
-# worn: a low pavement of upright stubs, one old length beside it
-build("worn",bundle(500,c2+[(3,0),(3,-1),(3,-2),(-3,1),(-3,2)],lambda q,r,i:max(.12,.72-.17*ring(q+1,r)+.28*rnd(i,1))))
+# The five clusters: three to five whole columns, as wide as the shore's own, grown side by side as they cooled and broken off at their own heights.
+# Each is (across, along, top, how far its broken end tilts, how wide). Some have lost a corner to the weather: (which, turn, height, bite).
+def cluster(name,seed,cols,chips=()):
+    out=[]
+    for n,(q,r,top,snap,wide) in enumerate(cols):
+        i=seed+n; x=DX*q*1.02; y=DY*(r+q/2)*1.02; tone=round(max(rnd(i,9),.02),3)
+        s=f"_a{i} = cyl({R*wide:.4f}, {top+0.95:.3f}, segs=6, z0=-0.95)"
+        if snap: s+=f" | cut(box(2,2,2,at=(0,0,1)) | rot({snap:.1f},{snap*0.5:.1f},{rnd(i,4)*360:.0f}) | move(0,0,{top-0.05:.3f}))"
+        else: s+=" | bevel(top_rim, 0.022)"
+        for who,turn,high,bite in chips:
+            if who==n: s+=f" | cut(box(0.5,0.5,0.5) | rot(0,34,{turn}) | move({(0.20+0.36-bite)*__import__('math').cos(__import__('math').radians(turn)):.3f},{(0.20+0.36-bite)*__import__('math').sin(__import__('math').radians(turn)):.3f},{high}))"
+        out.append(s+f' | move({x:.3f},{y:.3f},0) | mat("c{i}", color=({tone},0.5,0.5))')
+    build(name,out)
+cluster("tower",110,[(0,0,1.50,0,1.0),(1,0,1.18,14,.98),(0,1,.92,0,1.0),(-1,1,1.26,9,1.01),(0,-1,.62,17,.97)],[(0,60,1.42,.13),(3,180,.95,.10)])
+cluster("shed",210,[(0,0,1.22,8,1.0),(1,-1,.80,20,.99),(0,-1,.96,0,1.0),(1,0,.46,12,1.01)],[(0,120,1.05,.12)])
+cluster("snapped",310,[(0,0,.88,24,1.01),(1,0,.52,15,.98),(0,1,.66,0,1.0)],[(2,90,.60,.12)])
+cluster("twins",410,[(0,0,1.32,0,1.0),(1,0,1.10,10,.99),(-1,0,.56,18,1.0),(-1,1,.74,0,1.01)],[(0,300,1.18,.14),(3,180,.66,.11)])
+cluster("worn",510,[(0,0,.60,0,1.02),(1,-1,.44,6,1.0),(1,0,.52,0,.99)],[(0,180,.55,.15),(2,0,.46,.13)])
 for name,i,long,snap in [("length",601,1.9,0),("shard",604,1.35,24)]:
     build(name,[column(f"_a{i}",i,0,0,-long/2,long/2,snap=snap,post=" | rot(0,90,0)")])
 # step columns for the great shelves: tops at zero, long enough to stay rooted behind the riser

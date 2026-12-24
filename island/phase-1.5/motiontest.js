@@ -14,7 +14,7 @@ const {chromium,devices}=require('playwright'),fs=require('fs'),root=__dirname;
      if(o.sensor==='move'){const bb=40*Math.PI/180;dispatchEvent(new DeviceMotionEvent('devicemotion',{accelerationIncludingGravity:{x:9.8*Math.cos(bb)*Math.sin(g),y:-9.8*Math.sin(bb),z:-9.8*Math.cos(bb)*Math.cos(g)},interval:16}));}};
    window.__roll=0;setInterval(()=>window.__ok&&__lean(window.__roll),50);},o);
   await p.route('https://rig.test/**',r=>r.fulfill({body:html,contentType:'text/html'}));
-  await p.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**',r=>r.fulfill({body:fs.readFileSync(`${root}/deps/node_modules/three/${new URL(r.request().url()).pathname.split('three@0.188.0/')[1]}`),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
+  await p.route('**/three/*.js',r=>r.fulfill({body:fs.readFileSync(__dirname+'/../three/'+new URL(r.request().url()).pathname.split('/').pop()),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
   const ready=()=>p.waitForFunction(()=>window.__f&&!document.getElementById('reset').disabled,null,{timeout:40000});
   await p.goto('https://rig.test/');await ready();
   for(let k=0;k<taps;k++){await p.locator('#motion').tap({timeout:8000});if(o.reload&&k===0){await p.waitForTimeout(500);await ready();}else await p.waitForFunction(()=>!document.getElementById('motion').disabled,null,{timeout:12000});}

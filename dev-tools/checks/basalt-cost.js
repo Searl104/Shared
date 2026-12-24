@@ -1,8 +1,8 @@
-const fs=require('fs'),{chromium}=require('playwright');const root=__dirname;
+const fs=require('fs'),{chromium}=require('playwright');
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:712,height:327}}),err=[];
 p.on('pageerror',e=>err.push(e.message.slice(0,300)));p.on('console',m=>m.type()==='error'&&err.push(m.text().slice(0,300)));
 await p.route('https://rig.test/**',r=>r.fulfill({body:fs.readFileSync(__dirname+'/../../island/index.html','utf8').replace('  /* rig */','setPaused(true);window.T={THREE,renderer,scene,stoneMaterial,heaven,camera,builds,drawLayers,island,fresh(){nearAt="";}};'),contentType:'text/html'}));
-await p.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**',r=>r.fulfill({body:fs.readFileSync(`${root}/node_modules/three/${new URL(r.request().url()).pathname.split('three@0.188.0/')[1]}`),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
+await p.route('**/three/*.js',r=>r.fulfill({body:fs.readFileSync(__dirname+'/../../island/three/'+new URL(r.request().url()).pathname.split('/').pop()),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
 await p.goto('https://rig.test/');await p.waitForFunction(()=>window.T,null,{timeout:35000}).catch(e=>err.push('no load'));
 const V={opening:[[-352,92,-452],[.65,-.11,.75]],ring:[[-119.8,19.4,208.3],[.79,0,.6]],plinth:[[-36,66,8],[-.7,-.12,-.7]]}[process.argv[2]];
 console.log(process.argv[2],await p.evaluate(async([at,to])=>{const {THREE,renderer,scene,stoneMaterial:S,camera:c}=T,gl=renderer.getContext();

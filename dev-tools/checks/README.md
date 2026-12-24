@@ -1,9 +1,10 @@
 # Browser checks
 
-They open `island/index.html` in headless Chromium. Run `npm install` here first; Playwright must be installed too.
+They open `island/index.html` in headless Chromium. They need Node and Playwright.
 
 | Command | What it checks |
 |---|---|
+| `node whole-site.js island/ 20` | One page of the site (any path) works with every outside address blocked |
 | `node loads-alone.js` | The page loads by itself, and the ring and rising columns are there |
 | `node outside-requests.js` | Every address the page asks for |
 | `node rising-columns.js drip 0.9 1.3` | Columns rise between those two days, in the live loop |

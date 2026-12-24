@@ -5,7 +5,7 @@ const {chromium,devices}=require('playwright'),fs=require('fs'),root=__dirname;
  const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  const open=async(opt,light,init)=>{const c=await b.newContext(opt),p=await c.newPage();p.err=[];p.on('pageerror',e=>p.err.push(e.message));if(init)await p.addInitScript(init);
   await p.route('https://rig.test/**',r=>r.fulfill({body:make(light),contentType:'text/html'}));
-  await p.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**',r=>r.fulfill({body:fs.readFileSync(`${root}/deps/node_modules/three/${new URL(r.request().url()).pathname.split('three@0.188.0/')[1]}`),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
+  await p.route('**/three/*.js',r=>r.fulfill({body:fs.readFileSync(__dirname+'/../three/'+new URL(r.request().url()).pathname.split('/').pop()),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
   await p.goto('https://rig.test/');await p.waitForFunction(()=>window.__f&&!document.getElementById('reset').disabled,null,{timeout:30000});p.cdp=await c.newCDPSession(p);return p;};
  const phone={...devices['iPhone 14'],deviceScaleFactor:1};
  const see=p=>p.evaluate(()=>{const f=__f,q=f.camera.position,d=f.camera.getWorldDirection(q.clone());window.__was??=q.clone();const m=q.clone().sub(window.__was),flat=Math.hypot(d.x,d.z);window.__was=q.clone();

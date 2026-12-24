@@ -1,6 +1,6 @@
 # New island: Phase 1.5
 
-A hand-painted 3D island for iPhone, in one HTML page. It draws with three.js 0.188.0, loaded from jsDelivr.
+A hand-painted 3D island for iPhone, in one HTML page. It draws with three.js 0.188.0, kept in `../three/`.
 
 Phase 1 holds the sea, the worn island with its meadows, black beaches and basalt columns, the stepped shelves on the
 north and east slopes, gentle rain under a low sun, dual-stick and tilt flight down to skimming height, and live shadows.
@@ -18,7 +18,7 @@ from view, a frame rate label with a private speed log, and a resolution that ad
 - `tuner.js`: a copy of the resolution controller in `story.js`, for `tunertest.js`.
 
 ## Checks
-These need Node, Playwright with Chromium, and three.js: `npm install --prefix deps three@0.188.0`.
+These need Node and Playwright with Chromium.
 - `node rig.js index.html sheet.png start,low,xmas4 1.5` renders chosen views.
 - `node flighttest.js index.html` checks the sticks, tilt and collisions.
 - `node treetest.js` flies at the Christmas tree from all sides.

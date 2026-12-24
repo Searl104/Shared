@@ -58,8 +58,8 @@ const VIEWS = {            // null = the page's own opening view; else eye, targ
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && errors.push(m.text().slice(0, 1800)));
   await page.route('https://rig.test/**', r => r.fulfill({ body: page_, contentType: 'text/html' }));
-  await page.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**', r => r.fulfill({
-    body: fs.readFileSync(`${root}/deps/node_modules/three/${new URL(r.request().url()).pathname.split('three@0.188.0/')[1]}`),
+  await page.route('**/three/*.js', r => r.fulfill({
+    body: fs.readFileSync(__dirname+'/../three/'+new URL(r.request().url()).pathname.split('/').pop()),
     contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
   const t0 = Date.now();
   await page.goto('https://rig.test/');

@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),fs=require('fs'),root=__dirname;
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),P=[];
  for(const f of process.argv.slice(2)){const p=await b.newPage({viewport:{width:390,height:664}});
   await p.route('https://rig.test/**',r=>r.fulfill({body:fs.readFileSync(root+'/'+f,'utf8').replace('/* rig */','window.__c={camera,controls,renderer,render,setPaused};'),contentType:'text/html'}));
-  await p.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**',r=>r.fulfill({body:fs.readFileSync(`${root}/deps/node_modules/three/${new URL(r.request().url()).pathname.split('three@0.188.0/')[1]}`),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
+  await p.route('**/three/*.js',r=>r.fulfill({body:fs.readFileSync(__dirname+'/../three/'+new URL(r.request().url()).pathname.split('/').pop()),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
   await p.goto('https://rig.test/');await p.waitForFunction(()=>window.__c&&!document.getElementById('reset').disabled,null,{timeout:30000});await p.evaluate(()=>__c.setPaused(true));P.push([f,p,{}]);}
  const V={open:[[-352,92,-452],[0,20,0]],tree:[[-80,78,-62],[-9,82,21]]};
  for(let r=0;r<4;r++)for(const[,p,t]of P)for(const k in V)(t[k]??=[]).push(...await p.evaluate(([a,l])=>{const C=__c,g=C.renderer.getContext(),px=new Uint8Array(4),T=[];C.controls.update=()=>false;C.camera.position.set(...a);C.camera.lookAt(...l);for(let i=0;i<4;i++){const s=performance.now();C.render(s);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);if(i)T.push(performance.now()-s);}return T;},V[k]));

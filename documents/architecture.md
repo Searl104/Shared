@@ -19,4 +19,9 @@ Turning the engine into real modules with explicit inputs is the next step.
 
 `island/phase-1.5/` is an earlier milestone with its own sources and checks, left as it was.
 
+## Outside services
+None are needed. `island/three/` is three.js 0.188.0 from npm, minified with terser, and must sit beside the page wherever it is hosted.
+
+When the page runs as a Claude artifact it also uses Claude's database for live placing, the laser dot, captures and the speed log. Elsewhere those stay switched off and the placed objects come from `assets/world/recipes.js`. `assets/data/placed-objects.json` is a copy of that database from 24 December 2026, including hidden and removed objects; the page does not read it.
+
 See [source-map.md](source-map.md) for what each file holds.

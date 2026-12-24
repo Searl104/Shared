@@ -37,6 +37,7 @@ engine/flight/collision.js
 engine/input/gamepad.js
 engine/flight/gimbal.js
 engine/input/pointer-wheel.js
+engine/walk/ground.js
 engine/walk/walk.js
 engine/flight/fly.js
 engine/input/motion.js

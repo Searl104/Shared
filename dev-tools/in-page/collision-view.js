@@ -9,7 +9,7 @@
     const floor = add(group, new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x40e8ff, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false })), 5);
     group.visible = false; scene.add(group);
     let kind = '', drumsAt = [0, 0], job = null, done = null, front = 0, floorAtX = null, drawn = '';
-    const api = { get kind() { return kind; }, get job() { return job; }, get done() { return done; }, stale() { lows = null; job = done = null; floorAtX = null; drawn = ''; } };
+    const api = { get kind() { return kind; }, get job() { return job; }, get done() { return done; }, stale() { footing.stale(); job = done = null; floorAtX = null; drawn = ''; } };
     const fill = (g, at, colors) => { g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); if (colors) g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); };
     function drums(list) { // each { x, z, low, top, wide, color, open: rim only }
       const at = [], tints = [], rim = [], rimTints = [], N = 14;
@@ -43,11 +43,10 @@
           const I = i + di, K = k + dk, name = I + ',' + K, edge = Math.min(i, I) + ',' + Math.min(k, K) + (di ? 'x' : 'z');
           if (Math.hypot(I, K) * CELL > FAR || tried.has(edge)) continue;
           tried.add(edge);
-          let step = mayStep(X, y, Z, di, dk, CELL);
-          if (!step.why && lows.some(o => step.y < o.top - 0.3 && Math.hypot(X + di * CELL - o.x, Z + dk * CELL - o.z) < o.wide)) step = { why: 'low' };
+          const tx = X + di * CELL, tz = Z + dk * CELL, ground = footing.floor(tx, tz, y + STEP), step = footing.blocked(tx, y, tz) || footing.blocked(X + di * CELL / 2, y, Z + dk * CELL / 2) ? { why: 'wall' } : ground < WADE ? { why: 'deep' } : { y: ground };
           // Drawn on the line between the two cells.
           const ex = X + di * CELL / 2, ez = Z + dk * CELL / 2, sx = dk * CELL / 2, sz = di * CELL / 2, fence = (tint, lo, hi) => quad(g, tint, [ex - sx, lo, ez - sz], [ex + sx, lo, ez + sz], [ex + sx, hi, ez + sz], [ex - sx, hi, ez - sz]);
-          if (step.why) { if (step.why !== 'low') fence(tint[step.why], y, y + (step.why === 'wall' ? 5 : 2)); continue; }
+          if (step.why) { fence(tint[step.why], y, y + (step.why === 'wall' ? 5 : 2)); continue; }
           if (y - step.y > STEP) fence(tint.drop, step.y, y + 0.3); // down, but not back up
           if (!seen.has(name)) { seen.set(name, step.y); next.push([I, K]); cell(g, X + di * CELL, step.y, Z + dk * CELL); }
         }
@@ -61,10 +60,9 @@
       const p = camera.position, onLand = kind === 'walk';
       const lay = () => { maps.forEach((m, k) => { m.visible = onLand && k === front; }); floor.visible = !onLand; }; lay();
       if (onLand) {
-        lows ??= lowThings();
-        if (drawn !== 'walk') { drawn = 'walk'; drums(lows.map(o => ({ ...o, color: tint.wall }))); }
+        if (drawn !== 'walk' || Math.hypot(p.x - drumsAt[0], p.z - drumsAt[1]) > 40 || walking && foot.landed && Math.abs(foot.y - drumsAt[2]) > 1.5) { drawn = 'walk'; drumsAt = [p.x, p.z, walking ? foot.y : footing.floor(p.x, p.z, p.y)]; drums(footing.posts.filter(o => !o.eaves && Math.hypot(o.x - p.x, o.z - p.z) < 90 && o.top > island.height(o.x, o.z)).map(o => { const low = island.height(o.x, o.z), floor = !o.solid && o.top <= drumsAt[2] + STEP; return { x: o.x, z: o.z, low, top: o.top, wide: o.r, color: floor ? tint.walk : tint.wall, open: floor }; })); }
         if (!job && (!walking || foot.landed)) {
-          const near = done && Math.hypot(p.x - done.x, p.z - done.z) < 16, y = near ? null : walking ? foot.y : groundBelow(p.x, p.z, p.y);
+          const near = done && Math.hypot(p.x - done.x, p.z - done.z) < 16, y = near ? null : walking ? foot.y : footing.floor(p.x, p.z, p.y);
           if (!near && y > WADE) start(p.x, y, p.z);
         }
         if (job) { spread(ms); lay(); draw(); } // on it goes, even while paused

@@ -40,6 +40,7 @@ In build order (`dev-tools/manifest.txt`).
 | `engine/input/gamepad.js` | Game controller |
 | `engine/flight/gimbal.js` | Camera gimbal and view lock |
 | `engine/input/pointer-wheel.js` | Pinch, scroll and tilt wheel |
+| `engine/walk/ground.js` | The simple ground for feet: stones as round posts, steps as ramps |
 | `engine/walk/walk.js` | On foot: walk, run, jump |
 | `engine/flight/fly.js` | Drone movement |
 | `engine/input/motion.js` | Phone tilt |

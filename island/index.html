@@ -2505,7 +2505,7 @@ async function start(saved) {
   const scene = new THREE.Scene(), reflected = new THREE.Scene();
   /* A headset, such as the Valve Index, by way of the browser's WebXR.
      The drone, or the walker, carries a place for the head: it goes where they go and turns as they turn, but always stays level. In it the head moves freely, and we fly and
-     walk toward wherever it looks. Looking about, leaning and crouching are the head's own; tilting the camera does nothing here. Where the hands are is not asked yet.
+     walk toward wherever it looks. A step or a lean of the head takes the body along beneath it, so turning always turns us about our own head. Looking about, leaning and crouching are the head's own; tilting the camera does nothing here. Where the hands are is not asked yet.
      How big we are is a matter of taste, so `size` shrinks us against the island: our eyes come closer together and nearer the ground, and a step of the head goes less far.
      Index controllers do serve as an ordinary controller. The page itself stands still meanwhile, and wakes when the headset is put away. */
   const headset = (() => {
@@ -2516,10 +2516,10 @@ async function start(saved) {
     const both = api.both = still(); // sees all that either eye does: what lies outside it is left out once, for the two of them
     try { const kept = +localStorage.getItem('headset-size'); if (kept >= 0.3 && kept <= 1.2) api.size = kept; } catch { /* the usual, then */ }
     let space = null, seen = [], gaps = [], last = 0, home = null, body = null;
-    const head = { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, level = new THREE.Quaternion(), lean = new THREE.Vector3(), heading = new THREE.Euler(0, 0, 0, 'YXZ'), UPWARD = new THREE.Vector3(0, 1, 0), inHead = new THREE.Matrix4(), eyeAt = new THREE.Matrix4(), full = new THREE.Vector3(1, 1, 1);
+    const head = { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, level = new THREE.Quaternion(), lean = new THREE.Vector3(), heading = new THREE.Euler(0, 0, 0, 'YXZ'), UPWARD = new THREE.Vector3(0, 1, 0), was = new THREE.Vector3(), apart = new THREE.Vector3(), inHead = new THREE.Matrix4(), eyeAt = new THREE.Matrix4(), full = new THREE.Vector3(1, 1, 1);
     const yawOf = q => heading.setFromQuaternion(q).y;
     // Where the head is now becomes the middle: straight ahead, and at the drone's or the walker's own height.
-    api.recenter = () => { if (!api.on || !seen.length) return; home = { at: head.at.clone(), yaw: yawOf(head.turn), rough: home?.rough }; api.yaw = 0; };
+    api.recenter = () => { if (!api.on || !seen.length) return; home = { high: head.at.y, yaw: yawOf(head.turn), rough: home?.rough }; api.yaw = 0; apart.set(0, 0, 0); };
     // The body turns to where the head looks, and the view stays as it is: facing and home turn alike, so what lies between them does not change.
     api.face = () => { if (!home) return; facing.y += api.yaw; home.yaw += api.yaw; api.yaw = 0; };
     // Put the camera where the head is for as long as f takes: all that is seen or aimed at goes by the head, all that moves goes by the body.
@@ -2527,7 +2527,7 @@ async function start(saved) {
       if (!api.on || !home || body) return f();
       body = { at: camera.position.clone(), turn: camera.quaternion.clone() };
       try {
-        level.setFromAxisAngle(UPWARD, facing.y - home.yaw); camera.quaternion.copy(level).multiply(head.turn); camera.position.add(lean.copy(head.at).sub(home.at).multiplyScalar(METER * api.size).applyQuaternion(level)); camera.updateMatrixWorld();
+        level.setFromAxisAngle(UPWARD, facing.y - home.yaw); camera.quaternion.copy(level).multiply(head.turn); camera.position.add(apart); camera.position.y += (head.at.y - home.high) * METER * api.size; camera.updateMatrixWorld();
         return f();
       } finally { camera.position.copy(body.at); camera.quaternion.copy(body.turn); camera.updateMatrixWorld(); body = null; }
     };
@@ -2547,14 +2547,22 @@ async function start(saved) {
       const back = apart / Math.min(-left, right, -low, high), near = 0.8; both.matrixWorld.copy(camera.matrixWorld).multiply(flat.makeTranslation(0, 0, back)); both.matrixWorldInverse.copy(both.matrixWorld).invert();
       both.projectionMatrix.makePerspective(left * near, right * near, high * near, low * near, near, 5000);
     }
+    // The body follows the head over the ground. `apart` is how far the head has gone where the body could not, through a wall say; it is kept in the island's own directions, so no turn swings it.
+    function follow() {
+      lean.copy(head.at).sub(was); was.copy(head.at); lean.y = 0; if (lean.length() > 0.5) return; // no one moves so fast: the headset has found its place again
+      apart.add(lean.multiplyScalar(METER * api.size).applyQuaternion(level.setFromAxisAngle(UPWARD, facing.y - home.yaw)));
+      const p = camera.position, x = p.x, z = p.z;
+      if (walking) footing.go(p, foot.y, apart.x, apart.z, false); else { p.x += apart.x; p.z += apart.z; if (flying) goRound(p); }
+      apart.x -= p.x - x; apart.z -= p.z - z;
+    }
     function onFrame(now, frame) {
       const { session } = api; if (!session) return;
       session.requestAnimationFrame(onFrame);
       const layer = session.renderState.baseLayer, pose = frame.getViewerPose(space);
       if (pose) {
         const { position: p, orientation: q } = pose.transform; head.at.set(p.x, p.y, p.z); head.turn.set(q.x, q.y, q.z, q.w); inHead.compose(head.at, head.turn, full).invert();
-        if (!home || home.rough && !pose.emulatedPosition) home = { at: head.at.clone(), yaw: yawOf(head.turn), rough: pose.emulatedPosition }; // the first sure word of where we are
-        api.yaw = yawOf(head.turn) - home.yaw;
+        if (!home || home.rough && !pose.emulatedPosition) { home = { high: head.at.y, yaw: yawOf(head.turn), rough: pose.emulatedPosition }; apart.set(0, 0, 0); was.copy(head.at); } // the first sure word of where we are
+        api.yaw = yawOf(head.turn) - home.yaw; follow();
       }
       if (pose) seen = pose.views.map((v, k) => {
         v.requestViewportScale?.(api.scale.ratio); const box = layer.getViewport(v), { position: at, orientation: q } = v.transform, eye = seen[k] ?? { view: still(), from: new THREE.Matrix4(), turn: new THREE.Quaternion() };
@@ -3903,21 +3911,78 @@ async function start(saved) {
     grip = null;
   });
 
+  /* The ground as feet know it. Walking does not feel the sculpted stones, with their chips and cracks: every stone is a plain round post with a flat top.
+     A post no higher than a step is floor, with a short ramp up to it; a higher one is a wall that we slide around. Under it all lies the land, and the whole is
+     evened out over the width of two feet, so nobody trips on a joint. The walk, the drop, the headset and the collision view all ask here. */
+  const STEP = 0.62 * METER, WADE = -0.8 * METER; // the highest we step up, and the deepest we wade
+  const footing = (() => {
+    const CELL = 12, BODY = 0.25 * METER, RAMP = 1.4, ROUND = 0.26 * METER, FEET = [0, 1, 2, 3, 4, 5].map(k => [Math.cos(k * Math.PI / 3 + 0.2) * ROUND, Math.sin(k * Math.PI / 3 + 0.2) * ROUND]);
+    const HEX = 0.209; // a column's reach from its middle to its corners, for each unit of size
+    const natural = [];
+    for (const m of island.monoliths) if (!m.of && (m.kind === 7 || m.kind === 8)) natural.push({ x: m.x, z: m.z, r: m.size * HEX, top: m.y }); // the shelves, and the stones off shore
+    for (const g of island.groups) for (const { x, z, r, crown } of g.columns) natural.push({ x, z, r, top: crown.y + (crown.top - crown.y) * 0.3 + middle[crown.kind] * crown.tall * crown.size * 0.7 });
+    for (const m of island.logs) { const n = Math.max(Math.ceil(m.half / 2), 2); for (let k = 0; k <= n; k++) { const t = (k / n * 2 - 1) * (1 - 2 / m.half), along = t * m.half * Math.cos(m.pitch); natural.push({ x: m.x + Math.cos(m.turn) * along, z: m.z - Math.sin(m.turn) * along, r: 3.4, top: m.y + Math.sin(m.pitch) * t * m.half + 3.6 }); } }
+    const ROUNDED = new Set(['basket', 'seat', 'boulder', 'plinth', 'stick']); // small things we go round, however low
+    let cells = null, posts = [];
+    function gather() { // laid out in squares, so only the few nearby are ever asked
+      cells = new Map(); posts = natural.slice();
+      for (const s of builds.stones) {
+        const { box, m, shape } = s, wide = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2;
+        if (shape === 'book') continue;
+        if (shape === 'shelter') { // six pillars, and a roof to come down on
+          for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * (k + 0.5) - m.turn; posts.push({ x: m.x + Math.cos(a) * m.size * 0.63, z: m.z + Math.sin(a) * m.size * 0.63, r: m.size * 0.09, top: m.y + m.tall * 0.95 }); }
+          posts.push({ x: m.x, z: m.z, r: m.size * 0.9, top: box.max.y, eaves: m.y + m.tall * 0.95 }); continue;
+        }
+        if (s.air) { posts.push({ x, z, r: wide * 0.9, top: box.max.y, eaves: box.max.y }); continue; } // overhead: floor from above, nothing from below
+        if (shape === 'cap') posts.push({ x: m.x, z: m.z, r: m.size * HEX, top: box.max.y - 0.12 });
+        else if (shape === 'column') posts.push({ x: m.x, z: m.z, r: m.size * 0.54, get top() { return s.box.max.y; } }); // some of them rise
+        else posts.push({ x, z, r: wide * 0.9, top: box.max.y, solid: ROUNDED.has(shape) });
+      }
+      for (const p of posts) {
+        const far = p.r + 4, i0 = Math.floor((p.x - far) / CELL), i1 = Math.floor((p.x + far) / CELL), k0 = Math.floor((p.z - far) / CELL), k1 = Math.floor((p.z + far) / CELL);
+        for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) { const key = i * 4096 + k; if (cells.has(key)) cells.get(key).push(p); else cells.set(key, [p]); }
+      }
+    }
+    const NONE = [], near = (x, z) => { if (!cells) gather(); return cells.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? NONE; };
+    function bare(x, z, reach) { // one point of it, counting only what stands no higher than `reach`
+      let y = island.height(x, z); const list = near(x, z);
+      for (const p of list) if (!p.solid && p.top <= reach && p.top > y) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r) { const top = p.eaves ? p.top - (p.top - p.eaves) * d / p.r : p.top; if (top > y) y = top; } }
+      let up = y; // a ramp to whatever is a step higher close by
+      for (const p of list) if (!p.solid && !p.eaves && p.top <= reach && p.top > up && p.top <= y + STEP) up = Math.max(up, p.top - (Math.hypot(x - p.x, z - p.z) - p.r) * RAMP);
+      return up;
+    }
+    // The height to stand at, coming from no higher than `reach`.
+    function floor(x, z, reach) {
+      const y = bare(x, z, reach); let sum = y;
+      for (const [dx, dz] of FEET) sum += clamp(bare(x + dx, z + dz, reach), y - 1, y + 1); // an edge is still an edge
+      return sum / 7;
+    }
+    const walls = (x, y, z, f) => { for (const p of near(x, z)) if (!p.eaves && (p.solid ? y < p.top - 0.3 : p.top > y + STEP)) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), wide = (p.solid ? p.r : p.r * 0.93) + BODY; if (d < wide && f(p, dx, dz, d || 0.01, wide)) return true; } return false; };
+    let hand = 1; // the side we last stepped round something, kept to while it lasts, so we never dither
+    // Move `at` by (dx, dz) with feet at y: out of any wall it runs into, which leaves us sliding along it, and never into deep water. Met head on, a stone is stepped round.
+    function go(at, y, dx, dz, round = true) {
+      const far = Math.hypot(dx, dz); if (far < 1e-5) return;
+      const parts = Math.ceil(far / 1.2), step = far / parts;
+      for (let k = 0; k < parts; k++) {
+        const X = at.x, Z = at.z; let best = 0, bx = X, bz = Z;
+        for (const off of [0, 0.7, -0.7, 1.2, -1.2]) {
+          const c = Math.cos(off * hand), s = Math.sin(off * hand); at.x = X + (dx * c - dz * s) / parts; at.z = Z + (dz * c + dx * s) / parts;
+          for (let n = 0; n < 3; n++) if (!walls(at.x, y, at.z, (p, ax, az, d, wide) => { at.x = p.x + ax / d * wide; at.z = p.z + az / d * wide; return true; })) break;
+          const moved = Math.hypot(at.x - X, at.z - Z);
+          if (moved > best + 0.05 * step && !walls(at.x, y, at.z, (p, ax, az, d, wide) => d < wide - 0.05) && floor(at.x, at.z, y + STEP) >= WADE) { best = moved; bx = at.x; bz = at.z; if (off < 0) hand = -hand; }
+          if (best > 0.3 * step || !round) break;
+        }
+        at.x = bx; at.z = bz;
+      }
+    }
+    return { floor, go, blocked: (x, y, z) => walls(x, y, z, () => true), stale() { cells = null; }, get posts() { if (!cells) gather(); return posts; } };
+  })();
+
   /* On foot. We drop to the ground below and see with a person's eyes: 1.62 metres up, walking at the edge of the stick's travel and jogging at its end.
-     The laser's own rays feel for the ground and for stones in the way, so what can be seen can be stood on or bumped into. */
-  const eyes = () => 1.62 * METER * (headset.on ? headset.size : 1), STEP = 0.62 * METER, GIRTH = 0.3 * METER, WADE = -0.8 * METER;
+     What can be stood on or bumped into is said in ground.js. */
+  const eyes = () => 1.62 * METER * (headset.on ? headset.size : 1);
   let walking = false;
-  const foot = { y: 0, fall: 0, stride: 0, bob: 0, sink: 0, sinking: 0, rush: 0, heavy: 0, stagger: 0, trigger: 0, hurry: 0, held: false, shift: false, wants: 0, since: 0, daze: 1, stare: 0, drop: null, landed: false }, gone = new THREE.Vector3(), feel = new THREE.Vector3(), downward = new THREE.Vector3(0, -1, 0);
-  const plumb = (x, z, from) => { const hit = laser.meet(feel.set(x, from, z), downward, 900), land = island.height(x, z); return hit.on === 'build' || hit.on === 'basalt' ? Math.max(hit.point[1], land) : land; };
-  const SOLE = 0.32 * METER;
-  function groundBelow(x, z, from, now = Infinity) { // the height to stand at, looking down from `from`; `now` is where we stand already
-    const y = plumb(x, z, from);
-    if (y > now - 0.4) return y;
-    // Lower here than where we stood: an edge, or only a crack? Feet have width, so ground under three points of six around us still carries us.
-    const round = []; for (let k = 0; k < 6; k++) round.push(plumb(x + Math.cos(k * Math.PI / 3 + 0.2) * SOLE, z + Math.sin(k * Math.PI / 3 + 0.2) * SOLE, from));
-    const held = round.sort((a, b) => b - a)[2];
-    return held - y > 1.2 ? held : y; // a slope is not a crack
-  }
+  const foot = { y: 0, fall: 0, stride: 0, bob: 0, sink: 0, sinking: 0, rush: 0, heavy: 0, stagger: 0, trigger: 0, hurry: 0, held: false, shift: false, wants: 0, since: 0, daze: 1, stare: 0, drop: null, landed: false };
   const lensWide = { by: 1 }; try { const kept = +localStorage.getItem('fov'); if (kept >= 0.6 && kept <= 1.8) lensWide.by = kept; } catch { /* the usual, then */ }
   const lensFor = () => { const w = canvas.clientWidth, h = canvas.clientHeight, usual = walking ? (w < h ? 74 : 58) : w < h ? 56 : 42; return Math.atan(Math.tan(usual * Math.PI / 360) * lensWide.by) * 360 / Math.PI; }; // wider on foot, as eyes are; and as wide as the slider says
   function onFoot(yes) {
@@ -3925,7 +3990,7 @@ async function start(saved) {
     freed();
     const p = camera.position;
     if (yes) {
-      const y = groundBelow(p.x, p.z, p.y);
+      const y = footing.floor(p.x, p.z, p.y);
       if (y < WADE) { tell('That is deep water. Fly over land or a stone, then press again.'); setTimeout(() => tell(''), 3500); return; }
       takeOff(); speed.set(0, 0, 0);
       foot.y = p.y - eyes(); foot.wants = foot.fall = foot.bob = foot.stride = foot.sink = foot.sinking = 0; foot.landed = foot.y <= y;
@@ -3938,16 +4003,6 @@ async function start(saved) {
     $('walk').setAttribute('aria-pressed', String(yes)); $('rightsays').textContent = yes ? 'Look' : 'Height · Turn'; $('status').textContent = hint();
     draw();
   }
-  // May someone standing at x, y, z take a step of `go` along (ax, az)? The walk and the collision view both ask this.
-  function mayStep(x, y, z, ax, az, go) {
-    const met = laser.meet(feel.set(x, y + STEP + 0.25, z), gone.set(ax, 0, az), go + GIRTH);
-    if (met.on === 'build' || met.on === 'basalt') return { why: 'wall' };
-    const to = groundBelow(x + ax * go, z + az * go, y + STEP, y);
-    return to < WADE ? { why: 'deep' } : { y: to };
-  }
-  const LOW = new Set(['basket', 'seat', 'boulder', 'plinth']); // low things we go round
-  const lowThings = () => builds.stones.filter(s => LOW.has(s.shape)).map(({ box }) => ({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, low: box.min.y, top: box.max.y, wide: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + 0.7 }));
-  let lows = null;
   function leap() { foot.wants = 0.14; draw(); } // remembered for a moment, so a press just before landing still counts
   const PULL = 9.8 * METER, HOP = Math.sqrt(2 * PULL * 0.6 * METER); // enough to rise six tenths of a metre, and quickly down again
   const blow = v => clamp((v / METER - 2.5) / 7.5, 0, 1); // how hard we land: a hop is nothing much, three metres is a real fall, five and over is all the knees can take
@@ -3976,18 +4031,8 @@ async function start(saved) {
     const grip = ease(foot.landed ? 9 : 2, dt); speed.x += (wish.x - speed.x) * grip; speed.z += (wish.z - speed.z) * grip; speed.y = 0;
     const quick = Math.hypot(speed.x, speed.z);
     if (!foot.drop && quick > 0.05) { // in the air too: a fall carries us on
-      // Straight on if the way is clear, else along whatever is in the way.
-      const way = Math.atan2(speed.z, speed.x), reach = quick * dt + GIRTH;
-      for (const off of [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35]) {
-        const a = way + off, go = quick * dt * Math.cos(off), ax = Math.cos(a), az = Math.sin(a);
-        if (mayStep(p.x, foot.y, p.z, ax, az, go).why) continue; // something in the way, or deeper than the waist
-        p.x += ax * go; p.z += az * go; foot.stride += go; if (off) { const keep = Math.cos(off); speed.x = ax * quick * keep; speed.z = az * quick * keep; }
-        break;
-      }
-      for (const { x, z, top, wide } of lows ??= lowThings()) if (foot.y < top - 0.3) {
-        const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 0.01;
-        if (d < wide) { p.x = x + dx / d * wide; p.z = z + dz / d * wide; }
-      }
+      const x = p.x, z = p.z; footing.go(p, foot.y, speed.x * dt, speed.z * dt); foot.stride += Math.hypot(p.x - x, p.z - z);
+      const k = ease(12, dt); speed.x += ((p.x - x) / dt - speed.x) * k; speed.z += ((p.z - z) / dt - speed.z) * k; // what a wall takes, we lose
     }
     if (foot.drop) {
       const d = foot.drop; d.t += dt;
@@ -3999,7 +4044,7 @@ async function start(saved) {
       facing.z = Math.sin(d.t * 6) * 0.1 * big * down * Math.min(d.t / 0.3, 1); gimbal.busy = true;
       if (k >= 1) { foot.y = d.to; touchDown(blow(PULL * d.takes)); gimbal.toPitch = 0; }
     } else {
-      const ground = groundBelow(p.x, p.z, foot.y + STEP, foot.y), gap = foot.y - ground;
+      const ground = footing.floor(p.x, p.z, foot.y + STEP), gap = foot.y - ground;
       foot.since = foot.landed ? 0 : foot.since + dt; foot.wants -= dt;
       if (foot.wants > 0 && foot.since < 0.1 && foot.fall >= 0) { foot.wants = 0; foot.since = 1; foot.landed = false; foot.fall = -HOP; foot.daze = 1; } // up we go
       if (foot.fall < 0) { foot.y -= foot.fall * dt; foot.fall += PULL * dt; } // rising
@@ -4222,7 +4267,7 @@ async function start(saved) {
     const floor = add(group, new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x40e8ff, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false })), 5);
     group.visible = false; scene.add(group);
     let kind = '', drumsAt = [0, 0], job = null, done = null, front = 0, floorAtX = null, drawn = '';
-    const api = { get kind() { return kind; }, get job() { return job; }, get done() { return done; }, stale() { lows = null; job = done = null; floorAtX = null; drawn = ''; } };
+    const api = { get kind() { return kind; }, get job() { return job; }, get done() { return done; }, stale() { footing.stale(); job = done = null; floorAtX = null; drawn = ''; } };
     const fill = (g, at, colors) => { g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); if (colors) g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); };
     function drums(list) { // each { x, z, low, top, wide, color, open: rim only }
       const at = [], tints = [], rim = [], rimTints = [], N = 14;
@@ -4256,11 +4301,10 @@ async function start(saved) {
           const I = i + di, K = k + dk, name = I + ',' + K, edge = Math.min(i, I) + ',' + Math.min(k, K) + (di ? 'x' : 'z');
           if (Math.hypot(I, K) * CELL > FAR || tried.has(edge)) continue;
           tried.add(edge);
-          let step = mayStep(X, y, Z, di, dk, CELL);
-          if (!step.why && lows.some(o => step.y < o.top - 0.3 && Math.hypot(X + di * CELL - o.x, Z + dk * CELL - o.z) < o.wide)) step = { why: 'low' };
+          const tx = X + di * CELL, tz = Z + dk * CELL, ground = footing.floor(tx, tz, y + STEP), step = footing.blocked(tx, y, tz) || footing.blocked(X + di * CELL / 2, y, Z + dk * CELL / 2) ? { why: 'wall' } : ground < WADE ? { why: 'deep' } : { y: ground };
           // Drawn on the line between the two cells.
           const ex = X + di * CELL / 2, ez = Z + dk * CELL / 2, sx = dk * CELL / 2, sz = di * CELL / 2, fence = (tint, lo, hi) => quad(g, tint, [ex - sx, lo, ez - sz], [ex + sx, lo, ez + sz], [ex + sx, hi, ez + sz], [ex - sx, hi, ez - sz]);
-          if (step.why) { if (step.why !== 'low') fence(tint[step.why], y, y + (step.why === 'wall' ? 5 : 2)); continue; }
+          if (step.why) { fence(tint[step.why], y, y + (step.why === 'wall' ? 5 : 2)); continue; }
           if (y - step.y > STEP) fence(tint.drop, step.y, y + 0.3); // down, but not back up
           if (!seen.has(name)) { seen.set(name, step.y); next.push([I, K]); cell(g, X + di * CELL, step.y, Z + dk * CELL); }
         }
@@ -4274,10 +4318,9 @@ async function start(saved) {
       const p = camera.position, onLand = kind === 'walk';
       const lay = () => { maps.forEach((m, k) => { m.visible = onLand && k === front; }); floor.visible = !onLand; }; lay();
       if (onLand) {
-        lows ??= lowThings();
-        if (drawn !== 'walk') { drawn = 'walk'; drums(lows.map(o => ({ ...o, color: tint.wall }))); }
+        if (drawn !== 'walk' || Math.hypot(p.x - drumsAt[0], p.z - drumsAt[1]) > 40 || walking && foot.landed && Math.abs(foot.y - drumsAt[2]) > 1.5) { drawn = 'walk'; drumsAt = [p.x, p.z, walking ? foot.y : footing.floor(p.x, p.z, p.y)]; drums(footing.posts.filter(o => !o.eaves && Math.hypot(o.x - p.x, o.z - p.z) < 90 && o.top > island.height(o.x, o.z)).map(o => { const low = island.height(o.x, o.z), floor = !o.solid && o.top <= drumsAt[2] + STEP; return { x: o.x, z: o.z, low, top: o.top, wide: o.r, color: floor ? tint.walk : tint.wall, open: floor }; })); }
         if (!job && (!walking || foot.landed)) {
-          const near = done && Math.hypot(p.x - done.x, p.z - done.z) < 16, y = near ? null : walking ? foot.y : groundBelow(p.x, p.z, p.y);
+          const near = done && Math.hypot(p.x - done.x, p.z - done.z) < 16, y = near ? null : walking ? foot.y : footing.floor(p.x, p.z, p.y);
           if (!near && y > WADE) start(p.x, y, p.z);
         }
         if (job) { spread(ms); lay(); draw(); } // on it goes, even while paused

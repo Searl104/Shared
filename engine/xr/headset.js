@@ -1,6 +1,6 @@
   /* A headset, such as the Valve Index, by way of the browser's WebXR.
      The drone, or the walker, carries a place for the head: it goes where they go and turns as they turn, but always stays level. In it the head moves freely, and we fly and
-     walk toward wherever it looks. Looking about, leaning and crouching are the head's own; tilting the camera does nothing here. Where the hands are is not asked yet.
+     walk toward wherever it looks. A step or a lean of the head takes the body along beneath it, so turning always turns us about our own head. Looking about, leaning and crouching are the head's own; tilting the camera does nothing here. Where the hands are is not asked yet.
      How big we are is a matter of taste, so `size` shrinks us against the island: our eyes come closer together and nearer the ground, and a step of the head goes less far.
      Index controllers do serve as an ordinary controller. The page itself stands still meanwhile, and wakes when the headset is put away. */
   const headset = (() => {
@@ -11,10 +11,10 @@
     const both = api.both = still(); // sees all that either eye does: what lies outside it is left out once, for the two of them
     try { const kept = +localStorage.getItem('headset-size'); if (kept >= 0.3 && kept <= 1.2) api.size = kept; } catch { /* the usual, then */ }
     let space = null, seen = [], gaps = [], last = 0, home = null, body = null;
-    const head = { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, level = new THREE.Quaternion(), lean = new THREE.Vector3(), heading = new THREE.Euler(0, 0, 0, 'YXZ'), UPWARD = new THREE.Vector3(0, 1, 0), inHead = new THREE.Matrix4(), eyeAt = new THREE.Matrix4(), full = new THREE.Vector3(1, 1, 1);
+    const head = { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, level = new THREE.Quaternion(), lean = new THREE.Vector3(), heading = new THREE.Euler(0, 0, 0, 'YXZ'), UPWARD = new THREE.Vector3(0, 1, 0), was = new THREE.Vector3(), apart = new THREE.Vector3(), inHead = new THREE.Matrix4(), eyeAt = new THREE.Matrix4(), full = new THREE.Vector3(1, 1, 1);
     const yawOf = q => heading.setFromQuaternion(q).y;
     // Where the head is now becomes the middle: straight ahead, and at the drone's or the walker's own height.
-    api.recenter = () => { if (!api.on || !seen.length) return; home = { at: head.at.clone(), yaw: yawOf(head.turn), rough: home?.rough }; api.yaw = 0; };
+    api.recenter = () => { if (!api.on || !seen.length) return; home = { high: head.at.y, yaw: yawOf(head.turn), rough: home?.rough }; api.yaw = 0; apart.set(0, 0, 0); };
     // The body turns to where the head looks, and the view stays as it is: facing and home turn alike, so what lies between them does not change.
     api.face = () => { if (!home) return; facing.y += api.yaw; home.yaw += api.yaw; api.yaw = 0; };
     // Put the camera where the head is for as long as f takes: all that is seen or aimed at goes by the head, all that moves goes by the body.
@@ -22,7 +22,7 @@
       if (!api.on || !home || body) return f();
       body = { at: camera.position.clone(), turn: camera.quaternion.clone() };
       try {
-        level.setFromAxisAngle(UPWARD, facing.y - home.yaw); camera.quaternion.copy(level).multiply(head.turn); camera.position.add(lean.copy(head.at).sub(home.at).multiplyScalar(METER * api.size).applyQuaternion(level)); camera.updateMatrixWorld();
+        level.setFromAxisAngle(UPWARD, facing.y - home.yaw); camera.quaternion.copy(level).multiply(head.turn); camera.position.add(apart); camera.position.y += (head.at.y - home.high) * METER * api.size; camera.updateMatrixWorld();
         return f();
       } finally { camera.position.copy(body.at); camera.quaternion.copy(body.turn); camera.updateMatrixWorld(); body = null; }
     };
@@ -42,14 +42,22 @@
       const back = apart / Math.min(-left, right, -low, high), near = 0.8; both.matrixWorld.copy(camera.matrixWorld).multiply(flat.makeTranslation(0, 0, back)); both.matrixWorldInverse.copy(both.matrixWorld).invert();
       both.projectionMatrix.makePerspective(left * near, right * near, high * near, low * near, near, 5000);
     }
+    // The body follows the head over the ground. `apart` is how far the head has gone where the body could not, through a wall say; it is kept in the island's own directions, so no turn swings it.
+    function follow() {
+      lean.copy(head.at).sub(was); was.copy(head.at); lean.y = 0; if (lean.length() > 0.5) return; // no one moves so fast: the headset has found its place again
+      apart.add(lean.multiplyScalar(METER * api.size).applyQuaternion(level.setFromAxisAngle(UPWARD, facing.y - home.yaw)));
+      const p = camera.position, x = p.x, z = p.z;
+      if (walking) footing.go(p, foot.y, apart.x, apart.z, false); else { p.x += apart.x; p.z += apart.z; if (flying) goRound(p); }
+      apart.x -= p.x - x; apart.z -= p.z - z;
+    }
     function onFrame(now, frame) {
       const { session } = api; if (!session) return;
       session.requestAnimationFrame(onFrame);
       const layer = session.renderState.baseLayer, pose = frame.getViewerPose(space);
       if (pose) {
         const { position: p, orientation: q } = pose.transform; head.at.set(p.x, p.y, p.z); head.turn.set(q.x, q.y, q.z, q.w); inHead.compose(head.at, head.turn, full).invert();
-        if (!home || home.rough && !pose.emulatedPosition) home = { at: head.at.clone(), yaw: yawOf(head.turn), rough: pose.emulatedPosition }; // the first sure word of where we are
-        api.yaw = yawOf(head.turn) - home.yaw;
+        if (!home || home.rough && !pose.emulatedPosition) { home = { high: head.at.y, yaw: yawOf(head.turn), rough: pose.emulatedPosition }; apart.set(0, 0, 0); was.copy(head.at); } // the first sure word of where we are
+        api.yaw = yawOf(head.turn) - home.yaw; follow();
       }
       if (pose) seen = pose.views.map((v, k) => {
         v.requestViewportScale?.(api.scale.ratio); const box = layer.getViewport(v), { position: at, orientation: q } = v.transform, eye = seen[k] ?? { view: still(), from: new THREE.Matrix4(), turn: new THREE.Quaternion() };

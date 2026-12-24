@@ -2,7 +2,7 @@
 
 Shows the island in a VR headset through the browser's WebXR. Made with the Valve Index in mind: its outward-turned lenses, its refresh rates (80 to 144 Hz) and its controllers.
 
-Your head is tracked: turn, lean and crouch, and the view follows. Flying and walking go toward wherever you look. The view always stays level, whatever the drone does. The controllers' positions are not used yet, only their buttons and sticks. A view that moves without you can make you queasy: start on foot, and keep stick turns short.
+Your head is tracked: turn, lean and crouch, and the view follows. Flying and walking go toward wherever you look. Stepping or leaning takes your body along, so the stick always turns you about your own head. If you lean through something solid, the view goes with you and your body waits outside. The view always stays level, whatever the drone does. The controllers' positions are not used yet, only their buttons and sticks. A view that moves without you can make you queasy: start on foot, and keep stick turns short.
 
 **Your size.** At 100% the island is at its true scale, five units to the metre, and you are 1.62 m tall to the eyes. That felt too big, so it starts at 70%: eyes closer together and nearer the ground, so everything stands about 1.4 times larger round you. Change it with the bumpers, with A and B on the left Index controller, or with "Your size in the headset" under Controls. It is remembered.
 

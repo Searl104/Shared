@@ -61,13 +61,14 @@ const $ = id => document.getElementById(id), FULL = Math.PI * 2, DAY = 2160; // 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a); return a.map(x => x / l); }, sum = (...p) => [0, 1, 2].map(k => p.reduce((s, [v, w]) => s + v[k] * w, 0)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const rise = unit([0.718, 0, 0.696]), side = [-rise[2], 0, rise[0]], TOP = Math.sqrt(1 - 0.36 * 0.36), across = sum([side, 0.36], [[0, 1, 0], TOP]), pole = unit(cross(rise, across));
 const along = (t, off = 0) => unit(sum([rise, Math.cos(t) * Math.cos(off)], [across, Math.sin(t) * Math.cos(off)], [pole, Math.sin(off)]));
-const NOON = 0.215, SUNWIDE = 0.0245, LESSER = [6, 5 + NOON, 0.34, 0.6, 0.13, 0.034], GREATER = [12, 7 + NOON, 0.15, 0, 0.07, 0.080];
+const NOON = 0.215, SUNWIDE = 0.0245, LESSER = [6, 5 + NOON, 0.26, 0.9, 0.13, 0.034], GREATER = [12, 7 + NOON, 0.50, 0, 0.07, 0.080];
 function wander([month, meets, tilt, wheel, oval, size], day) {
   const mean = (day - meets) / month * FULL, behind = mean - 2 * oval * Math.sin(mean), swell = (1 - oval * Math.cos(mean)) / (1 - oval * oval);
-  const round = day * FULL - behind, off = 0.40 * Math.sin(behind) + tilt * Math.sin(behind + wheel * (1 - Math.cos((day - meets) / 12 * FULL)));
-  return { at: along(round, off), round, off, behind: ((behind % FULL) + FULL) % FULL, size: size * swell, swell };
+  const sway = wheel * (1 - Math.cos((day - meets) / 12 * FULL)), gone = behind + sway, round = day * FULL + sway - Math.atan2(Math.cos(tilt) * Math.sin(gone), Math.cos(gone)), off = Math.asin(Math.sin(tilt) * Math.sin(gone));
+  return { at: along(round, off), round, square: cross(along(day * FULL + sway), along(day * FULL + sway - Math.PI / 2, tilt)), // square: what its round turns about
+    behind: ((behind % FULL) + FULL) % FULL, size: size * swell, swell };
 }
-const EVENTS = [[1.60, 1.92, 'The Twin Lanterns', 'Both moons are nearly full and share the night.'], [2.80, 2.99, 'The Meeting', 'The two moons draw closest, high overhead.'], [5.16, 5.27, 'The Crown', 'The lesser moon crosses the sun, and the light blazes around it.'],
+const EVENTS = [[1.60, 1.92, 'The Twin Lanterns', 'Both moons are nearly full and share the night.'], [2.80, 2.99, 'The Meeting', 'The two moons draw together, side by side high overhead.'], [5.16, 5.27, 'The Crown', 'The lesser moon crosses the sun, and the light blazes around it.'],
   [5.62, 5.90, 'The Starwatch', 'The darkest night. For most of it there is no moon at all.'], [7.12, 7.31, 'The Long Shadow', 'The greater moon covers the sun, and stars come out at midday.'], [7.62, 7.93, 'The Lesser’s Reign', 'The lesser moon has the night to itself.']];
 
 /* ---- the clock ---- */
@@ -119,7 +120,7 @@ function draw() {
   const lit = g => (1 - Math.cos(g)) / 2, up = [small, great].filter(m => m.at[1] > 0).length, on = EVENTS.find(([a, b]) => day >= a && day <= b);
   put($('says'), on ? `${on[2]}. ${on[3]}` : h > 0 ? (up === 2 ? 'Both moons are up with the sun.' : up ? 'One moon is up with the sun.' : 'The sun has the sky to itself.') : up === 2 ? 'Both moons are in the night sky.' : up ? `Only the ${small.at[1] > 0 ? 'lesser' : 'greater'} moon is up tonight.` : 'No moon is up. Only stars.');
   put(rows[0], hidden ? `${high(sun)}, eclipsed` : high(sun)); put(rows[1], `${high(small.at)}, ${phase(lit(g0), small.behind < Math.PI)}`); put(rows[2], `${high(great.at)}, ${phase(lit(g1), great.behind < Math.PI)}`);
-  if (stand) stand.set({ day, bodies: [{ at: sun, round: day * FULL, off: 0 }, small, great], eclipse: h > 0 ? Math.max(1 - ramp(small.size + SUNWIDE, small.size + 0.10, g0), 1 - ramp(great.size + SUNWIDE, great.size + 0.10, g1)) * 0.9 : 0, glows: EVENTS.map(([a, b]) => ramp(a - 0.6, a, day) * (1 - ramp(b, b + 0.08, day))) });
+  if (stand) stand.set({ day, bodies: [{ at: sun, round: day * FULL, off: 0, square: pole }, small, great], eclipse: h > 0 ? Math.max(1 - ramp(small.size + SUNWIDE, small.size + 0.10, g0), 1 - ramp(great.size + SUNWIDE, great.size + 0.10, g1)) * 0.9 : 0, glows: EVENTS.map(([a, b]) => ramp(a - 0.6, a, day) * (1 - ramp(b, b + 0.08, day))) });
   const now = live(), wait = EVENTS.map(([a, b]) => now >= a && now <= b ? 0 : wrap(a - now)), next = wait.indexOf(Math.min(...wait));
   keys.forEach(({ k, s }, i) => { k.className = !wait[i] ? 'next now' : i === next ? 'next' : ''; put(s, wait[i] ? `day ${Math.floor(EVENTS[i][0]) + 1}, in ${span(wait[i] * DAY)}` : 'now'); });
   put($('off'), peek ? `${peek.toFixed(1)} days, ${span(peek * DAY)}` : ''); $('back').hidden = !peek;

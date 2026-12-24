@@ -1,5 +1,6 @@
 /* The orrery: the island in the middle, and the sun and moons carried round it on brass arms, each where it truly stands in the sky.
-   Every arm is half a hoop hung between the two ends of the sky's pole. It turns with the day, and its light slides along it as the path climbs or sinks.
+   Each keeps to its own hoop, a true round with the island at its middle; the moons' hoops are tilted to the sun's, and all of them turn with the day.
+   Every arm is half a hoop hung between the two ends of the sky's pole, and its light slides along it as the round climbs or sinks.
    The flat ring is the horizon, and the twelve-day calendar is written on it. What stands above the ring is up. */
 export function orrery(THREE, canvas, { rise, across, pole, events }) {
   const V = a => new THREE.Vector3(...a), RISE = V(rise), ACROSS = V(across), POLE = V(pole), UP = V([0, 1, 0]), FULL = Math.PI * 2;
@@ -57,10 +58,10 @@ export function orrery(THREE, canvas, { rise, across, pole, events }) {
     fragmentShader: `varying vec3 vN, vP; uniform vec3 uSun, uLit, uDark;
       void main() { float sea = 0.0; vec3 q = vP * 2.1; for (int i = 0; i < 3; i++) { sea += sin(q.x + 1.7 * sin(q.y * 1.3)) * sin(q.y * 1.1 + q.z) * (i == 0 ? 0.5 : 0.25); q = q.zxy * 2.1 + 1.3; }
       float day = smoothstep(-0.05, 0.30, dot(normalize(vN), uSun)); gl_FragColor = vec4(mix(uDark, uLit * (0.86 - 0.24 * smoothstep(0.0, 0.5, sea)), day), 1.0); \n#include <colorspace_fragment>\n }` });
-  const body = (R, r, color, material, title) => { const path = new THREE.Mesh(new THREE.TorusGeometry(1, 0.0035, 6, 160), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false })); path.quaternion.setFromUnitVectors(V([0, 0, 1]), POLE); scene.add(path);
+  const body = (R, r, color, material, title) => { const path = new THREE.Mesh(new THREE.TorusGeometry(R, 0.028, 8, 160), new THREE.MeshStandardMaterial({ color, metalness: 0.9, roughness: 0.4, emissive: color, emissiveIntensity: 0.12 })); scene.add(path);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); label.renderOrder = 5; scene.add(label);
     for (const end of [1, -1]) put(new THREE.SphereGeometry(0.085, 12, 10), brass).position.copy(POLE).multiplyScalar(R * end);
-    return { R, r, path, label, title, arm: put(new THREE.TorusGeometry(R, 0.032, 8, 80, Math.PI), brass), ball: put(new THREE.SphereGeometry(r, 36, 24), material), collar: put(new THREE.TorusGeometry(r * 1.02, 0.03, 8, 40), brass) }; };
+    return { R, r, path, label, title, arm: put(new THREE.TorusGeometry(R, 0.022, 8, 80, Math.PI), old), ball: put(new THREE.SphereGeometry(r, 36, 24), material), collar: put(new THREE.TorusGeometry(r * 1.02, 0.03, 8, 40), brass) }; };
   const sun = body(4.75, 0.50, '#ffe08a', new THREE.MeshBasicMaterial({ color: '#ffdf86', toneMapped: false }), 'Sun'), great = body(3.62, 0.40, '#e3e9f7', moonFace('#eef1fa', '#39435c'), 'Greater'), less = body(2.5, 0.25, '#e2a392', moonFace('#efab95', '#55373d'), 'Lesser');
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(3.1); scene.add(glow);
   function names() { for (const b of [sun, great, less]) { const c = document.createElement('canvas'); c.width = 256; c.height = 72; const g = c.getContext('2d'); g.font = "700 46px 'Alegreya Sans', system-ui, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = '#0a1f22c0'; g.strokeText(b.title, 128, 36); g.fillStyle = '#f1f5ee'; g.fillText(b.title, 128, 36); b.label.material.map?.dispose(); b.label.material.map = new THREE.CanvasTexture(c); b.label.material.map.colorSpace = THREE.SRGBColorSpace; b.label.material.needsUpdate = true; b.label.scale.set(2.2, 0.62, 1); } }
@@ -87,9 +88,9 @@ export function orrery(THREE, canvas, { rise, across, pole, events }) {
   const S1 = V([0, 0, 0]), e = V([0, 0, 0]), ramp = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   // Each body: how far round it has gone (from sunrise), and how far off the sun's own round.
   function set({ day: now, bodies, eclipse, glows }) {
-    [sun, less, great].forEach((b, k) => { const { round, off, at } = bodies[k];
-      e.copy(RISE).multiplyScalar(Math.cos(round)).addScaledVector(ACROSS, Math.sin(round)); b.arm.quaternion.setFromRotationMatrix(frame(POLE, e)); b.collar.position.copy(b.ball.position.set(...at).multiplyScalar(b.R)); b.collar.quaternion.setFromUnitVectors(V([0, 0, 1]), e.copy(b.ball.position).normalize().multiplyScalar(-Math.sin(off)).add(POLE).normalize());
-      b.path.position.copy(POLE).multiplyScalar(Math.sin(off) * b.R); b.path.scale.setScalar(Math.cos(off) * b.R); b.label.position.copy(b.ball.position); b.label.center.set(0.5, 0.5 + (b.r + 0.42) / 0.62); if (!k) S1.set(...at); });
+    [sun, less, great].forEach((b, k) => { const { round, at, square } = bodies[k];
+      e.copy(RISE).multiplyScalar(Math.cos(round)).addScaledVector(ACROSS, Math.sin(round)); b.arm.quaternion.setFromRotationMatrix(frame(POLE, e)); b.collar.position.copy(b.ball.position.set(...at).multiplyScalar(b.R)); b.collar.quaternion.setFromUnitVectors(V([0, 0, 1]), e.set(...square).normalize());
+      b.path.quaternion.copy(b.collar.quaternion); b.label.position.copy(b.ball.position); b.label.center.set(0.5, 0.5 + (b.r + 0.42) / 0.62); if (!k) S1.set(...at); });
     glow.position.copy(sun.ball.position); less.ball.material.uniforms.uSun.value.copy(S1); great.ball.material.uniforms.uSun.value.copy(S1);
     day.position.copy(S1).multiplyScalar(20); const light = ramp(-0.12, 0.12, S1.y); day.intensity = 2.8 * light * (eclipse ? 0.3 : 1); lamp.intensity = 0.55 + 0.35 * light; scene.environmentIntensity = 0.62 + 0.38 * light;
     stars.material.opacity = 0.16 + 0.74 * (1 - light * (eclipse ? 0.4 : 1)); stars.quaternion.setFromAxisAngle(POLE, now * FULL);

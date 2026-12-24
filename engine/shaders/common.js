@@ -134,6 +134,13 @@ const SKY = /* glsl */`
     float rays = drawn(w * 3.1 + 60.0, 997.0) * 0.6 + drawn(w * 9.0 + 30.0 + r * 0.05, 997.0) * 0.4, waist = mix(0.75, 1.25, w.x * w.x);
     return vec3(0.96, 0.97, 1.0) * (exp(-(r - 1.0) * 1.4) * 0.9 + exp(-(r - 1.0) * 0.36 / waist) * (0.15 + 0.95 * rays * rays));
   }
+  // The sun's halo: a soft bloom, and far out the ring that ice in the high air makes, 22 degrees from it, red within and pale without.
+  vec3 halo(float s) {
+    if (s < 0.84) return vec3(0.0);
+    float off = degrees(acos(min(s, 1.0)));
+    vec3 past = off - vec3(21.7, 21.9, 22.1), ring = smoothstep(-0.55, 0.45, past) * exp(-max(past, 0.0) * 0.42);
+    return (ring * vec3(0.30, 0.27, 0.24) + vec3(1.0, 0.80, 0.52) * (exp(-off * 0.42) * 0.42 + exp(-off * 0.13) * 0.07)) * uHour.x * (1.0 - uShadow.x) * smoothstep(-0.05, 0.05, uSunNow.y);
+  }
   vec3 skyOver(vec3 d, float soft, float disc) {
     float s0 = max(dot(d, seen()), 0.0), rise = d.y, px = length(fwidth(d)) * 0.6; vec3 way0 = d;
     vec3 dip = vec3(0.0, max(cameraPosition.y, 0.0) / ${REACH}.0, 0.0), mL = normalize(uLesser - dip), mG = normalize(uGreater - dip); vec4 less = vec4(0.0), great = vec4(0.0); float moons = disc;
@@ -177,6 +184,7 @@ const SKY = /* glsl */`
     sky *= uAmb;
     sky += vec3(0.62, 0.31, 0.13) * exp(-max(rise, 0.0) * 8.0) * pow(uShadow.x, 5.0) * 0.42; // in the shadow it is dusk all round the horizon
     if (moons > 0.5) { // what shines by itself, seen where nothing hangs before it
+      sky += halo(s0) * mix(0.55, 1.0, through) * (1.0 - max(less.a, great.a)) * smoothstep(-0.01, 0.06, rise);
       float dark = 1.0 - uHour.x, up = smoothstep(-0.02, 0.05, rise), hides = max(less.a, great.a);
       vec3 air = exp(-vec3(0.045, 0.095, 0.190) * min(1.0 / (max(rise, 0.0) + 0.075), 12.0));  // low down, much air: they rise amber and pale as they climb
       if (dark > 0.02 && soft < 1.0) sky += stars(way0) * dark * dark * through * (1.0 - hides) * smoothstep(0.02, 0.25, rise);

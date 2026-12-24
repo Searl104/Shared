@@ -61,3 +61,28 @@
     }`,
     { transparent: true, depthWrite: false })), 4);
 
+  // The rainbow: a band round the point straight across from the sun, 42 degrees out from wherever we stand, and a fainter one, turned about, at 51. It hangs in the rain, so near things stand before it.
+  { const ROUND = 160, OUT = [32, 38, 44, 50, 56], spin = [], faces = [];
+    for (let i = 0; i <= ROUND; i++) for (const off of OUT) spin.push(i / ROUND * Math.PI * 2, off, 0);
+    for (let i = 0; i < ROUND; i++) for (let k = 0; k < OUT.length - 1; k++) { const a = i * OUT.length + k, b = a + OUT.length; faces.push(a, b, a + 1, a + 1, b, b + 1); }
+    const bow = new THREE.BufferGeometry(); bow.setAttribute('position', new THREE.Float32BufferAttribute(spin, 3)); bow.setIndex(faces);
+    add(scene, new THREE.Mesh(bow, material(`
+    uniform vec3 uSunNow;
+    varying vec3 vWay;
+    void main() {
+      vec3 u = normalize(cross(uSunNow, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)), v = cross(u, uSunNow); float off = radians(position.y);
+      vWay = -uSunNow * cos(off) + (u * cos(position.x) + v * sin(position.x)) * sin(off);
+      gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + vWay * 420.0, 1.0);
+    }`, `
+    precision highp float;
+    varying vec3 vWay;
+    ${LIGHT}
+    uniform vec2 uShadow;
+    vec3 band(float t) { vec3 q = (t - vec3(0.84, 0.54, 0.26)) / vec3(0.24, 0.21, 0.20); vec3 c = exp(-q * q); c.r += 0.34 * exp(-pow((t - 0.04) / 0.14, 2.0)); return c; } // violet at 0, red at 1
+    void main() {
+      vec3 d = normalize(vWay); float off = degrees(acos(clamp(-dot(d, uSunNow), -1.0, 1.0)));
+      vec3 c = band((off - 39.9) / 2.7) + band((54.2 - off) / 3.9) * 0.30 + vec3(0.10) * smoothstep(33.0, 40.0, off) * (1.0 - smoothstep(40.5, 42.0, off)); // and the sky is paler inside it
+      float shower = 0.80 + 0.20 * sin(atan(d.z, d.x) * 5.0 + uMist.y) , sun = uHour.x * (1.0 - uShadow.x) * smoothstep(0.0, 0.05, uSunNow.y);
+      gl_FragColor = vec4(c * mix(vec3(1.0), vec3(1.0, 0.80, 0.62), uHour.y) * 0.46 * shower * sun * smoothstep(-0.16, 0.03, d.y), 1.0);
+    }`,
+    { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor })), 4); }

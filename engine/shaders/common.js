@@ -188,7 +188,7 @@ const SKY = /* glsl */`
       float dark = 1.0 - uHour.x, up = smoothstep(-0.02, 0.05, rise), hides = max(less.a, great.a);
       vec3 air = exp(-vec3(0.045, 0.095, 0.190) * min(1.0 / (max(rise, 0.0) + 0.075), 12.0));  // low down, much air: they rise amber and pale as they climb
       if (dark > 0.02 && soft < 1.0) sky += stars(way0) * dark * dark * through * (1.0 - hides) * smoothstep(0.02, 0.25, rise);
-      vec3 shine = less.rgb * (1.0 - great.a) + great.rgb;                                      // the greater passes before the lesser
+      vec3 shine = less.rgb + great.rgb * (1.0 - less.a);                                      // the lesser is nearer, and passes before the greater
       sky += shine * air * through * up * mix(0.98, 0.30, uHour.x);
       if (uShadow.x > 0.5 && s0 > 0.9) sky += corona(way0, seen()) * smoothstep(0.86, 1.0, uShadow.x) * through * (1.0 - hides);
       float veiled = clamp(cloud.a * (0.30 + 0.90 * cloud.r) + 0.30 * exp(-rise * 7.0), 0.0, 1.0); // cloud and mist take up their light

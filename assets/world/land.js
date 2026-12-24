@@ -1,6 +1,6 @@
 /* What comes round every twelve days, in days: when its sign on the ring wakes, when it begins and when it ends.
    In order: the Twin Lanterns, the Meeting, the Crown, the Starwatch, the Long Shadow, the Lesser's Reign. */
-const COMING = [[1, 1.60, 1.92], [2, 2.80, 2.99], [5, 5.16, 5.27], [5.36, 5.62, 5.90], [7, 7.12, 7.31], [7.42, 7.62, 7.93]], AWAY = 0.08, STAND = 0.25, CLIMB = 0.08; // how long a sign takes to die down after; how long its column stands at full height, and how long it takes to climb or sink
+const COMING = [[1, 1.577, 1.635], [4, 4.369, 4.432], [4.50, 4.675, 4.91], [7, 7.17, 7.231], [7.42, 7.51, 7.908], [10, 10.369, 10.432]], AWAY = 0.08, STAND = 0.25, CLIMB = 0.08; // how long a sign takes to die down after; how long its column stands at full height, and how long it takes to climb or sink
 /* Where the six rise, a hollow is kept clear for each: no stones in it, and the sand scooped away. Part of the land, like HEAPS: if those columns are moved, move these too. */
 const WELLS = [[-54.9, -345.4], [203.2, -159.4], [274.2, 179.6], [-54.9, 284.6], [-221.2, 85.6], [-235, -114.4]], WELL = { wide: 13, deep: 1.7, clear: 12.9 };
 function wellAt(x, z) { // 0 on open ground to 1 in the bottom of one

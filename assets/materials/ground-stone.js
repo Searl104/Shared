@@ -196,6 +196,7 @@ const stoneFragment = /* glsl */`
   float hoop(vec2 q, float r) { return abs(length(q) - r) - 0.062; }
   float stroke_(vec2 q, vec2 a, vec2 b) { vec2 p = q - a, l = b - a; return length(p - l * clamp(dot(p, l) / dot(l, l), 0.0, 1.0)) - 0.062; }
   float sign_(int k, vec2 q) {
+    k = k == 0 ? 1 : k == 1 || k == 5 ? 2 : k == 4 ? 5 : k + 1; // round the ring: the Meeting, the First Crown, the Starwatch, the Long Shadow, the Lesser's Reign, the Second Crown
     if (k == 0) return hoop(vec2(abs(q.x) - 0.47, q.y), 0.36);                                                          // the Twin Lanterns: two moons abreast
     if (k == 1) return min(hoop(q + vec2(0.20, 0.10), 0.56), hoop(q - vec2(0.47, 0.36), 0.32));                         // the Meeting: the lesser overtakes the greater
     if (k == 2) { float a = atan(q.y, q.x), n = 0.7854; a = mod(a + n * 0.5, n) - n * 0.5; return min(length(q) - 0.36, stroke_(length(q) * vec2(cos(a), sin(a)), vec2(0.58, 0.0), vec2(0.86, 0.0))); } // the Crown

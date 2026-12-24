@@ -1,7 +1,6 @@
-/* The orrery: the island in the middle, and the sun and moons carried round it on brass arms, each where it truly stands in the sky.
-   Each keeps to its own hoop, a true round with the island at its middle; the moons' hoops are tilted to the sun's, and all of them turn with the day.
-   Every arm is half a hoop hung between the two ends of the sky's pole, and its light slides along it as the round climbs or sinks.
-   The flat ring is the horizon, and the twelve-day calendar is written on it. What stands above the ring is up. */
+/* The orrery: the island in the middle, and the sun and moons running round it, each on a fixed hoop of its own: a true circle with the island at its centre.
+   The moons' hoops are tilted to the sun's, and cross it where they eclipse it. Two pins hold each hoop to the flat ring.
+   That ring is the horizon, and the twelve-day calendar is written on it. What stands above the ring is up. */
 export function orrery(THREE, canvas, { rise, across, pole, events }) {
   const V = a => new THREE.Vector3(...a), RISE = V(rise), ACROSS = V(across), POLE = V(pole), UP = V([0, 1, 0]), FULL = Math.PI * 2;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(28, 1, 1, 120);
@@ -20,11 +19,10 @@ export function orrery(THREE, canvas, { rise, across, pole, events }) {
   const half = (R, r, x, y, material) => { const mesh = put(new THREE.TorusGeometry(R, r, 10, 72, Math.PI), material); mesh.quaternion.setFromRotationMatrix(frame(x, y)); return mesh; };
 
   // The stand: two cradles under the horizon ring, a stem, and a foot of basalt columns.
-  const RIM = 5.62; half(RIM, 0.075, POLE, ACROSS.clone().negate(), old); half(RIM, 0.075, RISE, UP.clone().negate(), old);
+  const RIM = 5.62; half(RIM, 0.075, V([-RISE.z, 0, RISE.x]), UP.clone().negate(), old); half(RIM, 0.075, RISE, UP.clone().negate(), old);
   rod(V([0, -RIM, 0]), V([0, -6.5, 0]), 0.16, old); put(new THREE.SphereGeometry(0.27, 20, 14), brass).position.y = -RIM;
   for (let k = 0; k < 7; k++) { const a = k * FULL / 6 + 0.2, tall = k === 6 ? 0.95 : 0.42 + (k * 0.37 % 1) * 0.36, column = put(new THREE.CylinderGeometry(0.60, 0.62, tall, 6), stone); column.position.set(k === 6 ? 0 : Math.cos(a) * 1.06, -7.2 + tall / 2, k === 6 ? 0 : Math.sin(a) * 1.06); column.rotation.y = -0.2 + Math.PI / 6; }
-  rod(POLE.clone().multiplyScalar(0.25), POLE.clone().multiplyScalar(RIM), 0.05, brass); rod(POLE.clone().multiplyScalar(-2.3), POLE.clone().multiplyScalar(-RIM), 0.05, brass); // the pole: one end holds the island, both hold the arms
-  for (const end of [1, -1]) put(new THREE.SphereGeometry(0.15, 16, 12), brass).position.copy(POLE).multiplyScalar(RIM * end);
+  rod(V([0, -RIM, 0]), V([0, -0.9, 0]), 0.07, brass); // and a slim post for the island
 
   // The horizon ring, engraved.
   const IN = 5.48, OUT = 6.6, S = 2048, page = document.createElement('canvas'); page.width = page.height = S; const angle = d => Math.atan2(RISE.z, RISE.x) + d / 12 * FULL, engraving = new THREE.CanvasTexture(page); engraving.colorSpace = THREE.SRGBColorSpace; engraving.anisotropy = 8;
@@ -60,8 +58,7 @@ export function orrery(THREE, canvas, { rise, across, pole, events }) {
       float day = smoothstep(-0.05, 0.30, dot(normalize(vN), uSun)); gl_FragColor = vec4(mix(uDark, uLit * (0.86 - 0.24 * smoothstep(0.0, 0.5, sea)), day), 1.0); \n#include <colorspace_fragment>\n }` });
   const body = (R, r, color, material, title) => { const path = new THREE.Mesh(new THREE.TorusGeometry(R, 0.028, 8, 160), new THREE.MeshStandardMaterial({ color, metalness: 0.9, roughness: 0.4, emissive: color, emissiveIntensity: 0.12 })); scene.add(path);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); label.renderOrder = 5; scene.add(label);
-    for (const end of [1, -1]) put(new THREE.SphereGeometry(0.085, 12, 10), brass).position.copy(POLE).multiplyScalar(R * end);
-    return { R, r, path, label, title, arm: put(new THREE.TorusGeometry(R, 0.022, 8, 80, Math.PI), old), ball: put(new THREE.SphereGeometry(r, 36, 24), material), collar: put(new THREE.TorusGeometry(r * 1.02, 0.03, 8, 40), brass) }; };
+    return { R, r, path, label, title, ball: put(new THREE.SphereGeometry(r, 36, 24), material), collar: put(new THREE.TorusGeometry(r * 1.02, 0.03, 8, 40), brass) }; };
   const sun = body(4.75, 0.50, '#ffe08a', new THREE.MeshBasicMaterial({ color: '#ffdf86', toneMapped: false }), 'Sun'), great = body(3.62, 0.40, '#e3e9f7', moonFace('#eef1fa', '#39435c'), 'Greater'), less = body(2.5, 0.25, '#e2a392', moonFace('#efab95', '#55373d'), 'Lesser');
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(3.1); scene.add(glow);
   function names() { for (const b of [sun, great, less]) { const c = document.createElement('canvas'); c.width = 256; c.height = 72; const g = c.getContext('2d'); g.font = "700 46px 'Alegreya Sans', system-ui, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = '#0a1f22c0'; g.strokeText(b.title, 128, 36); g.fillStyle = '#f1f5ee'; g.fillText(b.title, 128, 36); b.label.material.map?.dispose(); b.label.material.map = new THREE.CanvasTexture(c); b.label.material.map.colorSpace = THREE.SRGBColorSpace; b.label.material.needsUpdate = true; b.label.scale.set(2.2, 0.62, 1); } }
@@ -86,11 +83,11 @@ export function orrery(THREE, canvas, { rise, across, pole, events }) {
   canvas.addEventListener('webglcontextrestored', show); new ResizeObserver(size).observe(canvas);
 
   const S1 = V([0, 0, 0]), e = V([0, 0, 0]), ramp = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-  // Each body: how far round it has gone (from sunrise), and how far off the sun's own round.
   function set({ day: now, bodies, eclipse, glows }) {
-    [sun, less, great].forEach((b, k) => { const { round, at, square } = bodies[k];
-      e.copy(RISE).multiplyScalar(Math.cos(round)).addScaledVector(ACROSS, Math.sin(round)); b.arm.quaternion.setFromRotationMatrix(frame(POLE, e)); b.collar.position.copy(b.ball.position.set(...at).multiplyScalar(b.R)); b.collar.quaternion.setFromUnitVectors(V([0, 0, 1]), e.set(...square).normalize());
-      b.path.quaternion.copy(b.collar.quaternion); b.label.position.copy(b.ball.position); b.label.center.set(0.5, 0.5 + (b.r + 0.42) / 0.62); if (!k) S1.set(...at); });
+    [sun, less, great].forEach((b, k) => { const { at, square } = bodies[k];
+      b.ball.position.set(...at).multiplyScalar(b.R); b.collar.position.copy(b.ball.position); b.label.position.copy(b.ball.position); b.label.center.set(0.5, 0.5 + (b.r + 0.42) / 0.62); if (!k) S1.set(...at);
+      if (b.hung) return; b.hung = true; e.set(...square).normalize(); b.path.quaternion.setFromUnitVectors(V([0, 0, 1]), e); b.collar.quaternion.copy(b.path.quaternion); // the hoops never move
+      e.cross(UP).normalize(); for (const end of [1, -1]) { rod(e.clone().multiplyScalar(end * b.R), e.clone().multiplyScalar(end * IN), 0.03, brass); put(new THREE.SphereGeometry(0.075, 12, 10), brass).position.copy(e).multiplyScalar(end * b.R); } });
     glow.position.copy(sun.ball.position); less.ball.material.uniforms.uSun.value.copy(S1); great.ball.material.uniforms.uSun.value.copy(S1);
     day.position.copy(S1).multiplyScalar(20); const light = ramp(-0.12, 0.12, S1.y); day.intensity = 2.8 * light * (eclipse ? 0.3 : 1); lamp.intensity = 0.55 + 0.35 * light; scene.environmentIntensity = 0.62 + 0.38 * light;
     stars.material.opacity = 0.16 + 0.74 * (1 - light * (eclipse ? 0.4 : 1)); stars.quaternion.setFromAxisAngle(POLE, now * FULL);

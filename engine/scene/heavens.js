@@ -1,7 +1,8 @@
-  /* The heavens. The sun climbs from where it was first painted, crosses, and sets opposite; the lesser moon comes after it, and then the greater.
-     All of it turns about one pole. Each moon keeps to a flat round with the island at its middle, tilted to the sun's. They drift back against the stars along it, so each night they rise later, wax to full and wane to nothing:
-     the lesser in 6 days, the greater in 12, so the whole pattern comes round again every 12 days. Their paths climb high and sink low by turns, and they swing nearer and farther as they go.
-     Once in each pattern either moon passes before the sun near midday: the lesser on the sixth day, the greater on the eighth. `days` counts the dawns.
+  /* The heavens. The sun climbs from where it was first painted, crosses, and sets opposite, and two moons run round with it: the lesser and the greater.
+     The sun and the stars turn about one pole. Each moon keeps to a round of its own: a true circle with the island at its middle, tilted to the sun's, that never shifts. They run a little faster than the sun,
+     so each gains on it, meets it, and passes: the lesser every 6 days, the greater every 12, and the whole pattern comes round again every 12 days.
+     Their rounds cross the sun's just where they catch it, so each such meeting is an eclipse: the lesser's on the fifth day and the eleventh, the greater's on the eighth. On the second night the lesser crosses the greater's face.
+     `days` counts the dawns.
      `turn` is how far round the day has gone, in radians: 0 as the sun comes up. Time creeps while we are about, and when we stand still in the middle of the stone ring it runs: a day and a night in ten seconds.
      One light at a time casts the shadows: the sun, then whichever moon is highest in rank above the sea. Each fades out before the next takes over. */
   const heaven = (() => {
@@ -10,13 +11,12 @@
     const ramp = (a, b, x) => { x = Math.min(Math.max((x - a) / (b - a), 0), 1); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a.map((x, k) => x + (b[k] - x) * t);
     const across = V().copy(side).multiplyScalar(0.36).addScaledVector(sunEye.up, Math.sqrt(1 - 0.36 * 0.36)), pole = u.uPole.value.crossVectors(rise, across).normalize(), a = V(), b = V();
     const along = (out, t, off = 0) => out.copy(rise).multiplyScalar(Math.cos(t) * Math.cos(off)).addScaledVector(across, Math.sin(t) * Math.cos(off)).addScaledVector(pole, Math.sin(off)).normalize();
-    // month in days, when it stands before the sun (in days, a little before noon), how steeply its round is tilted to the sun's, how far the crossing of the two sways away and back over the pattern (so only one new moon in it eclipses), how far out of true its round is, and its size
-    const NOON = 0.215, SUNWIDE = 0.0245, LESSER = [6, 5 + NOON, 0.26, 0.9, 0.13, 0.034], GREATER = [12, 7 + NOON, 0.50, 0, 0.07, 0.080];
-    const wander = (out, [month, meets, tilt, wheel, oval, size], day) => {
-      const mean = (day - meets) / month * FULL, behind = mean - 2 * oval * Math.sin(mean), swell = (1 - oval * Math.cos(mean)) / (1 - oval * oval); // it is at its farthest, and slowest, as it meets the sun
-      const sway = wheel * (1 - Math.cos((day - meets) / 12 * FULL)), gone = behind + sway; // how far along its own round it is, from where that crosses the sun's
-      along(out, api.turn + sway - Math.atan2(Math.cos(tilt) * Math.sin(gone), Math.cos(gone)), Math.asin(Math.sin(tilt) * Math.sin(gone)));
-      return size * swell * (1 + 0.16 * Math.exp(-Math.max(out.y, 0) * 6)); // and they look larger low over the sea
+    // days between its meetings with the sun, when it meets it (in days), how steeply its round is tilted to the sun's, and its size
+    const SUNWIDE = 0.0245, LESSER = [6, 4.40, 0.20, 0.030], GREATER = [12, 7.20, 0.50, 0.075];
+    const wander = (out, [month, meets, tilt, size], day) => {
+      const gone = (day - meets) * (1 + 1 / month) * FULL; // how far along its own round it is, from where that crosses the sun's
+      along(a, meets * FULL); along(b, meets * FULL + Math.PI / 2, tilt); out.copy(a).multiplyScalar(Math.cos(gone)).addScaledVector(b, Math.sin(gone)).normalize();
+      return size * (1 + 0.16 * Math.exp(-Math.max(out.y, 0) * 6)); // and they look larger low over the sea
     };
     const covered = (gap, R) => { // how much of the sun a moon this wide hides, this far off its middle
       const r = SUNWIDE; if (gap >= R + r) return 0; if (gap <= Math.abs(R - r)) return Math.min(R * R / (r * r), 1);

@@ -21,14 +21,14 @@ if(mode==='drip'||mode==='phone'){
 
 
  console.log(await p.evaluate(()=>{const s=T.builds.stones.find(s=>s.shape==='book');T.standing.length=0;return JSON.stringify([s.box.min,s.box.max,s.geo.attributes.position.count/3])}));
- console.log(await p.evaluate(()=>{const h=T.heaven,B=T.builds,c=T.camera,o=[],names=['Lanterns','Meeting','Crown','Starwatch','Shadow','Reign'],r=()=>B.stones.filter(s=>s.id==='risers');
+ console.log(await p.evaluate(()=>{const h=T.heaven,B=T.builds,c=T.camera,o=[],names=['Meeting','First Crown','Starwatch','Shadow','Reign','Second Crown'],r=()=>B.stones.filter(s=>s.id==='risers');
   let was=[0,0,0,0,0,0],bad=0,most=0;c.position.set(-54,12,250);
   for(let k=0;k<=24*400;k++){const d=k/400;h.days=Math.floor(d);h.set((d%1)*Math.PI*2);const t=performance.now();B.rise(h.today,c.position);most=Math.max(most,performance.now()-t);if(!Number.isFinite(T.uniforms.uAmb.value.x+T.uniforms.uKeyLight.value.x))bad++;
    r().forEach((s,n)=>{const now=s.up===0?0:s.up===1?2:1;if(now!==was[n]){o.push('day '+d.toFixed(2)+' '+names[n]+' '+['under','moving','up'][now]+(now===0&&s.stop.wide?' STILL SOLID':''));was[n]=now}})}
   const out=['bad light '+bad,'longest step '+most.toFixed(2)+' ms',...o];
   // on foot against it, up and then gone
   const s=r()[3],step=()=>{const y=T.groundBelow(s.m.x-9,s.m.z,30);return 'ground '+y.toFixed(1)+' ray '+JSON.stringify(T.laser.meet(c.position.clone().set(s.m.x-9,y+4,s.m.z),c.position.clone().set(1,0,0),7)).slice(0,60)+' top '+T.groundBelow(s.m.x,s.m.z,60).toFixed(1)};
-  h.days=5;h.set(.76*Math.PI*2);B.rise(h.today,c.position);out.push('up: '+step());h.days=8;h.set(1);B.rise(h.today,c.position);out.push('under: '+step());
+  h.days=7;h.set(.2*Math.PI*2);B.rise(h.today,c.position);out.push('up: '+step());h.days=8;h.set(1);B.rise(h.today,c.position);out.push('under: '+step());
   return out.join('\n')}))
 }
 console.log(mode,'errors',err);await b.close()})();

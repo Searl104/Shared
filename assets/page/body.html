@@ -22,6 +22,8 @@
     <button id="bumps" aria-pressed="false" title="Show what stops you: first the way you are moving now, then the other, then off">Collisions</button>
     <button id="capture" hidden title="Save the middle of the view, 512 by 512, where Claude can look at it">Capture</button>
   </div>
+  <label class="plantrow" for="fov"><span>Field of view</span><output id="fovsays"></output></label>
+  <input class="plantslide" id="fov" type="range" min="60" max="180" step="5">
   <label class="plantrow" for="plantmost"><span>Plant distance, at most</span><output id="plantsays"></output></label>
   <input class="plantslide" id="plantmost" type="range" min="30" max="300" step="10" aria-describedby="plantnow">
   <label class="plantrow" for="plantleast"><span>Plant distance, at least</span><output id="leastsays"></output></label>
@@ -40,7 +42,7 @@
       <tr><th scope="row">Lock view, flying</th><td>Button above</td><td>L</td><td>A</td></tr>
       <tr><th scope="row">Walk, fly</th><td>Button above</td><td>F</td><td>Press right stick</td></tr>
       <tr><th scope="row">On foot: run</th><td>Hold Run</td><td>Hold Shift</td><td>Right trigger</td></tr>
-      <tr><th scope="row">In the stone ring: hurry time</th><td>Stand still</td><td>Stand still</td><td>Hold left trigger</td></tr>
+      <tr><th scope="row">In the stone ring: hurry time</th><td>Stand still in the middle</td><td>–</td><td>Hold left trigger</td></tr>
       <tr><th scope="row">On foot: jump</th><td>Jump</td><td>Space</td><td>A</td></tr>
       <tr><th scope="row">Collisions</th><td>Button above</td><td>X</td><td>–</td></tr>
       <tr><th scope="row">Capture</th><td>Button above</td><td>C</td><td>–</td></tr>

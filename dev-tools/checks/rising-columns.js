@@ -22,7 +22,7 @@ if(mode==='drip'||mode==='phone'){
 
  console.log(await p.evaluate(()=>{const s=T.builds.stones.find(s=>s.shape==='book');T.standing.length=0;return JSON.stringify([s.box.min,s.box.max,s.geo.attributes.position.count/3])}));
  const from=+process.argv[3],to=+process.argv[4];
- await p.evaluate(from=>{const c=T.camera,h=T.heaven;h.days=Math.floor(from);h.set((from%1)*Math.PI*2);c.position.set(-117.93,T.island.landAt(-117.93,208.33)+8.1,208.33);c.updateMatrixWorld();T.foot.y=c.position.y-8.1;T.onFoot(true);window.LOG=[];window.N=0;
+ await p.evaluate(from=>{const c=T.camera,h=T.heaven;h.days=Math.floor(from);h.set((from%1)*Math.PI*2);c.position.set(-117.93,T.island.landAt(-117.93,208.33)+8.1,208.33);c.updateMatrixWorld();Object.defineProperty(T.foot,"hurry",{get:()=>1,set(){}});T.foot.y=c.position.y-8.1;T.onFoot(true);window.LOG=[];window.N=0;
   const said=[0,0,0,0,0,0],old=T.builds.rise;T.builds.rise=(d,e)=>{const r=old(d,e);N++;T.builds.stones.filter(s=>s.id==='risers').forEach((s,n)=>{const v=s.up<=0?0:s.up>=1?2:1;if(v!==said[n]){said[n]=v;let y=null;T.scene.traverse(o=>{if(o.isInstancedMesh&&o.geometry===s.geo&&o.count>s.slot&&o.instanceMatrix.count>10)y=o.instanceMatrix.array[s.slot*16+13].toFixed(1)});LOG.push('day '+d.toFixed(3)+' col'+n+' '+['under','moving','UP'][v]+' drawn at '+y+' sign '+T.uniforms.uSigns.value[n].w.toFixed(2))}});return r};
   T.setPaused(false)},from);
  const t0=Date.now();while(Date.now()-t0<24000){await p.waitForTimeout(500);if(await p.evaluate(to=>T.heaven.today>to||T.heaven.today<to-3,to))break}

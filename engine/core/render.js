@@ -10,7 +10,7 @@
       const gap = now - last, dt = Math.min(gap, 100) / 1000;
       if (!paused) {
         time = (time + dt) % LOOP;
-        heaven.pass(dt, walking && foot.landed, calm.matches, walking && pad.id ? foot.hurry : null);
+        heaven.pass(dt, walking ? foot.hurry : 0, walking && foot.landed && !pad.id && !calm.matches);
         sway = (sway + dt * 0.004) % (Math.PI * 2), drift = 0.3 * Math.sin(sway); // to and fro, so the painted light keeps facing the sun
       }
       if (walking) walk(dt); else if (flying) fly(dt);

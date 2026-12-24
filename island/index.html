@@ -175,6 +175,8 @@
     <button id="bumps" aria-pressed="false" title="Show what stops you: first the way you are moving now, then the other, then off">Collisions</button>
     <button id="capture" hidden title="Save the middle of the view, 512 by 512, where Claude can look at it">Capture</button>
   </div>
+  <label class="plantrow" for="fov"><span>Field of view</span><output id="fovsays"></output></label>
+  <input class="plantslide" id="fov" type="range" min="60" max="180" step="5">
   <label class="plantrow" for="plantmost"><span>Plant distance, at most</span><output id="plantsays"></output></label>
   <input class="plantslide" id="plantmost" type="range" min="30" max="300" step="10" aria-describedby="plantnow">
   <label class="plantrow" for="plantleast"><span>Plant distance, at least</span><output id="leastsays"></output></label>
@@ -193,7 +195,7 @@
       <tr><th scope="row">Lock view, flying</th><td>Button above</td><td>L</td><td>A</td></tr>
       <tr><th scope="row">Walk, fly</th><td>Button above</td><td>F</td><td>Press right stick</td></tr>
       <tr><th scope="row">On foot: run</th><td>Hold Run</td><td>Hold Shift</td><td>Right trigger</td></tr>
-      <tr><th scope="row">In the stone ring: hurry time</th><td>Stand still</td><td>Stand still</td><td>Hold left trigger</td></tr>
+      <tr><th scope="row">In the stone ring: hurry time</th><td>Stand still in the middle</td><td>–</td><td>Hold left trigger</td></tr>
       <tr><th scope="row">On foot: jump</th><td>Jump</td><td>Space</td><td>A</td></tr>
       <tr><th scope="row">Collisions</th><td>Button above</td><td>X</td><td>–</td></tr>
       <tr><th scope="row">Capture</th><td>Button above</td><td>C</td><td>–</td></tr>
@@ -2614,11 +2616,11 @@ async function start(saved) {
      so each gains on it, meets it, and passes: the lesser every 6 days, the greater every 12, and the whole pattern comes round again every 12 days.
      Their rounds cross the sun's just where they catch it, so each such meeting is an eclipse: the lesser's on the fifth day and the eleventh, the greater's on the eighth. On the second night the lesser crosses the greater's face.
      `days` counts the dawns.
-     `turn` is how far round the day has gone, in radians: 0 as the sun comes up. Time creeps while we are about, and when we stand still in the middle of the stone ring it runs: a day and a night in ten seconds.
+     `turn` is how far round the day has gone, in radians: 0 as the sun comes up. Time creeps while we are about, and on foot in the stone ring the left trigger, or on a phone standing still, makes it run: a day and a night in ten seconds.
      One light at a time casts the shadows: the sun, then whichever moon is highest in rank above the sea. Each fades out before the next takes over. */
   const heaven = (() => {
-    const DAWN = 0.0684, FAST = Math.PI * 2 / 10, SLOW = Math.PI * 2 / 2160, WAIT = 0.9, FULL = Math.PI * 2, api = { days: 0, turn: DAWN, rate: SLOW, still: 0 }, u = uniforms, V = () => new THREE.Vector3();
-    const rise = V().set(SUNWARD[0], 0, SUNWARD[2]).normalize(), side = V().set(-rise.z, 0, rise.x), sun = V(), key = V(), cast = V().set(0, -1, 0), was = V().set(1e9, 0, 0); let since = 0, farDue = false;
+    const DAWN = 0.0684, FAST = Math.PI * 2 / 10, SLOW = Math.PI * 2 / 2160, FULL = Math.PI * 2, api = { days: 0, turn: DAWN, rate: SLOW, still: 0 }, WAIT = 0.9, was = new THREE.Vector3(1e9, 0, 0), touch = matchMedia('(hover: none) and (pointer: coarse)'), u = uniforms, V = () => new THREE.Vector3();
+    const rise = V().set(SUNWARD[0], 0, SUNWARD[2]).normalize(), side = V().set(-rise.z, 0, rise.x), sun = V(), key = V(), cast = V().set(0, -1, 0); let since = 0, farDue = false;
     const ramp = (a, b, x) => { x = Math.min(Math.max((x - a) / (b - a), 0), 1); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a.map((x, k) => x + (b[k] - x) * t);
     const across = V().copy(side).multiplyScalar(0.36).addScaledVector(sunEye.up, Math.sqrt(1 - 0.36 * 0.36)), pole = u.uPole.value.crossVectors(rise, across).normalize(), a = V(), b = V();
     const along = (out, t, off = 0) => out.copy(rise).multiplyScalar(Math.cos(t) * Math.cos(off)).addScaledVector(across, Math.sin(t) * Math.cos(off)).addScaledVector(pole, Math.sin(off)).normalize();
@@ -2662,11 +2664,11 @@ async function start(saved) {
       since++; if (cast.dot(key) <= 1 - 1e-8 && (!hurry || since % 2 === 0)) { cast.copy(key); sunEye.position.copy(key).multiplyScalar(600); sunEye.lookAt(0, 0, 0); sunEye.updateMatrixWorld(); u.uNearTall.value = NEAR_H + (key.y > 0.13 ? NEAR_W * 0.9 * key.y : 0); nearAt = ''; farDue = true; }
       if (farDue && broad && (!hurry || since % 6 === 1)) { castFar(); farDue = false; }
     };
-    // Only the middle of the stone ring by the beach hurries time: within three metres of the point its columns stand round, or anywhere among them for the trigger.
+    // Time can be hurried only from inside the stone ring by the beach: anywhere among its columns with the trigger, or within three metres of its middle by standing still.
     const inRing = whole => { const ring = builds.stones.filter(s => s.id === 'spot-demo'), mid = k => ring.reduce((sum, s) => sum + s.m[k], 0) / ring.length; return ring.length > 2 && Math.hypot(camera.position.x - mid('x'), camera.position.z - mid('z')) < (whole ? ring.reduce((far, s) => Math.max(far, Math.hypot(s.m.x - mid('x'), s.m.z - mid('z'))), 0) : 3 * METER); };
-    api.pass = (dt, standing, calm, pull = null) => { // time goes by. With a controller, on foot, the left trigger hurries it, the harder the faster; without one, standing still does
-      const moved = Math.hypot(camera.position.x - was.x, camera.position.z - was.z) > 0.15 * dt + 1e-4; was.copy(camera.position);
-      api.still = standing && !moved ? api.still + dt : 0; const run = pull === null ? (api.still > WAIT && !calm ? 1 : 0) : pull > 0.06 ? pull : 0, hurry = run && inRing(pull !== null) ? run : 0;
+    api.pass = (dt, pull, standing) => { // time goes by; on foot in the ring the left trigger hurries it, the harder the faster. On a phone with no controller, standing still does
+      const moved = Math.hypot(camera.position.x - was.x, camera.position.z - was.z) > 0.15 * dt + 1e-4; was.copy(camera.position); api.still = standing && touch.matches && !moved ? api.still + dt : 0;
+      const hurry = pull > 0.06 && inRing(true) ? pull : api.still > WAIT && inRing() ? 1 : 0;
       api.rate += (Math.max(FAST * hurry, SLOW) - api.rate) * (1 - Math.exp(-(hurry ? 1.8 : 5) * dt)); api.fast = api.rate > SLOW * 3;
       const next = api.turn + api.rate * dt * (api.fast ? 1 - 0.85 * api.small : 1); if (next >= FULL) api.days++; api.set(next); api.due = (api.due ?? 0) + dt; if (api.fast || api.due > 0.099) { api.due = 0; api.shine(api.fast, api.fast); }
       else if (farDue && (api.wide = (api.wide ?? 0) + dt) > 0.4) { api.wide = 0; castFar(); farDue = false; }
@@ -3674,7 +3676,8 @@ async function start(saved) {
     const held = round.sort((a, b) => b - a)[2];
     return held - y > 1.2 ? held : y; // a slope is not a crack
   }
-  const lensFor = () => { const w = canvas.clientWidth, h = canvas.clientHeight; return walking ? (w < h ? 74 : 58) : w < h ? 56 : 42; }; // wider on foot, as eyes are
+  const lensWide = { by: 1 }; try { const kept = +localStorage.getItem('fov'); if (kept >= 0.6 && kept <= 1.8) lensWide.by = kept; } catch { /* the usual, then */ }
+  const lensFor = () => { const w = canvas.clientWidth, h = canvas.clientHeight, usual = walking ? (w < h ? 74 : 58) : w < h ? 56 : 42; return Math.atan(Math.tan(usual * Math.PI / 360) * lensWide.by) * 360 / Math.PI; }; // wider on foot, as eyes are; and as wide as the slider says
   function onFoot(yes) {
     if (yes === walking) return;
     freed();
@@ -4069,7 +4072,7 @@ async function start(saved) {
       const gap = now - last, dt = Math.min(gap, 100) / 1000;
       if (!paused) {
         time = (time + dt) % LOOP;
-        heaven.pass(dt, walking && foot.landed, calm.matches, walking && pad.id ? foot.hurry : null);
+        heaven.pass(dt, walking ? foot.hurry : 0, walking && foot.landed && !pad.id && !calm.matches);
         sway = (sway + dt * 0.004) % (Math.PI * 2), drift = 0.3 * Math.sin(sway); // to and fro, so the painted light keeps facing the sun
       }
       if (walking) walk(dt); else if (flying) fly(dt);
@@ -4608,7 +4611,7 @@ async function start(saved) {
     draw();
   }
   function hint() { if (walking) return 'On foot · Left: walk · Right: look · Run, Jump between'; return tilt === 'on' ? 'Tilt phone: fly, turn · Wheel: camera · Right: height' : 'Left: move · Wheel: tilt · Right: height, turn'; }
-  setInterval(() => { if (!document.hidden) { if (!pad.id || !frame) readPad(performance.now()); if ($('log').open) $('pads').textContent = 'Controller: ' + pad.state; if ($('controls').open) $('padline').textContent = 'Controller: ' + pad.state, plantLine(); } }, 200); // looks for one, and listens while nothing is being drawn
+  setInterval(() => { if (!document.hidden) { if (!pad.id || !frame) readPad(performance.now()); if ($('log').open) $('pads').textContent = 'Controller: ' + pad.state; if ($('controls').open) $('padline').textContent = 'Controller: ' + pad.state, plantLine(), viewLine(); } }, 200); // looks for one, and listens while nothing is being drawn
   function setPaused(on) {
     paused = on; last = null;
     $('pause').setAttribute('aria-pressed', String(on));
@@ -4635,6 +4638,10 @@ async function start(saved) {
     try { localStorage.setItem('plants', most); localStorage.setItem('plantsleast', least); } catch { /* only for this visit */ }
   };
   const plantShow = () => { $('plantmost').value = Math.round(lush.most * 100); $('plantleast').value = Math.round(lush.least * 100); plantLine(); };
+  // Field of view, said along the long side of the screen as games say it. It is the angle now, so it reads wider on foot.
+  const viewLine = () => { const w = canvas.clientWidth, h = canvas.clientHeight, long = Math.atan(Math.tan(lensFor() * Math.PI / 360) * Math.max(w / h, 1) || 0) * 360 / Math.PI; $('fovsays').textContent = Math.round(long) + '°' + (walking ? ' on foot' : ''); };
+  $('fov').value = Math.round(lensWide.by * 100); viewLine();
+  $('fov').oninput = () => { lensWide.by = $('fov').value / 100; camera.fov = lensFor(); camera.updateProjectionMatrix(); viewLine(); draw(); try { localStorage.setItem('fov', lensWide.by); } catch { /* only for this visit */ } };
   $('plantmost').oninput = () => plantSet('most'); $('plantleast').oninput = () => plantSet('least'); plantShow();
   /* The marking bar: a key for each mark, and a line for whole commands. */
   function markKeys() {

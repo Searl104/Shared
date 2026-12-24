@@ -26,7 +26,7 @@
     draw();
   }
   function hint() { if (walking) return 'On foot · Left: walk · Right: look · Run, Jump between'; return tilt === 'on' ? 'Tilt phone: fly, turn · Wheel: camera · Right: height' : 'Left: move · Wheel: tilt · Right: height, turn'; }
-  setInterval(() => { if (!document.hidden) { if (!pad.id || !frame) readPad(performance.now()); if ($('log').open) $('pads').textContent = 'Controller: ' + pad.state; if ($('controls').open) $('padline').textContent = 'Controller: ' + pad.state, plantLine(); } }, 200); // looks for one, and listens while nothing is being drawn
+  setInterval(() => { if (!document.hidden) { if (!pad.id || !frame) readPad(performance.now()); if ($('log').open) $('pads').textContent = 'Controller: ' + pad.state; if ($('controls').open) $('padline').textContent = 'Controller: ' + pad.state, plantLine(), viewLine(); } }, 200); // looks for one, and listens while nothing is being drawn
   function setPaused(on) {
     paused = on; last = null;
     $('pause').setAttribute('aria-pressed', String(on));
@@ -53,4 +53,8 @@
     try { localStorage.setItem('plants', most); localStorage.setItem('plantsleast', least); } catch { /* only for this visit */ }
   };
   const plantShow = () => { $('plantmost').value = Math.round(lush.most * 100); $('plantleast').value = Math.round(lush.least * 100); plantLine(); };
+  // Field of view, said along the long side of the screen as games say it. It is the angle now, so it reads wider on foot.
+  const viewLine = () => { const w = canvas.clientWidth, h = canvas.clientHeight, long = Math.atan(Math.tan(lensFor() * Math.PI / 360) * Math.max(w / h, 1) || 0) * 360 / Math.PI; $('fovsays').textContent = Math.round(long) + '°' + (walking ? ' on foot' : ''); };
+  $('fov').value = Math.round(lensWide.by * 100); viewLine();
+  $('fov').oninput = () => { lensWide.by = $('fov').value / 100; camera.fov = lensFor(); camera.updateProjectionMatrix(); viewLine(); draw(); try { localStorage.setItem('fov', lensWide.by); } catch { /* only for this visit */ } };
   $('plantmost').oninput = () => plantSet('most'); $('plantleast').oninput = () => plantSet('least'); plantShow();

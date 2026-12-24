@@ -13,7 +13,8 @@
     const held = round.sort((a, b) => b - a)[2];
     return held - y > 1.2 ? held : y; // a slope is not a crack
   }
-  const lensFor = () => { const w = canvas.clientWidth, h = canvas.clientHeight; return walking ? (w < h ? 74 : 58) : w < h ? 56 : 42; }; // wider on foot, as eyes are
+  const lensWide = { by: 1 }; try { const kept = +localStorage.getItem('fov'); if (kept >= 0.6 && kept <= 1.8) lensWide.by = kept; } catch { /* the usual, then */ }
+  const lensFor = () => { const w = canvas.clientWidth, h = canvas.clientHeight, usual = walking ? (w < h ? 74 : 58) : w < h ? 56 : 42; return Math.atan(Math.tan(usual * Math.PI / 360) * lensWide.by) * 360 / Math.PI; }; // wider on foot, as eyes are; and as wide as the slider says
   function onFoot(yes) {
     if (yes === walking) return;
     freed();

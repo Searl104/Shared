@@ -1,32 +1,22 @@
-# New island: Phase 1.5
+# New island
 
-A hand-painted 3D island for iPhone, in one HTML page. It draws with three.js 0.188.0, loaded from jsDelivr.
+A hand-painted 3D island that tells its own story, in one HTML page. It draws with three.js 0.188.0, loaded from jsDelivr.
 
-Phase 1 holds the sea, the worn island with its meadows, black beaches and basalt columns, the stepped shelves on the
-north and east slopes, gentle rain under a low sun, dual-stick and tilt flight down to skimming height, and live shadows.
+- `index.html`: the whole page. Edit it directly; there is no build step.
+- `phase-1.5/`: the earlier milestone, with its source files and checks. Its `build.py` rebuilds only that version.
 
-Phase 1.5 adds a large lit Christmas tree on the peak, relaid moss on the columns, a camera tilt wheel, controls that fade
-from view, a frame rate label with a private speed log, and a resolution that adjusts itself to hold 60 frames a second.
+## What is on it
+- A carved basalt shelter on the hill, over a lectern with a leather book that opens as you come near.
+- A path from the shelter, through a ring of six columns, to a pebbled spot with baskets and sitting stones by the beach.
+- A moving sun, two moons with phases and eclipses, and a pattern that repeats every 12 days.
+- A sign on each column of the ring that brightens as its event comes. The ring's gaps line up with sunrise and sunset.
+- Six columns under the shoreline. Each rises for its own event and stands at full height for a quarter of a day.
 
-## Files
-- `index.html`: the finished page, built from the files below.
-- `story.js`: the scene, its shaders and the controls.
-- `head.html`: markup and styles.
-- `rocks.js`, `grain.js`: packed stone shapes and surface texture.
-- `build.py`: run `python3 build.py` to rebuild `index.html`.
+The sun moves 20 degrees a minute. Stand still in the middle of the ring and a day passes in ten seconds.
 
-- `tuner.js`: a copy of the resolution controller in `story.js`, for `tunertest.js`.
+## Getting about
+Fly with the on-screen sticks, by tilting the phone, or with a game controller. Press the right stick to drop to the ground on foot.
 
-## Checks
-These need Node, Playwright with Chromium, and three.js: `npm install --prefix deps three@0.188.0`.
-- `node rig.js index.html sheet.png start,low,xmas4 1.5` renders chosen views.
-- `node flighttest.js index.html` checks the sticks, tilt and collisions.
-- `node treetest.js` flies at the Christmas tree from all sides.
-- `node wheeltest.js` checks the tilt wheel.
-- `node uitest.js` checks that the controls fade and return.
-- `node logtest.js` checks the speed log.
-- `node tunertest.js` runs the resolution controller against simulated phones.
-- `node shadowtest.js` checks that the travelling shadow map does not jump.
-- `node speed.js old.html new.html` compares frame times.
-- `node culltest.js old.html new.html` compares two builds pixel by pixel.
-- `node motiontest.js` checks the motion permission cases.
+## Placed objects
+In the original, placed objects are kept in a database, so they can be moved while the page is open. This copy carries them in
+`RECIPES`, near the top of the script. Without that database it can't save changes, the laser position or the speed log.

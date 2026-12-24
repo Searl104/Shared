@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Island art browser</title>
+<meta name="claude:search" content="A 3D model and texture browser for a hand-made basalt island. Pick a stone to turn it around, dress it in different rock textures, see its wireframe and the recipe that sculpted it, or open a texture and tile it. Dark stone panels beside a pale stage. Asset viewer, GLB viewer, material library.">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+:root{color-scheme:dark;--bg:#27252b;--deep:#1d1b20;--ink:#f3f0f2;--soft:#bdb6bf;--pink:#f49ab8;--stage:#b8b2ba}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 'Alegreya Sans',system-ui,sans-serif;display:grid;grid-template-rows:minmax(290px,56%) minmax(0,1fr);-webkit-tap-highlight-color:transparent}
+#stage{position:relative;background:linear-gradient(#cbc6cd,#a29ba5);overflow:hidden}
+#view{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#sheet{position:absolute;inset:0;background-position:center;touch-action:pan-y}
+#sheet.fit{background-repeat:no-repeat;background-size:contain;background-origin:content-box;padding:84px 16px 76px}
+#top{position:absolute;inset:0 0 auto;padding:max(14px,env(safe-area-inset-top)) 16px 0;pointer-events:none;color:var(--deep)}
+.flat #top{background:var(--deep);color:var(--ink);padding-bottom:10px}
+h1{margin:0;font:700 34px/1.05 Alegreya,Georgia,serif}
+#top p{margin:3px 0 0}
+#bar{position:absolute;inset:auto 16px 14px;display:flex;flex-wrap:wrap;gap:8px}
+button,select{font:inherit;color:inherit;border:0;touch-action:manipulation}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.set{display:flex;border-radius:24px;background:#1d1b20e6;padding:3px}
+.set button{min-height:44px;padding:0 15px;border-radius:21px;background:none}
+.set [aria-pressed=true]{background:var(--ink);color:var(--deep);font-weight:700}
+#rock{min-height:50px;border-radius:25px;background:#1d1b20e6;padding:0 14px;font-size:16px;max-width:100%}
+#side{overflow-y:auto;padding:12px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#kind{width:max-content;background:var(--deep);margin-bottom:4px}
+h2{margin:18px 0 8px;font:700 22px/1.1 Alegreya,Georgia,serif}
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px 8px}
+.row button{padding:0;background:none;text-align:left;border-radius:12px;display:flex;flex-direction:column}
+.row canvas,.row img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;object-position:0 0;display:block;border-radius:12px;background:var(--stage)}
+.row b{font-weight:500;font-size:15px;line-height:1.15;padding:5px 1px 0}
+.row [aria-current=true] :is(canvas,img){box-shadow:0 0 0 3px var(--pink)}
+#facts{background:var(--deep);border-radius:14px;padding:12px 14px;margin-top:12px}
+dl{margin:0;display:flex;flex-wrap:wrap;gap:6px 26px}dt{font-size:14px;color:var(--soft)}dd{margin:0}
+#path{margin:8px 0 0;overflow-wrap:anywhere;font-size:15px}a{color:var(--pink)}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;margin-bottom:-8px;font-weight:700}
+summary::before{content:'+';width:18px}[open]>summary::before{content:'–'}
+pre{margin:6px 0 0;max-height:300px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#e4dfe6}
+#copy{min-height:44px;padding:0 16px;border-radius:22px;background:#3a3640;margin-top:8px}
+@media(max-width:480px){.set button{padding:0 11px}#rock{flex:1 1 120px}}
+@media(min-width:760px){body{grid-template:minmax(0,1fr)/minmax(0,1.35fr) minmax(330px,1fr)}}
+@media(max-height:480px){body{grid-template:minmax(0,1fr)/minmax(0,1.2fr) minmax(0,1fr)}}
+</style>
+<script type="importmap">{"imports":{"three":"../../island/three/three.module.js","three/addons/":"./three-addons/"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="The chosen model. Drag to turn it, pinch or scroll to zoom."></canvas>
+  <div id="sheet" role="img" hidden></div>
+  <div id="top"><h1 id="name">Island art</h1><p id="use" role="status">Loading the models…</p></div>
+  <div id="bar">
+    <div class="set" id="look" role="group" aria-label="How to show the model"><button data-v="stone" aria-pressed="true">Stone</button><button data-v="tones" aria-pressed="false">Tones</button><button data-v="wire" aria-pressed="false">Wire</button></div>
+    <select id="rock" aria-label="Rock texture on the model"></select>
+    <div class="set" id="maps" role="group" aria-label="Which picture" hidden></div>
+    <div class="set" id="tile" role="group" aria-label="How to show the texture" hidden><button data-v="0" aria-pressed="true">Whole</button><button data-v="2" aria-pressed="false">Tile 2×</button><button data-v="4" aria-pressed="false">4×</button></div>
+  </div>
+</div>
+<div id="side">
+  <div class="set" id="kind" role="group" aria-label="What to browse"><button data-v="models" aria-pressed="true">Models</button><button data-v="textures" aria-pressed="false">Textures</button></div>
+  <div id="facts" hidden><dl id="list"></dl><p id="path"></p><details id="made"><summary>Sculpting recipe</summary><pre id="recipe" tabindex="0"></pre><button id="copy">Copy recipe</button></details></div>
+  <div id="models"></div><div id="textures" hidden></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const UP = '../../', $ = id => document.getElementById(id), kb = n => n < 1e6 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const make = (tag, text, more = {}) => Object.assign(document.createElement(tag), { textContent: text }, more);
+const press = (set, v) => { for (const b of $(set).children) b.setAttribute('aria-pressed', b.dataset.v === String(v)); };
+
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .01, 100), turn = new OrbitControls(camera, renderer.domElement);
+turn.enablePan = false; turn.addEventListener('change', draw);
+const sun = new THREE.DirectionalLight('#fff1dc', 3.4); sun.position.set(3, 4, 2.5);
+const back = new THREE.DirectionalLight('#a9b8e6', 1.3); back.position.set(-3, 1.5, -3);
+scene.add(sun, back, new THREE.HemisphereLight('#e8e6f2', '#6d6468', 1.5));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 p;void main(){gl_FragColor=vec4(.1,.08,.12,.55*pow(max(1.-length(p),0.),1.4));}' }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+// The models carry no texture layout, so the rock is laid on from three sides. Red holds each column's own tone.
+const rock = { value: null }, grain = { value: 1 }, stones = [];
+function stone(tone) {
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setScalar(.5 + .75 * tone), roughness: .8 });
+  m.onBeforeCompile = s => {
+    s.uniforms.rock = rock; s.uniforms.grain = grain;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 at, side;').replace('#include <begin_vertex>', '#include <begin_vertex>\nat = position; side = normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 at, side; uniform sampler2D rock; uniform float grain;')
+      .replace('#include <map_fragment>', 'vec3 w = pow(abs(normalize(side)), vec3(6.)); w /= w.x + w.y + w.z; vec3 q = at * grain;\ndiffuseColor.rgb *= texture2D(rock, q.zy).rgb * w.x + texture2D(rock, q.xz).rgb * w.y + texture2D(rock, q.xy).rgb * w.z;');
+  };
+  return m;
+}
+const loader = new GLTFLoader(), kept = new Map();
+const load = m => { if (!kept.has(m.id)) kept.set(m.id, loader.loadAsync(UP + m.file).then(({ scene: s }) => {
+  s.traverse(o => { if (!o.isMesh) return; const own = o.material, tone = own.color.clone().convertLinearToSRGB().r; o.userData = { stone: stone(tone), tones: new THREE.MeshStandardMaterial({ color: own.color, roughness: .85 }), wire: new THREE.MeshBasicMaterial({ color: '#2a2230', wireframe: true }) }; });
+  if (m.spread) s.traverse(o => { if (!o.isMesh) return; const g = o.geometry; g.computeBoundingBox(); g.translate(-6 * Math.round((g.boundingBox.min.x + g.boundingBox.max.x) / 12), 0, 0); }); // saved with its columns 6 apart
+  const box = new THREE.Box3().setFromObject(s); return { s, box, size: box.getSize(new THREE.Vector3()) };
+}).catch(e => { kept.delete(m.id); throw e; })); return kept.get(m.id); };
+
+let look = 'stone', shown = null, chosen = null, tile = 0, map = 0, art;
+function draw() { if (!$('view').hidden) renderer.render(scene, camera); }
+function dress(it) { it.s.traverse(o => { if (o.isMesh) o.material = o.userData[look]; }); }
+function put(it) {
+  if (shown) scene.remove(shown.s); shown = it; dress(it); scene.add(it.s);
+  const mid = it.box.getCenter(new THREE.Vector3()), r = it.size.length() / 2; it.s.position.sub(new THREE.Vector3(mid.x, mid.y, mid.z));
+  it.box.setFromObject(it.s); ground.position.y = it.box.min.y; ground.scale.setScalar(Math.max(it.size.x, it.size.z) * 1.05); grain.value = 1.1 / Math.max(r, .35);
+  const far = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(1, .82 / camera.aspect) * 1.12;
+  camera.position.set(.62, .42, .78).normalize().multiplyScalar(far); camera.near = far / 50; camera.far = far * 6; camera.updateProjectionMatrix();
+  turn.target.set(0, 0, 0); turn.minDistance = r * .7; turn.maxDistance = far * 2; turn.update();
+}
+function fit() {
+  const w = $('stage').clientWidth, h = $('stage').clientHeight; if (!w || !h) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); draw(); sheet();
+}
+function facts(rows, files) {
+  $('facts').hidden = false; $('list').replaceChildren(...rows.map(([k, v]) => { const d = make('div', ''); d.append(make('dt', k), make('dd', v)); return d; }));
+  $('path').replaceChildren(make('a', files, { href: 'https://github.com/Searl104/Shared/blob/main/' + files }));
+}
+function sheet() {
+  if (chosen?.maps === undefined) return; const m = chosen.maps[map], s = $('sheet').style;
+  $('sheet').className = tile ? '' : 'fit'; s.backgroundImage = `url("${UP + m.file}")`; s.backgroundSize = tile ? Math.max($('stage').clientWidth, $('stage').clientHeight) / tile + 'px' : '';
+  $('sheet').setAttribute('aria-label', `${chosen.name}, ${m.name}`);
+}
+async function open(it) {
+  chosen = it; const flat = Boolean(it.maps);
+  document.body.classList.toggle('flat', flat); $('view').hidden = flat; $('sheet').hidden = !flat; $('look').hidden = flat; $('rock').hidden = flat || look !== 'stone';
+  $('name').textContent = it.name; $('use').textContent = it.use; tab(flat ? 'textures' : 'models');
+  for (const b of document.querySelectorAll('.row button')) b.setAttribute('aria-current', b.dataset.id === it.id);
+  $('maps').hidden = !flat || it.maps.length < 2; $('tile').hidden = !flat || !it.tiles; $('made').hidden = !it.recipe; $('made').open = false; $('recipe').textContent = '';
+  if (flat) {
+    map = 0; tile = 0; press('tile', 0); $('maps').replaceChildren(...it.maps.map((m, k) => { const b = make('button', m.name); b.dataset.v = k; b.setAttribute('aria-pressed', k === 0); return b; })); picture(); return;
+  }
+  try {
+    const got = await load(it); if (chosen !== it) return; put(got); draw(); const s = got.size;
+    facts([['Triangles', it.triangles.toLocaleString()], ['File', kb(it.bytes)], ['Width × height × depth', [s.x, s.y, s.z].map(n => n.toFixed(2)).join(' × ')]], it.file);
+  } catch (e) { console.error(e); $('use').textContent = "This model couldn't be loaded. Choose it again to retry."; }
+}
+function picture() { const m = chosen.maps[map]; sheet(); facts([['Size', m.size.join(' × ')], ['File', kb(m.bytes)], ['Pictures in this set', chosen.maps.length]], m.file); }
+function tab(v) { press('kind', v); $('models').hidden = v !== 'models'; $('textures').hidden = v !== 'textures'; }
+const go = id => { if (location.hash.slice(1) === id) route(); else location.hash = id; };
+function route() { const all = [...art.models, ...art.textures]; open(all.find(a => a.id === location.hash.slice(1)) ?? all[0]); }
+
+$('kind').onclick = e => { const v = e.target.dataset.v; if (v) { tab(v); if (Boolean(chosen?.maps) !== (v === 'textures')) go(art[v][0].id); } };
+$('look').onclick = e => { const v = e.target.dataset.v; if (!v) return; look = v; press('look', v); $('rock').hidden = v !== 'stone'; if (shown) dress(shown); draw(); };
+$('maps').onclick = e => { const v = e.target.dataset.v; if (v) { map = +v; press('maps', v); picture(); } };
+$('tile').onclick = e => { const v = e.target.dataset.v; if (v) { tile = +v; press('tile', v); sheet(); } };
+$('made').ontoggle = async () => { const it = chosen; if (!$('made').open || $('recipe').textContent) return; const r = await fetch(UP + it.recipe).catch(() => null); if (chosen === it) $('recipe').textContent = r?.ok ? await r.text() : "The recipe couldn't be loaded."; };
+$('copy').onclick = async () => { let done = true; try { await navigator.clipboard.writeText($('recipe').textContent); } catch { done = false; } $('copy').textContent = done ? 'Copied' : 'Select the text to copy it'; setTimeout(() => { $('copy').textContent = 'Copy recipe'; }, 1600); };
+const pictures = new THREE.TextureLoader();
+const wear = async file => { const t = await pictures.loadAsync(UP + file); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; rock.value = t; };
+$('rock').onchange = async e => { await wear(e.target.value).catch(console.error); draw(); };
+
+function shelves(kind, small) {
+  const groups = new Map(); for (const it of art[kind]) groups.set(it.group, [...groups.get(it.group) ?? [], it]);
+  $(kind).replaceChildren(...[...groups].flatMap(([name, items]) => { const row = make('div', '', { className: 'row' }); row.append(...items.map(it => { const b = make('button', ''); b.dataset.id = it.id; b.append(small(it), make('b', it.name)); b.onclick = () => go(it.id); return b; })); return [make('h2', name), row]; }));
+}
+async function start() {
+  art = await (await fetch('./catalogue.json')).json();
+  shelves('models', () => make('canvas', '', { width: 176, height: 176 })); shelves('textures', it => make('img', '', { src: UP + it.maps[0].file, alt: '', loading: 'lazy' }));
+  const coats = art.textures.flatMap(t => t.maps.filter(m => m.wrap).map(m => [t.name, m.file])); $('rock').append(...coats.map(([n, f]) => make('option', n, { value: f })));
+  const first = coats.find(c => c[1].includes('volcanic_basalt')) ?? coats[0]; $('rock').value = first[1]; await wear(first[1]);
+  const here = art.models.find(m => m.id === location.hash.slice(1));
+  // small pictures of every model, taken with the same camera before the first one is shown
+  await Promise.allSettled(art.models.map(load)); renderer.setPixelRatio(1); renderer.setSize(176, 176, false); camera.aspect = 1;
+  for (const m of art.models) { const it = await load(m).catch(() => null); if (!it) continue; put(it); renderer.render(scene, camera); document.querySelector(`[data-id="${m.id}"] canvas`).getContext('2d').drawImage(renderer.domElement, 0, 0); }
+  new ResizeObserver(fit).observe($('stage')); fit(); addEventListener('hashchange', route); route();
+}
+start().catch(e => { console.error(e); $('use').textContent = "The art couldn't be loaded. Reload the page to try again."; });
+</script>
+</body>
+</html>

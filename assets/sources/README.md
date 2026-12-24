@@ -17,3 +17,6 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 - The texture maps came from [hypbr](https://github.com/wrong-nebula/hypbr) at `83a0cb8` (MIT). Only the maps the scripts read are kept.
 
 `python3 assets/sources/check.py` packs everything again and confirms it matches the page.
+
+## Browsing
+`dev-tools/art-browser/` shows every model and texture here. After adding or changing one, run `python3 dev-tools/art-browser.py` to refresh its list; give it a folder to gather a copy that can be hosted anywhere. Names and descriptions are at the top of that script. `textures/packed/` is written by it, from the page's own packed art. `three-addons/` is from three.js 0.188.0 (MIT).

@@ -31,6 +31,16 @@
       COMING.forEach(([wakes, begins, ends], k) => { const come = clamp01((day - wakes) / (begins - wakes)); uniforms.uSigns.value[k].w = day < wakes ? 0 : clamp01((day - wakes) / 0.03) * (0.16 + 0.84 * come ** 1.7) * (1 - clamp01((day - ends) / AWAY)); });
     } };
   })();
+  /* Before anything is coloured, the rock and the land lay down only their distance, so hidden stone is never painted. Phones, tablets and Macs find the
+     nearest surface by themselves, so there this would only be extra work. It is set back a hair, so the painted surface always wins against its own shape. */
+  if (!/iP(hone|ad|od)|Android|Mac/.test(navigator.userAgent)) {
+    const depth = Object.assign(new THREE.ShaderMaterial({ vertexShader: casterVertex, fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }', side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), { isDepth: true });
+    for (const o of [...scene.children]) {
+      const stone = o.isInstancedMesh && o.material.isStone; if (!stone && !(o.isMesh && o.material.fragmentShader === groundFragment && !o.material.defines.HEAPED)) continue;
+      const twin = add(scene, stone ? new THREE.InstancedMesh(o.geometry, depth, 0) : new THREE.Mesh(o.geometry, depth), -1);
+      for (const key of ['visible', 'frustumCulled', ...(stone ? ['count', 'instanceMatrix', 'boundingSphere'] : [])]) Object.defineProperty(twin, key, { get: () => o[key], set() {} });
+    }
+  }
   function drawLayers() {
     calendar.light();
     uniforms.uEye.value.set(...camera.position, camera.zoom * lush.now); uniforms.uLush.value = lush.reach;

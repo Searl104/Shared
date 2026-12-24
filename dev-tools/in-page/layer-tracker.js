@@ -6,7 +6,7 @@
   const KINDS = [['GPU', 'ms'], ['Script', 'ms'], ['Triangles', ''], ['Draws', '']], KEPT = 3600, WIDE = LAYERS.length, POSE = 12;
   let held = false;
   for (const o of scene.children) {
-    const k = o.material === stoneMaterial ? 2 : o.renderOrder ? o.renderOrder + 3 : 3;
+    const k = o.material?.isStone || o.material?.isDepth ? 2 : o.renderOrder ? o.renderOrder + 3 : 3;
     o.layers.set(k); o.onBeforeRender = () => tracer.mark(k);
   }
   camera.layers.enableAll();

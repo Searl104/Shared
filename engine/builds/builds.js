@@ -197,8 +197,9 @@
     COLUMNS.forEach((name, kind) => { geometry[name] = shapes[kind]; });
     const wrap = new Uint16Array(Uint8Array.from(atob(WRAP_AT), c => c.charCodeAt(0)).buffer);
     geometry.plinth.setAttribute('aWrap', new THREE.BufferAttribute(wrap, 2, true));
+    const lookOf = name => /^cap/.test(name) ? cappedStone : /^(boulder|seat)/.test(name) || COLUMNS.includes(name) ? plainStone : /^(mono|pillar|slab)/.test(name) ? signedStone : stoneMaterial;
     for (const name in geometry) {
-      made[name] = [[scene, stoneMaterial], [casters, caster]].map(([to, look]) => { const mesh = add(to, new THREE.InstancedMesh(geometry[name], look, HOLD)); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.visible = false; return mesh; });
+      made[name] = [[scene, lookOf(name)], [casters, caster]].map(([to, look]) => { const mesh = add(to, new THREE.InstancedMesh(geometry[name], look, HOLD)); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.visible = false; return mesh; });
     }
     // The trail's stones: basalt treads sunk where it is steep, and cobbles kicked to its edges.
     { const luck = (a, b) => { const n = Math.sin(a * 91.7 + b * 47.3) * 43758.5453; return n - Math.floor(n); }, treads = [], cobbles = [];
@@ -220,10 +221,12 @@
         const x = -79 + 32 * luck(n, 31), z = 230 + 32 * luck(n, 32), deep = pebbled(x, z); if (deep < -1.3 || trailOff(x, z) < 1.5 || luck(n, 33) > (deep < 1.2 ? 0.9 : 0.35)) continue;
         loose.push({ x, z, size: 0.42 + 0.85 * luck(n, 34) ** 3, turn: luck(n, 35) * 6.28 });
       }
-      const lay = (name, list, put) => { const g = geometry[name]; g.computeBoundingBox(); for (const [to, look] of [[scene, stoneMaterial], [casters, caster]]) {
-        const mesh = add(to, new THREE.InstancedMesh(g, look, list.length));
-        list.forEach((s, k) => { put(s, g.boundingBox); pose.updateMatrix(); mesh.setMatrixAt(k, pose.matrix); if (look === stoneMaterial) { mesh.instanceMatrix.array[k * 16 + 3] = name === 'cap2' ? 0.75 : name === 'pebble' ? 1 : 0.55; mesh.instanceMatrix.array[k * 16 + 7] = name === 'cap2' ? 1 : name === 'pebble' ? 4 : 0; } });
-        mesh.computeBoundingSphere();
+      // In stretches of forty, so those out of view are left out.
+      const lay = (name, all, put) => { const g = geometry[name]; g.computeBoundingBox(); for (let from = 0; from < all.length; from += 40) for (const [to, look] of [[scene, lookOf(name)], [casters, caster]]) {
+        const list = all.slice(from, from + 40), mesh = add(to, new THREE.InstancedMesh(g, look, list.length));
+        list.forEach((s, k) => { put(s, g.boundingBox); pose.updateMatrix(); mesh.setMatrixAt(k, pose.matrix); });
+        mesh.computeBoundingSphere(); mesh.frustumCulled = true; // before the marks below, which are kept in the matrices' spare corners
+        list.forEach((s, k) => { if (look.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = name === 'cap2' ? 0.75 : name === 'pebble' ? 1 : 0.55; mesh.instanceMatrix.array[k * 16 + 7] = name === 'cap2' ? 1 : name === 'pebble' ? 4 : 0; } });
       } };
       lay('cap2', treads, (s, box) => { pose.position.set(s.x, s.y - box.max.y * s.size, s.z); const lean = new THREE.Vector3((island.height(s.x - 1.5, s.z) - island.height(s.x + 1.5, s.z)) / 3, 1, (island.height(s.x, s.z - 1.5) - island.height(s.x, s.z + 1.5)) / 3).multiply(new THREE.Vector3(0.75, 1, 0.75)).normalize();
         pose.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), lean).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.turn)); pose.scale.setScalar(s.size); });
@@ -262,8 +265,11 @@
       for (const s of api.stones) if (covered.some(roof => roof !== s && roof.m.y > s.box.max.y - 0.4 && Math.abs(v.set(s.m.x, roof.m.y, s.m.z).applyMatrix4(roof.back).x) < 0.5 && Math.abs(v.z) < 0.5)) s.clean = 1;
       for (const name in made) for (const mesh of made[name]) {
         const list = lists[name] ?? [];
-        list.forEach((s, k) => { s.slot = k; mesh.setMatrixAt(k, s.place); if (mesh.material === stoneMaterial) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = s.shape === 'cap' ? 1 : s.shape === 'plinth' ? 2 : s.shape === 'basket' ? 3 : s.shape === 'stick' ? 5 : s.shape === 'book' ? 6 : s.shape === 'shelter' ? 7 : 0; } });
+        list.forEach((s, k) => { s.slot = k; mesh.setMatrixAt(k, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = s.shape === 'cap' ? 1 : s.shape === 'plinth' ? 2 : s.shape === 'basket' ? 3 : s.shape === 'stick' ? 5 : s.shape === 'book' ? 6 : s.shape === 'shelter' ? 7 : 0; } });
         mesh.count = list.length; mesh.visible = list.length > 0; mesh.instanceMatrix.needsUpdate = true;
+        if (!list.length) continue;
+        const ball = mesh.boundingSphere = list[0].ball.clone(); for (const s of list) ball.union(s.ball); // where they all are, so the lot can be left out when none is in view
+        ball.radius += list.some(s => s.id === 'risers') ? Math.max(...list.map(s => s.m.tall)) + 4 : 4; mesh.frustumCulled = true;
       }
       // Rain stops at a roof: the widest slabs overhead, each as its middle and width, then its depth, turn and underside.
       const roofs = api.stones.filter(s => s.air && s.shape === 'slab').map(s => { const c = v.setFromMatrixScale(s.place); return [s.m.x, s.m.z, c.x / 2, c.z / 2, s.m.turn, s.m.y]; }).concat(api.stones.filter(s => s.shape === 'shelter').map(({ m }) => [m.x, m.z, m.size * 0.72, m.size * 0.72, m.turn, m.y + m.tall * 0.95])).sort((a, b) => b[2] * b[3] - a[2] * a[3]).slice(0, 16);
@@ -289,7 +295,7 @@
         const t = state.t, fall = Math.min(Math.max((t - 0.16) / 0.84, 0), 1), turn = fall < 0.5 ? 2.6 * fall * fall * (1 - fall * 0.46) : 1 - 2.6 * (1 - fall) ** 2 * (1 - (1 - fall) * 0.46), swing = Math.min(Math.max(turn, 0), 1);
         const bounce = 0.05 * Math.sin(smooth(0.86, 1, t) * Math.PI) * (state.wants ? 1 : 0); // it gives a little as it lands
         s.place.copy(s.rest).multiply(hingeOn.makeTranslation(BOOK.slide / BOOK.wide, 0, 0)); s.back.copy(s.place).invert();
-        const cover = about(swung.copy(s.place).multiply(hingeOn.makeTranslation(-0.015 / BOOK.wide * smooth(0.5, 1, swing), 0.062 / BOOK.wide * smooth(0.5, 1, swing), 0)), BOOK.hinge, BOOK.over * swing - bounce), put = (name, m) => { for (const mesh of made[name]) { mesh.setMatrixAt(k, m); if (mesh.material === stoneMaterial) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 6; } mesh.count = books.length; mesh.visible = true; mesh.instanceMatrix.needsUpdate = true; } };
+        const cover = about(swung.copy(s.place).multiply(hingeOn.makeTranslation(-0.015 / BOOK.wide * smooth(0.5, 1, swing), 0.062 / BOOK.wide * smooth(0.5, 1, swing), 0)), BOOK.hinge, BOOK.over * swing - bounce), put = (name, m) => { for (const mesh of made[name]) { mesh.setMatrixAt(k, m); if (mesh.material.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 6; } mesh.count = books.length; mesh.visible = true; mesh.instanceMatrix.needsUpdate = true; } };
         put('book', s.place); put('bookcover', cover);
         put('bookstraps', about(cover, BOOK.edge, BOOK.free * smooth(0, 0.20, t) + 0.35 * Math.sin(Math.min(fall * 1.15, 1) * Math.PI) * (state.wants ? 1 : 0.4)));
       });
@@ -297,7 +303,7 @@
     };
     /* The six that rise. The stones of the recipe 'risers', in the order of COMING, wait under the sand; each stands at its full
        height for a quarter of a day about the middle of its hour (for an eclipse, the moment of it), climbing just before and sinking just after. The day alone says how high, so it is the same however time runs. */
-    const echo = material(stoneVertex, stoneFragment, { defines: { MIRROR: 1 } });
+    const echo = material(stoneVertex, stoneFragment, { defines: { MIRROR: 1, PLAIN: 1 } });
     const echoes = Object.fromEntries(['mono0', 'mono1', 'mono2'].map(name => { const mesh = add(reflected, new THREE.InstancedMesh(geometry[name], echo, COMING.length)); mesh.count = 0; mesh.visible = false; return [name, mesh]; }));
     let risers = [], risersOf = null;
     api.rise = (day, eye) => { // true when one near the eye has moved, so its shadow must too
@@ -316,7 +322,7 @@
         s.up = up; const down = s.deep * (1 - up);
         s.place.copy(s.rest); s.place.elements[13] -= down; s.back.copy(s.place).invert(); s.box.copy(s.full); s.box.min.y -= down; s.box.max.y -= down; s.box.getBoundingSphere(s.ball);
         if (s.stop) { s.stop.top = s.box.max.y; s.stop.wide = up ? s.stop.girth : 0; }
-        for (const [mesh, k] of [...made[s.name].map(mesh => [mesh, s.slot]), [echoes[s.name], s.echo]]) { mesh.setMatrixAt(k, s.place); if (mesh.material === stoneMaterial || mesh.material === echo) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 0; } mesh.instanceMatrix.needsUpdate = true; }
+        for (const [mesh, k] of [...made[s.name].map(mesh => [mesh, s.slot]), [echoes[s.name], s.echo]]) { mesh.setMatrixAt(k, s.place); if (mesh.material.isStone || mesh.material === echo) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 0; } mesh.instanceMatrix.needsUpdate = true; }
         near ||= Math.hypot(eye.x - s.m.x, eye.z - s.m.z) < 260;
       }
       return near;

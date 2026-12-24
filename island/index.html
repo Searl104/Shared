@@ -1249,6 +1249,8 @@ const stoneVertex = /* glsl */`
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
+// One stone, four ways, so that plain rock does not carry the book's tooling with it. PLAIN: rock and nothing else. CAPPED: with a worn top that holds rain.
+// SIGNED: with the calendar's signs. None of these: everything carved, woven or bound.
 const stoneFragment = /* glsl */`
   precision highp float;
   uniform sampler2D uPaint, uShade, uDetail, uGrain, uCaps, uWrap;
@@ -1258,6 +1260,16 @@ const stoneFragment = /* glsl */`
   varying vec3 vRoot;
   varying float vClean; // 1 where no moss grows: under a roof, or freshly laid
   varying vec3 vCap; // where on a column's top, and whether it wears the weathered texture
+  #if defined(PLAIN) || defined(CAPPED) || defined(SIGNED)
+    #define ROCK
+  #endif
+  #ifdef CAPPED
+    #define WHAT 1.0
+  #elif defined(ROCK)
+    #define WHAT 0.0
+  #else
+    #define WHAT vCap.z
+  #endif
   ${LIGHT}
   ${LAND}
   ${SOLID}
@@ -1266,6 +1278,7 @@ const stoneFragment = /* glsl */`
   uniform float uTime;
   ${SKY}
   ${RINGS}
+  #ifdef SIGNED
   /* The ring of stones is the island's calendar: one sign cut in each column. How far q lies from the groove, in half widths of the sign. */
   uniform vec3 uRing; // its middle, and how far out it reaches
   uniform vec4 uSigns[6], uFaces[6]; // where each sign is cut and how brightly it glows; which way it faces and how big it is
@@ -1280,6 +1293,7 @@ const stoneFragment = /* glsl */`
     if (k == 4) return min(length(q) - 0.50, hoop(q, 0.80));                                                            // the Long Shadow
     return min(length(q - vec2(0.0, 0.26)) - 0.30, stroke_(q, vec2(-0.74, -0.42), vec2(0.74, -0.42)));                  // the Lesser's Reign: alone above the sea
   }
+  #endif
   #endif
   void main() {
     #ifdef MIRROR
@@ -1304,10 +1318,11 @@ const stoneFragment = /* glsl */`
     c *= 0.80 + grain * 0.40;
     // Chipped, pitted faces, laid flat on whichever side this is.
     c *= 1.0 + (texture2D(uGrain, on / 8.0 + vStone.x).b - 0.5) * 1.5;
-    float joint = vCap.z > 6.5 ? 0.25 : abs(fract(vStone.y * 0.75 + vStone.x * 5.0) - 0.5);
+    float joint = WHAT > 6.5 ? 0.25 : abs(fract(vStone.y * 0.75 + vStone.x * 5.0) - 0.5);
     c *= 1.0 - 0.16 * (1.0 - smoothstep(0.01, 0.03, joint));
     float pool = 0.0, rained = 0.0, gloss = 1.0, film = 0.0, mossy = 1.0, sky_ = 1.0;
-    if (vCap.z > 6.5) { // the cover over the lectern: the island's own basalt, some faces as they split and some cut and honed
+    #ifndef ROCK
+    if (WHAT > 6.5) { // the cover over the lectern: the island's own basalt, some faces as they split and some cut and honed
       float part = floor(vStone.y); sky_ = clamp((vStone.y - part - 0.04) / 0.9, 0.0, 1.0);
       vec4 broad = texture2D(uDetail, on / 5.3 + vStone.x); float fine = texture2D(uGrain, on / 3.1 + vStone.x).b;
       if (part > 0.5 && part < 1.5) { // honed: smoother and a shade deeper, with the faint sweep of the rubbing stone
@@ -1317,7 +1332,7 @@ const stoneFragment = /* glsl */`
       c *= mix(0.70, 1.0, smoothstep(0.0, 2.4, spot.y + broad.b * 1.2)); // damp at the foot
       mossy = part > 2.5 ? 0.5 * smoothstep(0.50, 0.66, broad.b) : part > 1.5 ? smoothstep(0.44, 0.62, broad.b * 0.6 + broad.g * 0.25 + (1.0 - sky_) * 0.6) * 0.9 : 0.0;
       if (part > 1.5 && part < 2.5) rained = smoothstep(0.6, 0.95, N.y) * (1.0 - mossy) * 0.8;
-    } else if (vCap.z > 5.5) { // a book: tooled leather, paper, brass
+    } else if (WHAT > 5.5) { // a book: tooled leather, paper, brass
       float part = floor(vStone.y + 0.5), moved = step(9.5, part), h = 0.0, near_ = 1.0 - smoothstep(18.0, 70.0, length(vWorld - cameraPosition));
       part -= moved * 10.0; vec2 p = vCap.xy; float fine = max(fwidth(p.x), fwidth(p.y)) + 0.002;
       float hide = texture2D(uDetail, p * 1.9 + 0.3).g, pores = texture2D(uGrain, p * 1.35 + part * 0.37).b, worn = texture2D(uDetail, p * 0.33 + 0.6).b;
@@ -1360,11 +1375,11 @@ const stoneFragment = /* glsl */`
       vec3 sx = dFdx(vWorld), sy = dFdy(vWorld), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1); vec3 slope = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
       N = normalize(abs(det) * N - slope * 2.2 * near_);
       c *= mix(0.55, 1.0, max(moved, smoothstep(0.0, 0.10, spot.y))); // dim where it meets the stone
-    } else if (vCap.z > 4.5) { // the measuring stick: a band to every ten centimetres, red and white, black and white in the second half of each metre
+    } else if (WHAT > 4.5) { // the measuring stick: a band to every ten centimetres, red and white, black and white in the second half of each metre
       float high = spot.y / ${METER}.0, band = step(0.5, fract(high * 5.0)), half_ = step(0.5, fract(high)), whole = 1.0 - step(0.012, abs(high - floor(high + 0.5)));
       c = mix(mix(vec3(0.75, 0.03, 0.03), vec3(0.02), half_), vec3(0.85), band); c = mix(c, vec3(0.95, 0.75, 0.05), whole);
-    } else if (vCap.z > 3.5) c = mix(vec3(0.105, 0.110, 0.130), vec3(0.420, 0.405, 0.405), fract(vRoot.x * 3.7 + vRoot.z * 5.1)) * (0.65 + 0.70 * grain); // a loose pebble
-    else if (vCap.z > 2.5) { // a basket: reeds passing over and under the stakes, a band of fern, everything bleached by weather
+    } else if (WHAT > 3.5) c = mix(vec3(0.105, 0.110, 0.130), vec3(0.420, 0.405, 0.405), fract(vRoot.x * 3.7 + vRoot.z * 5.1)) * (0.65 + 0.70 * grain); // a loose pebble
+    else if (WHAT > 2.5) { // a basket: reeds passing over and under the stakes, a band of fern, everything bleached by weather
       float kind = floor(vStone.y + 0.5), old = fract(vStone.x * 5.7);
       vec2 w = vCap.xy, f = fract(w) - 0.5, wide = max(fwidth(w), vec2(1e-4)); float row = floor(w.y), fine = 1.0 - smoothstep(0.25, 0.8, max(wide.x, wide.y));
       vec3 reed = mix(vec3(0.560, 0.410, 0.200), vec3(0.400, 0.335, 0.225), old), fern = mix(vec3(0.170, 0.235, 0.075), vec3(0.370, 0.165, 0.065), old * 0.8);
@@ -1378,11 +1393,13 @@ const stoneFragment = /* glsl */`
         c *= kind > 0.5 ? 0.42 : 0.80 + 0.20 * smoothstep(0.0, 3.0, w.y); // dim within, damp at the foot
       } else if (kind < 2.5) { float turn = fract(w.x + w.y * 0.8); c = mix(reed, fern, step(0.72, fract(w.y * 0.27)) * 0.8) * (0.45 + 0.75 * sin(turn * 3.14159)); }
       else c = reed * 1.15;
-    } else if (vCap.z > 1.5) { // the lectern: carved, worn and cracked in a texture of its own, with a little grit when we are close
+    } else if (WHAT > 1.5) { // the lectern: carved, worn and cracked in a texture of its own, with a little grit when we are close
       float carved = texture2D(uWrap, vCap.xy).r;
       c = mix(vec3(0.026, 0.028, 0.042), vec3(0.290, 0.300, 0.385), smoothstep(0.02, 0.95, carved)) * (0.90 + 0.20 * texture2D(uDetail, on / 1.7).g);
     }
-    if (vCap.z > 0.5 && vCap.z < 1.5 && N.y > 0.7) {
+    #endif
+    #ifndef PLAIN
+    if (WHAT > 0.5 && WHAT < 1.5 && N.y > 0.7) {
       vec2 worn = texture2D(uCaps, vec2((clamp(vCap.x * 0.485 + 0.5, 0.01, 0.99) + step(0.5, fract(vStone.x * 7.3))) * 0.5, vCap.y * 0.485 + 0.5)).rg;
       c *= 0.55 + 1.75 * worn.r;
       rained = 1.0 - smoothstep(0.90, 0.97, vClean); // dry under a roof
@@ -1390,6 +1407,7 @@ const stoneFragment = /* glsl */`
       pool = smoothstep(0.10, 0.34, worn.g * 0.8 + (0.5 - worn.r) * 0.55 + (texture2D(uDetail, vWorld.xz / 9.0).b - 0.5) * 1.1) * rained * smoothstep(0.93, 0.80, max(abs(vCap.y) / 0.866, abs(vCap.x) * 0.866 + abs(vCap.y) * 0.5));
       c *= mix(1.0, mix(0.66, 0.34, pool), rained); // wet stone is darker, drowned stone darker still
     }
+    #endif
     // Moss and lichen where rain can rest.
     float rest = N.y + (grain - 0.5) * 0.5, high = smoothstep(4.0, 15.0, vWorld.y + grain * 4.0) * (1.0 - vClean);
     float cover = smoothstep(0.34, 0.60, rest * 0.62 + (grain - 0.5) * 0.9) * high * mossy, away = length(vWorld - cameraPosition);
@@ -1417,7 +1435,7 @@ const stoneFragment = /* glsl */`
     }
     #endif
     float cut_ = 0.0, halo_ = 0.0, wakes = 0.0;
-    #ifndef MIRROR
+    #if defined(SIGNED) && !defined(MIRROR)
     if (distance(vWorld.xz, uRing.xy) < uRing.z) for (int k = 0; k < 6; k++) {
       vec3 off = vWorld - uSigns[k].xyz, face = uFaces[k].xyz; float size = uFaces[k].w; if (size < 0.1 || dot(off, off) > size * size * 7.0 || abs(dot(off, face)) > 0.8 || dot(N, face) < 0.75) continue;
       vec3 side = normalize(vec3(face.z, 0.0, -face.x)), rise_ = cross(face, side); vec2 q = vec2(dot(off, side), dot(off, rise_)) / size;
@@ -1436,16 +1454,21 @@ const stoneFragment = /* glsl */`
     c = mix(c, c * vec3(0.50, 0.62, 0.52) + vec3(0.004, 0.012, 0.006), wash * step(up, 30.0)); // weed and wet where the tide reaches
     float facing = max(dot(N, SUN), 0.0), sun = facing > 0.0 || up < 2.0 ? sunAt(vWorld, N * 0.22 + vec3(0.0, 0.05, 0.0)) : 0.0;
     vec3 lit = c * (SUNLIGHT * facing * sun * 0.85 + skylight(N) * mix(0.35, 1.0, open) * sky_);
-    lit += c * vec3(0.30, 0.42, 0.12) * uAmb * max(-N.y * 0.5 + 0.5, 0.0) * (1.0 - open * 0.6) * (vCap.z > 6.5 ? 0.25 : 1.0); // green bounced off the meadow
+    lit += c * vec3(0.30, 0.42, 0.12) * uAmb * max(-N.y * 0.5 + 0.5, 0.0) * (1.0 - open * 0.6) * (WHAT > 6.5 ? 0.25 : 1.0); // green bounced off the meadow
     // Under the cover, light comes in low between the columns and up off the wet floor, more from the sun's side: enough to read the carving by.
-    if (vCap.z > 6.5) lit += uAmb * c * (vec3(0.50, 0.55, 0.66) * max(-N.y, 0.0) + mix(vec3(0.16, 0.19, 0.25), vec3(0.62, 0.42, 0.28), max(dot(N, normalize(vec3(SUN.x, 0.0, SUN.z))), 0.0) * uHour.y) * (1.0 - abs(N.y))) * pow(sky_, 2.0) * 1.9 * smoothstep(0.92, 0.70, sky_);
+    #ifndef ROCK
+    if (WHAT > 6.5) lit += uAmb * c * (vec3(0.50, 0.55, 0.66) * max(-N.y, 0.0) + mix(vec3(0.16, 0.19, 0.25), vec3(0.62, 0.42, 0.28), max(dot(N, normalize(vec3(SUN.x, 0.0, SUN.z))), 0.0) * uHour.y) * (1.0 - abs(N.y))) * pow(sky_, 2.0) * 1.9 * smoothstep(0.92, 0.70, sky_);
+    #endif
     vec3 col = develop(lit);
     #ifndef MIRROR
+      #ifdef SIGNED
       if (wakes > 0.0) { // light wells up in the groove and spills on the stone about it
         float breath = 0.94 + 0.06 * sin(uTime * ${cycles(30)}), w = wakes * breath;
         col = mix(col, mix(vec3(0.85, 0.36, 0.10), vec3(1.0, 0.86, 0.56), w * w) * (0.55 + 0.65 * w), cut_ * smoothstep(0.0, 0.35, w)); col += vec3(1.0, 0.50, 0.18) * halo_ * w * w * 0.55;
       }
-      col += sheen(normalize(vWorld - cameraPosition), normalize(N + vec3(grain - 0.5, 0.0, 0.5 - grain) * 0.22 * (1.0 - 0.85 * pool)), 0.25 + 0.75 * sun) * mix(0.45, 0.8, smoothstep(0.5, 0.9, N.y)) * (1.0 + 0.9 * pool) * gloss * (vCap.z > 5.5 ? mix(vec3(1.0), c * 3.0 + 0.25, 0.7) : vec3(1.0));
+      #endif
+      col += sheen(normalize(vWorld - cameraPosition), normalize(N + vec3(grain - 0.5, 0.0, 0.5 - grain) * 0.22 * (1.0 - 0.85 * pool)), 0.25 + 0.75 * sun) * mix(0.45, 0.8, smoothstep(0.5, 0.9, N.y)) * (1.0 + 0.9 * pool) * gloss * (WHAT > 5.5 ? mix(vec3(1.0), c * 3.0 + 0.25, 0.7) : vec3(1.0));
+      #ifndef ROCK
       if (film > 0.0) {
         // The black film is a dark mirror. It gives back the underside of the roof, the six pillars, and the sky between them, each found by following the ray.
         vec3 look = normalize(vWorld - cameraPosition), up_ = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.85) + vec3(grain - 0.5, 0.0, 0.5 - grain) * 0.006), R = reflect(look, up_); R.y = max(R.y, 0.01); R = normalize(R);
@@ -1464,6 +1487,8 @@ const stoneFragment = /* glsl */`
         float graze = pow(1.0 - clamp(-dot(look, up_), 0.0, 1.0), 3.0);
         col = mix(col, seen_ * mix(0.42, 0.95, graze), film);
       }
+      #endif
+      #ifndef PLAIN
       if (rained > 0.0) {
         // A film of rain gives back the sky; the puddles give it back clearly, broken by the rings of falling drops.
         vec3 look = vWorld - cameraPosition; float far = length(look), t = uTime / ${LOOP}.0; look /= far;
@@ -1474,6 +1499,7 @@ const stoneFragment = /* glsl */`
         col = mix(col, skyColor(R, mix(3.5, 0.3, pool)) * mix(1.0, 1.10, pool), rained * mix(0.07 + 0.42 * graze, 0.24 + 0.72 * graze, pool));
         col += vec3(0.55, 0.60, 0.68) * min(length(drops) * 1.6, 0.5) * (0.4 + 0.6 * pool); // the lip of each ring catches the light
       }
+      #endif
     #endif
     // Turf creeps up the foot in ragged tufts. It borrows only the meadow's broad colour, so nothing smears down the side.
     if (up < 1.7) {
@@ -2474,8 +2500,9 @@ async function start(saved) {
       });
     };
   }
-  const stoneMaterial = material(stoneVertex, stoneFragment);
-  const cullStones = standStones(scene, stoneMaterial), cullReflected = standStones(reflected, material(stoneVertex, stoneFragment, { defines: { MIRROR: 1 } }));
+  const stoneLook = (...defines) => Object.assign(material(stoneVertex, stoneFragment, { defines: Object.fromEntries(defines.map(d => [d, 1])) }), { isStone: true });
+  const plainStone = stoneLook('PLAIN'), cappedStone = stoneLook('CAPPED'), signedStone = stoneLook('SIGNED'), stoneMaterial = stoneLook();
+  const cullStones = standStones(scene, plainStone), cullReflected = standStones(reflected, material(stoneVertex, stoneFragment, { defines: { MIRROR: 1, PLAIN: 1 } }));
   // A stone's reflection lies on the water between it and us. If that spot is dry land, nobody can see it.
   const reflects = plot => plot.stones.some(({ x, z, top }) => {
     if (top <= 0) return false;
@@ -2930,8 +2957,9 @@ async function start(saved) {
     COLUMNS.forEach((name, kind) => { geometry[name] = shapes[kind]; });
     const wrap = new Uint16Array(Uint8Array.from(atob(WRAP_AT), c => c.charCodeAt(0)).buffer);
     geometry.plinth.setAttribute('aWrap', new THREE.BufferAttribute(wrap, 2, true));
+    const lookOf = name => /^cap/.test(name) ? cappedStone : /^(boulder|seat)/.test(name) || COLUMNS.includes(name) ? plainStone : /^(mono|pillar|slab)/.test(name) ? signedStone : stoneMaterial;
     for (const name in geometry) {
-      made[name] = [[scene, stoneMaterial], [casters, caster]].map(([to, look]) => { const mesh = add(to, new THREE.InstancedMesh(geometry[name], look, HOLD)); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.visible = false; return mesh; });
+      made[name] = [[scene, lookOf(name)], [casters, caster]].map(([to, look]) => { const mesh = add(to, new THREE.InstancedMesh(geometry[name], look, HOLD)); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.visible = false; return mesh; });
     }
     // The trail's stones: basalt treads sunk where it is steep, and cobbles kicked to its edges.
     { const luck = (a, b) => { const n = Math.sin(a * 91.7 + b * 47.3) * 43758.5453; return n - Math.floor(n); }, treads = [], cobbles = [];
@@ -2953,10 +2981,12 @@ async function start(saved) {
         const x = -79 + 32 * luck(n, 31), z = 230 + 32 * luck(n, 32), deep = pebbled(x, z); if (deep < -1.3 || trailOff(x, z) < 1.5 || luck(n, 33) > (deep < 1.2 ? 0.9 : 0.35)) continue;
         loose.push({ x, z, size: 0.42 + 0.85 * luck(n, 34) ** 3, turn: luck(n, 35) * 6.28 });
       }
-      const lay = (name, list, put) => { const g = geometry[name]; g.computeBoundingBox(); for (const [to, look] of [[scene, stoneMaterial], [casters, caster]]) {
-        const mesh = add(to, new THREE.InstancedMesh(g, look, list.length));
-        list.forEach((s, k) => { put(s, g.boundingBox); pose.updateMatrix(); mesh.setMatrixAt(k, pose.matrix); if (look === stoneMaterial) { mesh.instanceMatrix.array[k * 16 + 3] = name === 'cap2' ? 0.75 : name === 'pebble' ? 1 : 0.55; mesh.instanceMatrix.array[k * 16 + 7] = name === 'cap2' ? 1 : name === 'pebble' ? 4 : 0; } });
-        mesh.computeBoundingSphere();
+      // In stretches of forty, so those out of view are left out.
+      const lay = (name, all, put) => { const g = geometry[name]; g.computeBoundingBox(); for (let from = 0; from < all.length; from += 40) for (const [to, look] of [[scene, lookOf(name)], [casters, caster]]) {
+        const list = all.slice(from, from + 40), mesh = add(to, new THREE.InstancedMesh(g, look, list.length));
+        list.forEach((s, k) => { put(s, g.boundingBox); pose.updateMatrix(); mesh.setMatrixAt(k, pose.matrix); });
+        mesh.computeBoundingSphere(); mesh.frustumCulled = true; // before the marks below, which are kept in the matrices' spare corners
+        list.forEach((s, k) => { if (look.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = name === 'cap2' ? 0.75 : name === 'pebble' ? 1 : 0.55; mesh.instanceMatrix.array[k * 16 + 7] = name === 'cap2' ? 1 : name === 'pebble' ? 4 : 0; } });
       } };
       lay('cap2', treads, (s, box) => { pose.position.set(s.x, s.y - box.max.y * s.size, s.z); const lean = new THREE.Vector3((island.height(s.x - 1.5, s.z) - island.height(s.x + 1.5, s.z)) / 3, 1, (island.height(s.x, s.z - 1.5) - island.height(s.x, s.z + 1.5)) / 3).multiply(new THREE.Vector3(0.75, 1, 0.75)).normalize();
         pose.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), lean).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.turn)); pose.scale.setScalar(s.size); });
@@ -2995,8 +3025,11 @@ async function start(saved) {
       for (const s of api.stones) if (covered.some(roof => roof !== s && roof.m.y > s.box.max.y - 0.4 && Math.abs(v.set(s.m.x, roof.m.y, s.m.z).applyMatrix4(roof.back).x) < 0.5 && Math.abs(v.z) < 0.5)) s.clean = 1;
       for (const name in made) for (const mesh of made[name]) {
         const list = lists[name] ?? [];
-        list.forEach((s, k) => { s.slot = k; mesh.setMatrixAt(k, s.place); if (mesh.material === stoneMaterial) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = s.shape === 'cap' ? 1 : s.shape === 'plinth' ? 2 : s.shape === 'basket' ? 3 : s.shape === 'stick' ? 5 : s.shape === 'book' ? 6 : s.shape === 'shelter' ? 7 : 0; } });
+        list.forEach((s, k) => { s.slot = k; mesh.setMatrixAt(k, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = s.shape === 'cap' ? 1 : s.shape === 'plinth' ? 2 : s.shape === 'basket' ? 3 : s.shape === 'stick' ? 5 : s.shape === 'book' ? 6 : s.shape === 'shelter' ? 7 : 0; } });
         mesh.count = list.length; mesh.visible = list.length > 0; mesh.instanceMatrix.needsUpdate = true;
+        if (!list.length) continue;
+        const ball = mesh.boundingSphere = list[0].ball.clone(); for (const s of list) ball.union(s.ball); // where they all are, so the lot can be left out when none is in view
+        ball.radius += list.some(s => s.id === 'risers') ? Math.max(...list.map(s => s.m.tall)) + 4 : 4; mesh.frustumCulled = true;
       }
       // Rain stops at a roof: the widest slabs overhead, each as its middle and width, then its depth, turn and underside.
       const roofs = api.stones.filter(s => s.air && s.shape === 'slab').map(s => { const c = v.setFromMatrixScale(s.place); return [s.m.x, s.m.z, c.x / 2, c.z / 2, s.m.turn, s.m.y]; }).concat(api.stones.filter(s => s.shape === 'shelter').map(({ m }) => [m.x, m.z, m.size * 0.72, m.size * 0.72, m.turn, m.y + m.tall * 0.95])).sort((a, b) => b[2] * b[3] - a[2] * a[3]).slice(0, 16);
@@ -3022,7 +3055,7 @@ async function start(saved) {
         const t = state.t, fall = Math.min(Math.max((t - 0.16) / 0.84, 0), 1), turn = fall < 0.5 ? 2.6 * fall * fall * (1 - fall * 0.46) : 1 - 2.6 * (1 - fall) ** 2 * (1 - (1 - fall) * 0.46), swing = Math.min(Math.max(turn, 0), 1);
         const bounce = 0.05 * Math.sin(smooth(0.86, 1, t) * Math.PI) * (state.wants ? 1 : 0); // it gives a little as it lands
         s.place.copy(s.rest).multiply(hingeOn.makeTranslation(BOOK.slide / BOOK.wide, 0, 0)); s.back.copy(s.place).invert();
-        const cover = about(swung.copy(s.place).multiply(hingeOn.makeTranslation(-0.015 / BOOK.wide * smooth(0.5, 1, swing), 0.062 / BOOK.wide * smooth(0.5, 1, swing), 0)), BOOK.hinge, BOOK.over * swing - bounce), put = (name, m) => { for (const mesh of made[name]) { mesh.setMatrixAt(k, m); if (mesh.material === stoneMaterial) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 6; } mesh.count = books.length; mesh.visible = true; mesh.instanceMatrix.needsUpdate = true; } };
+        const cover = about(swung.copy(s.place).multiply(hingeOn.makeTranslation(-0.015 / BOOK.wide * smooth(0.5, 1, swing), 0.062 / BOOK.wide * smooth(0.5, 1, swing), 0)), BOOK.hinge, BOOK.over * swing - bounce), put = (name, m) => { for (const mesh of made[name]) { mesh.setMatrixAt(k, m); if (mesh.material.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 6; } mesh.count = books.length; mesh.visible = true; mesh.instanceMatrix.needsUpdate = true; } };
         put('book', s.place); put('bookcover', cover);
         put('bookstraps', about(cover, BOOK.edge, BOOK.free * smooth(0, 0.20, t) + 0.35 * Math.sin(Math.min(fall * 1.15, 1) * Math.PI) * (state.wants ? 1 : 0.4)));
       });
@@ -3030,7 +3063,7 @@ async function start(saved) {
     };
     /* The six that rise. The stones of the recipe 'risers', in the order of COMING, wait under the sand; each stands at its full
        height for a quarter of a day about the middle of its hour (for an eclipse, the moment of it), climbing just before and sinking just after. The day alone says how high, so it is the same however time runs. */
-    const echo = material(stoneVertex, stoneFragment, { defines: { MIRROR: 1 } });
+    const echo = material(stoneVertex, stoneFragment, { defines: { MIRROR: 1, PLAIN: 1 } });
     const echoes = Object.fromEntries(['mono0', 'mono1', 'mono2'].map(name => { const mesh = add(reflected, new THREE.InstancedMesh(geometry[name], echo, COMING.length)); mesh.count = 0; mesh.visible = false; return [name, mesh]; }));
     let risers = [], risersOf = null;
     api.rise = (day, eye) => { // true when one near the eye has moved, so its shadow must too
@@ -3049,7 +3082,7 @@ async function start(saved) {
         s.up = up; const down = s.deep * (1 - up);
         s.place.copy(s.rest); s.place.elements[13] -= down; s.back.copy(s.place).invert(); s.box.copy(s.full); s.box.min.y -= down; s.box.max.y -= down; s.box.getBoundingSphere(s.ball);
         if (s.stop) { s.stop.top = s.box.max.y; s.stop.wide = up ? s.stop.girth : 0; }
-        for (const [mesh, k] of [...made[s.name].map(mesh => [mesh, s.slot]), [echoes[s.name], s.echo]]) { mesh.setMatrixAt(k, s.place); if (mesh.material === stoneMaterial || mesh.material === echo) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 0; } mesh.instanceMatrix.needsUpdate = true; }
+        for (const [mesh, k] of [...made[s.name].map(mesh => [mesh, s.slot]), [echoes[s.name], s.echo]]) { mesh.setMatrixAt(k, s.place); if (mesh.material.isStone || mesh.material === echo) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 0; } mesh.instanceMatrix.needsUpdate = true; }
         near ||= Math.hypot(eye.x - s.m.x, eye.z - s.m.z) < 260;
       }
       return near;
@@ -4170,6 +4203,16 @@ async function start(saved) {
       COMING.forEach(([wakes, begins, ends], k) => { const come = clamp01((day - wakes) / (begins - wakes)); uniforms.uSigns.value[k].w = day < wakes ? 0 : clamp01((day - wakes) / 0.03) * (0.16 + 0.84 * come ** 1.7) * (1 - clamp01((day - ends) / AWAY)); });
     } };
   })();
+  /* Before anything is coloured, the rock and the land lay down only their distance, so hidden stone is never painted. Phones, tablets and Macs find the
+     nearest surface by themselves, so there this would only be extra work. It is set back a hair, so the painted surface always wins against its own shape. */
+  if (!/iP(hone|ad|od)|Android|Mac/.test(navigator.userAgent)) {
+    const depth = Object.assign(new THREE.ShaderMaterial({ vertexShader: casterVertex, fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }', side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), { isDepth: true });
+    for (const o of [...scene.children]) {
+      const stone = o.isInstancedMesh && o.material.isStone; if (!stone && !(o.isMesh && o.material.fragmentShader === groundFragment && !o.material.defines.HEAPED)) continue;
+      const twin = add(scene, stone ? new THREE.InstancedMesh(o.geometry, depth, 0) : new THREE.Mesh(o.geometry, depth), -1);
+      for (const key of ['visible', 'frustumCulled', ...(stone ? ['count', 'instanceMatrix', 'boundingSphere'] : [])]) Object.defineProperty(twin, key, { get: () => o[key], set() {} });
+    }
+  }
   function drawLayers() {
     calendar.light();
     uniforms.uEye.value.set(...camera.position, camera.zoom * lush.now); uniforms.uLush.value = lush.reach;
@@ -4282,7 +4325,7 @@ async function start(saved) {
   const KINDS = [['GPU', 'ms'], ['Script', 'ms'], ['Triangles', ''], ['Draws', '']], KEPT = 3600, WIDE = LAYERS.length, POSE = 12;
   let held = false;
   for (const o of scene.children) {
-    const k = o.material === stoneMaterial ? 2 : o.renderOrder ? o.renderOrder + 3 : 3;
+    const k = o.material?.isStone || o.material?.isDepth ? 2 : o.renderOrder ? o.renderOrder + 3 : 3;
     o.layers.set(k); o.onBeforeRender = () => tracer.mark(k);
   }
   camera.layers.enableAll();

@@ -7,7 +7,7 @@ await p.goto('https://rig.test/');await p.waitForFunction(()=>window.T,null,{tim
 const V={opening:[[-352,92,-452],[.65,-.11,.75]],ring:[[-119.8,19.4,208.3],[.79,0,.6]],plinth:[[-36,66,8],[-.7,-.12,-.7]]}[process.argv[2]];
 console.log(process.argv[2],await p.evaluate(async([at,to])=>{const {THREE,renderer,scene,stoneMaterial:S,camera:c}=T,gl=renderer.getContext();
  c.position.set(...at);c.lookAt(at[0]+to[0],at[1]+to[1],at[2]+to[2]);c.updateMatrixWorld();T.fresh();T.drawLayers();T.drawLayers();
- const W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,stones=[],others=[];scene.traverse(o=>{if(!o.isMesh||!o.visible)return;(o.material===S?stones:others).push(o)});
+ const W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,stones=[],others=[],twins=[];scene.traverse(o=>{if(!o.isMesh||!o.visible)return;(o.material.isStone?stones:o.material.isDepth?twins:others).push(o)});
  const hand=new Set();const tri=o=>(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);
  let natural=0,placed=0;const parts=[];for(const o of stones){const g=T.builds.stones.some(s=>s.geo===o.geometry)||o.instanceMatrix.count===600;const t=tri(o);if(g){placed+=t}else natural+=t;if(t)parts.push([t,o.count,g?'placed':'natural'])}
  const back=stones.map(o=>o.material),buf=new Uint8Array(W*H*4),out={size:W+'x'+H,triangles:{natural:Math.round(natural),placed:Math.round(placed)},biggest:parts.sort((a,b)=>b[0]-a[0]).slice(0,6).map(a=>a.join('/'))};
@@ -17,7 +17,7 @@ console.log(process.argv[2],await p.evaluate(async([at,to])=>{const {THREE,rende
  const allDepth=()=>{const keep=others.map(o=>[o,o.visible,o.material]);const none=M({colorWrite:false});for(const [o] of keep)o.visible=!o.material.transparent&&o.material.depthWrite&&(o.renderOrder===1||o.renderOrder===0);others.forEach(o=>{if(o.visible)o.material.colorWrite=false});stones.forEach(o=>o.material=none);renderer.render(scene,c);keep.forEach(([o,v])=>{o.material.colorWrite=true;o.visible=v})};
  out.layersOfStone=count(M({depthTest:false}))[0];const d=count(M({}));out.shadedInDrawOrder=d[0];out.screenCovered=d[1];out.trulyVisible=count(M({depthFunc:THREE.LessEqualDepth,depthWrite:false}),allDepth)[0];
  // time, on this machine's software renderer: only good for comparing one with another
- const time=m=>{for(const o of stones)o.material=m??S;others.forEach(o=>o.visible=false);renderer.autoClear=true;const px=new Uint8Array(4),go=()=>{renderer.render(scene,c);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)};go();const t=[];for(let k=0;k<5;k++){const s=performance.now();go();t.push(performance.now()-s)}others.forEach(o=>o.visible=true);stones.forEach((o,k)=>o.material=back[k]);return +t.sort((a,b)=>a-b)[2].toFixed(1)};
- out.timeFull=time();out.timeFlatColour=time(M({blending:THREE.NoBlending}));out.timeOneSide=(()=>{const m=S.clone;return null})();
+ const time=m=>{stones.forEach((o,k)=>o.material=m??back[k]);others.forEach(o=>o.visible=false);renderer.autoClear=true;const px=new Uint8Array(4),go=()=>{renderer.render(scene,c);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)};go();const t=[];for(let k=0;k<5;k++){const s=performance.now();go();t.push(performance.now()-s)}others.forEach(o=>o.visible=true);stones.forEach((o,k)=>o.material=back[k]);return +t.sort((a,b)=>a-b)[2].toFixed(1)};
+ out.timeFull=time();out.timeFlatColour=time(M({blending:THREE.NoBlending}));
  for(const o of stones)o.v=o.visible;for(const o of stones)if(o.instanceMatrix.count===600)o.visible=false;out.timeWithoutPlaced=time();out.flatWithoutPlaced=time(M({blending:THREE.NoBlending}));for(const o of stones)o.visible=o.v;
  return JSON.stringify(out)},V));console.log('errors',err.slice(0,3));await b.close()})();

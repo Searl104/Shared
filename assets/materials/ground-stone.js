@@ -173,6 +173,8 @@ const stoneVertex = /* glsl */`
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
+// One stone, four ways, so that plain rock does not carry the book's tooling with it. PLAIN: rock and nothing else. CAPPED: with a worn top that holds rain.
+// SIGNED: with the calendar's signs. None of these: everything carved, woven or bound.
 const stoneFragment = /* glsl */`
   precision highp float;
   uniform sampler2D uPaint, uShade, uDetail, uGrain, uCaps, uWrap;
@@ -182,6 +184,16 @@ const stoneFragment = /* glsl */`
   varying vec3 vRoot;
   varying float vClean; // 1 where no moss grows: under a roof, or freshly laid
   varying vec3 vCap; // where on a column's top, and whether it wears the weathered texture
+  #if defined(PLAIN) || defined(CAPPED) || defined(SIGNED)
+    #define ROCK
+  #endif
+  #ifdef CAPPED
+    #define WHAT 1.0
+  #elif defined(ROCK)
+    #define WHAT 0.0
+  #else
+    #define WHAT vCap.z
+  #endif
   ${LIGHT}
   ${LAND}
   ${SOLID}
@@ -190,6 +202,7 @@ const stoneFragment = /* glsl */`
   uniform float uTime;
   ${SKY}
   ${RINGS}
+  #ifdef SIGNED
   /* The ring of stones is the island's calendar: one sign cut in each column. How far q lies from the groove, in half widths of the sign. */
   uniform vec3 uRing; // its middle, and how far out it reaches
   uniform vec4 uSigns[6], uFaces[6]; // where each sign is cut and how brightly it glows; which way it faces and how big it is
@@ -204,6 +217,7 @@ const stoneFragment = /* glsl */`
     if (k == 4) return min(length(q) - 0.50, hoop(q, 0.80));                                                            // the Long Shadow
     return min(length(q - vec2(0.0, 0.26)) - 0.30, stroke_(q, vec2(-0.74, -0.42), vec2(0.74, -0.42)));                  // the Lesser's Reign: alone above the sea
   }
+  #endif
   #endif
   void main() {
     #ifdef MIRROR
@@ -228,10 +242,11 @@ const stoneFragment = /* glsl */`
     c *= 0.80 + grain * 0.40;
     // Chipped, pitted faces, laid flat on whichever side this is.
     c *= 1.0 + (texture2D(uGrain, on / 8.0 + vStone.x).b - 0.5) * 1.5;
-    float joint = vCap.z > 6.5 ? 0.25 : abs(fract(vStone.y * 0.75 + vStone.x * 5.0) - 0.5);
+    float joint = WHAT > 6.5 ? 0.25 : abs(fract(vStone.y * 0.75 + vStone.x * 5.0) - 0.5);
     c *= 1.0 - 0.16 * (1.0 - smoothstep(0.01, 0.03, joint));
     float pool = 0.0, rained = 0.0, gloss = 1.0, film = 0.0, mossy = 1.0, sky_ = 1.0;
-    if (vCap.z > 6.5) { // the cover over the lectern: the island's own basalt, some faces as they split and some cut and honed
+    #ifndef ROCK
+    if (WHAT > 6.5) { // the cover over the lectern: the island's own basalt, some faces as they split and some cut and honed
       float part = floor(vStone.y); sky_ = clamp((vStone.y - part - 0.04) / 0.9, 0.0, 1.0);
       vec4 broad = texture2D(uDetail, on / 5.3 + vStone.x); float fine = texture2D(uGrain, on / 3.1 + vStone.x).b;
       if (part > 0.5 && part < 1.5) { // honed: smoother and a shade deeper, with the faint sweep of the rubbing stone
@@ -241,7 +256,7 @@ const stoneFragment = /* glsl */`
       c *= mix(0.70, 1.0, smoothstep(0.0, 2.4, spot.y + broad.b * 1.2)); // damp at the foot
       mossy = part > 2.5 ? 0.5 * smoothstep(0.50, 0.66, broad.b) : part > 1.5 ? smoothstep(0.44, 0.62, broad.b * 0.6 + broad.g * 0.25 + (1.0 - sky_) * 0.6) * 0.9 : 0.0;
       if (part > 1.5 && part < 2.5) rained = smoothstep(0.6, 0.95, N.y) * (1.0 - mossy) * 0.8;
-    } else if (vCap.z > 5.5) { // a book: tooled leather, paper, brass
+    } else if (WHAT > 5.5) { // a book: tooled leather, paper, brass
       float part = floor(vStone.y + 0.5), moved = step(9.5, part), h = 0.0, near_ = 1.0 - smoothstep(18.0, 70.0, length(vWorld - cameraPosition));
       part -= moved * 10.0; vec2 p = vCap.xy; float fine = max(fwidth(p.x), fwidth(p.y)) + 0.002;
       float hide = texture2D(uDetail, p * 1.9 + 0.3).g, pores = texture2D(uGrain, p * 1.35 + part * 0.37).b, worn = texture2D(uDetail, p * 0.33 + 0.6).b;
@@ -284,11 +299,11 @@ const stoneFragment = /* glsl */`
       vec3 sx = dFdx(vWorld), sy = dFdy(vWorld), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1); vec3 slope = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
       N = normalize(abs(det) * N - slope * 2.2 * near_);
       c *= mix(0.55, 1.0, max(moved, smoothstep(0.0, 0.10, spot.y))); // dim where it meets the stone
-    } else if (vCap.z > 4.5) { // the measuring stick: a band to every ten centimetres, red and white, black and white in the second half of each metre
+    } else if (WHAT > 4.5) { // the measuring stick: a band to every ten centimetres, red and white, black and white in the second half of each metre
       float high = spot.y / ${METER}.0, band = step(0.5, fract(high * 5.0)), half_ = step(0.5, fract(high)), whole = 1.0 - step(0.012, abs(high - floor(high + 0.5)));
       c = mix(mix(vec3(0.75, 0.03, 0.03), vec3(0.02), half_), vec3(0.85), band); c = mix(c, vec3(0.95, 0.75, 0.05), whole);
-    } else if (vCap.z > 3.5) c = mix(vec3(0.105, 0.110, 0.130), vec3(0.420, 0.405, 0.405), fract(vRoot.x * 3.7 + vRoot.z * 5.1)) * (0.65 + 0.70 * grain); // a loose pebble
-    else if (vCap.z > 2.5) { // a basket: reeds passing over and under the stakes, a band of fern, everything bleached by weather
+    } else if (WHAT > 3.5) c = mix(vec3(0.105, 0.110, 0.130), vec3(0.420, 0.405, 0.405), fract(vRoot.x * 3.7 + vRoot.z * 5.1)) * (0.65 + 0.70 * grain); // a loose pebble
+    else if (WHAT > 2.5) { // a basket: reeds passing over and under the stakes, a band of fern, everything bleached by weather
       float kind = floor(vStone.y + 0.5), old = fract(vStone.x * 5.7);
       vec2 w = vCap.xy, f = fract(w) - 0.5, wide = max(fwidth(w), vec2(1e-4)); float row = floor(w.y), fine = 1.0 - smoothstep(0.25, 0.8, max(wide.x, wide.y));
       vec3 reed = mix(vec3(0.560, 0.410, 0.200), vec3(0.400, 0.335, 0.225), old), fern = mix(vec3(0.170, 0.235, 0.075), vec3(0.370, 0.165, 0.065), old * 0.8);
@@ -302,11 +317,13 @@ const stoneFragment = /* glsl */`
         c *= kind > 0.5 ? 0.42 : 0.80 + 0.20 * smoothstep(0.0, 3.0, w.y); // dim within, damp at the foot
       } else if (kind < 2.5) { float turn = fract(w.x + w.y * 0.8); c = mix(reed, fern, step(0.72, fract(w.y * 0.27)) * 0.8) * (0.45 + 0.75 * sin(turn * 3.14159)); }
       else c = reed * 1.15;
-    } else if (vCap.z > 1.5) { // the lectern: carved, worn and cracked in a texture of its own, with a little grit when we are close
+    } else if (WHAT > 1.5) { // the lectern: carved, worn and cracked in a texture of its own, with a little grit when we are close
       float carved = texture2D(uWrap, vCap.xy).r;
       c = mix(vec3(0.026, 0.028, 0.042), vec3(0.290, 0.300, 0.385), smoothstep(0.02, 0.95, carved)) * (0.90 + 0.20 * texture2D(uDetail, on / 1.7).g);
     }
-    if (vCap.z > 0.5 && vCap.z < 1.5 && N.y > 0.7) {
+    #endif
+    #ifndef PLAIN
+    if (WHAT > 0.5 && WHAT < 1.5 && N.y > 0.7) {
       vec2 worn = texture2D(uCaps, vec2((clamp(vCap.x * 0.485 + 0.5, 0.01, 0.99) + step(0.5, fract(vStone.x * 7.3))) * 0.5, vCap.y * 0.485 + 0.5)).rg;
       c *= 0.55 + 1.75 * worn.r;
       rained = 1.0 - smoothstep(0.90, 0.97, vClean); // dry under a roof
@@ -314,6 +331,7 @@ const stoneFragment = /* glsl */`
       pool = smoothstep(0.10, 0.34, worn.g * 0.8 + (0.5 - worn.r) * 0.55 + (texture2D(uDetail, vWorld.xz / 9.0).b - 0.5) * 1.1) * rained * smoothstep(0.93, 0.80, max(abs(vCap.y) / 0.866, abs(vCap.x) * 0.866 + abs(vCap.y) * 0.5));
       c *= mix(1.0, mix(0.66, 0.34, pool), rained); // wet stone is darker, drowned stone darker still
     }
+    #endif
     // Moss and lichen where rain can rest.
     float rest = N.y + (grain - 0.5) * 0.5, high = smoothstep(4.0, 15.0, vWorld.y + grain * 4.0) * (1.0 - vClean);
     float cover = smoothstep(0.34, 0.60, rest * 0.62 + (grain - 0.5) * 0.9) * high * mossy, away = length(vWorld - cameraPosition);
@@ -341,7 +359,7 @@ const stoneFragment = /* glsl */`
     }
     #endif
     float cut_ = 0.0, halo_ = 0.0, wakes = 0.0;
-    #ifndef MIRROR
+    #if defined(SIGNED) && !defined(MIRROR)
     if (distance(vWorld.xz, uRing.xy) < uRing.z) for (int k = 0; k < 6; k++) {
       vec3 off = vWorld - uSigns[k].xyz, face = uFaces[k].xyz; float size = uFaces[k].w; if (size < 0.1 || dot(off, off) > size * size * 7.0 || abs(dot(off, face)) > 0.8 || dot(N, face) < 0.75) continue;
       vec3 side = normalize(vec3(face.z, 0.0, -face.x)), rise_ = cross(face, side); vec2 q = vec2(dot(off, side), dot(off, rise_)) / size;
@@ -360,16 +378,21 @@ const stoneFragment = /* glsl */`
     c = mix(c, c * vec3(0.50, 0.62, 0.52) + vec3(0.004, 0.012, 0.006), wash * step(up, 30.0)); // weed and wet where the tide reaches
     float facing = max(dot(N, SUN), 0.0), sun = facing > 0.0 || up < 2.0 ? sunAt(vWorld, N * 0.22 + vec3(0.0, 0.05, 0.0)) : 0.0;
     vec3 lit = c * (SUNLIGHT * facing * sun * 0.85 + skylight(N) * mix(0.35, 1.0, open) * sky_);
-    lit += c * vec3(0.30, 0.42, 0.12) * uAmb * max(-N.y * 0.5 + 0.5, 0.0) * (1.0 - open * 0.6) * (vCap.z > 6.5 ? 0.25 : 1.0); // green bounced off the meadow
+    lit += c * vec3(0.30, 0.42, 0.12) * uAmb * max(-N.y * 0.5 + 0.5, 0.0) * (1.0 - open * 0.6) * (WHAT > 6.5 ? 0.25 : 1.0); // green bounced off the meadow
     // Under the cover, light comes in low between the columns and up off the wet floor, more from the sun's side: enough to read the carving by.
-    if (vCap.z > 6.5) lit += uAmb * c * (vec3(0.50, 0.55, 0.66) * max(-N.y, 0.0) + mix(vec3(0.16, 0.19, 0.25), vec3(0.62, 0.42, 0.28), max(dot(N, normalize(vec3(SUN.x, 0.0, SUN.z))), 0.0) * uHour.y) * (1.0 - abs(N.y))) * pow(sky_, 2.0) * 1.9 * smoothstep(0.92, 0.70, sky_);
+    #ifndef ROCK
+    if (WHAT > 6.5) lit += uAmb * c * (vec3(0.50, 0.55, 0.66) * max(-N.y, 0.0) + mix(vec3(0.16, 0.19, 0.25), vec3(0.62, 0.42, 0.28), max(dot(N, normalize(vec3(SUN.x, 0.0, SUN.z))), 0.0) * uHour.y) * (1.0 - abs(N.y))) * pow(sky_, 2.0) * 1.9 * smoothstep(0.92, 0.70, sky_);
+    #endif
     vec3 col = develop(lit);
     #ifndef MIRROR
+      #ifdef SIGNED
       if (wakes > 0.0) { // light wells up in the groove and spills on the stone about it
         float breath = 0.94 + 0.06 * sin(uTime * ${cycles(30)}), w = wakes * breath;
         col = mix(col, mix(vec3(0.85, 0.36, 0.10), vec3(1.0, 0.86, 0.56), w * w) * (0.55 + 0.65 * w), cut_ * smoothstep(0.0, 0.35, w)); col += vec3(1.0, 0.50, 0.18) * halo_ * w * w * 0.55;
       }
-      col += sheen(normalize(vWorld - cameraPosition), normalize(N + vec3(grain - 0.5, 0.0, 0.5 - grain) * 0.22 * (1.0 - 0.85 * pool)), 0.25 + 0.75 * sun) * mix(0.45, 0.8, smoothstep(0.5, 0.9, N.y)) * (1.0 + 0.9 * pool) * gloss * (vCap.z > 5.5 ? mix(vec3(1.0), c * 3.0 + 0.25, 0.7) : vec3(1.0));
+      #endif
+      col += sheen(normalize(vWorld - cameraPosition), normalize(N + vec3(grain - 0.5, 0.0, 0.5 - grain) * 0.22 * (1.0 - 0.85 * pool)), 0.25 + 0.75 * sun) * mix(0.45, 0.8, smoothstep(0.5, 0.9, N.y)) * (1.0 + 0.9 * pool) * gloss * (WHAT > 5.5 ? mix(vec3(1.0), c * 3.0 + 0.25, 0.7) : vec3(1.0));
+      #ifndef ROCK
       if (film > 0.0) {
         // The black film is a dark mirror. It gives back the underside of the roof, the six pillars, and the sky between them, each found by following the ray.
         vec3 look = normalize(vWorld - cameraPosition), up_ = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.85) + vec3(grain - 0.5, 0.0, 0.5 - grain) * 0.006), R = reflect(look, up_); R.y = max(R.y, 0.01); R = normalize(R);
@@ -388,6 +411,8 @@ const stoneFragment = /* glsl */`
         float graze = pow(1.0 - clamp(-dot(look, up_), 0.0, 1.0), 3.0);
         col = mix(col, seen_ * mix(0.42, 0.95, graze), film);
       }
+      #endif
+      #ifndef PLAIN
       if (rained > 0.0) {
         // A film of rain gives back the sky; the puddles give it back clearly, broken by the rings of falling drops.
         vec3 look = vWorld - cameraPosition; float far = length(look), t = uTime / ${LOOP}.0; look /= far;
@@ -398,6 +423,7 @@ const stoneFragment = /* glsl */`
         col = mix(col, skyColor(R, mix(3.5, 0.3, pool)) * mix(1.0, 1.10, pool), rained * mix(0.07 + 0.42 * graze, 0.24 + 0.72 * graze, pool));
         col += vec3(0.55, 0.60, 0.68) * min(length(drops) * 1.6, 0.5) * (0.4 + 0.6 * pool); // the lip of each ring catches the light
       }
+      #endif
     #endif
     // Turf creeps up the foot in ragged tufts. It borrows only the meadow's broad colour, so nothing smears down the side.
     if (up < 1.7) {

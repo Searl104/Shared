@@ -322,7 +322,7 @@
         s.up = up; const down = s.deep * (1 - up);
         s.place.copy(s.rest); s.place.elements[13] -= down; s.back.copy(s.place).invert(); s.box.copy(s.full); s.box.min.y -= down; s.box.max.y -= down; s.box.getBoundingSphere(s.ball);
         if (s.stop) { s.stop.top = s.box.max.y; s.stop.wide = up ? s.stop.girth : 0; }
-        for (const [mesh, k] of [...made[s.name].map(mesh => [mesh, s.slot]), [echoes[s.name], s.echo]]) { mesh.setMatrixAt(k, s.place); if (mesh.material.isStone || mesh.material === echo) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 0; } mesh.instanceMatrix.needsUpdate = true; }
+        for (const [mesh, k] of [...made[s.name].map(mesh => [mesh, s.slot]), [echoes[s.name], s.echo]]) { mesh.setMatrixAt(k, s.place); if (mesh.material.isStone || mesh.material === echo) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = 0; mesh.instanceMatrix.array[k * 16 + 11] = down; } mesh.instanceMatrix.needsUpdate = true; }
         near ||= Math.hypot(eye.x - s.m.x, eye.z - s.m.z) < 260;
       }
       return near;

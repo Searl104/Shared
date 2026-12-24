@@ -1,21 +1,22 @@
 # The kit for natural columns: long and short bodies, and the broken ends that cap them. Any cap sits on any body, and bodies on each other,
-# because every joint is the same true hexagon (as wide as the shore's columns). A body hangs down from z=0; a cap stands up from it.
+# because every joint is the same true hexagon (as wide as the shore's columns). No line shows where they meet: the rock's texture runs straight across, so nothing here may mark a joint. A body hangs down from z=0; a cap stands up from it.
 import math, subprocess
 from concurrent.futures import ThreadPoolExecutor
 R=0.205; A=R*math.cos(math.pi/6)
 def at(turn,far): a=math.radians(turn); return f"{far*math.cos(a):.4f},{far*math.sin(a):.4f}"
-def crack(z): return f" | cut(cyl(0.3,0.012,segs=6,z0={z}) | cut(cyl({R-0.009:.4f},0.03,segs=6,z0={z-0.01:.3f})))"      # where it parted across as it cooled
-def flake(face,z,tall,wide=.16,deep=.012,tip=0): return f" | cut(box(0.1,{wide},{tall}) | rot(0,{tip},0) | move({A+.05-deep:.4f},0,{z}) | rot(0,0,{30+60*face}))" # a skin of stone gone from one face
+def flake(face,z,tall,wide=.16,deep=.012):
+    tip=-math.degrees(math.atan(2.1*deep/tall)) # deepest at the top and fading out below, so there is no ledge for moss to draw a line on
+    return f" | cut(box(0.1,{wide},{tall}) | rot(0,{tip},0) | move({A+.05-deep:.4f},0,{z}) | rot(0,0,{30+60*face}))" # a skin of stone gone from one face
 def knock(corner,z,bite,tip=34,s=.22): return f" | cut(box({s},{s},{s}) | rot(0,{tip},0) | move({R+s*.62-bite:.4f},0,{z}) | rot(0,0,{60*corner}))"                   # an edge chipped
 def slant(tilt,turn,z): return f" | cut(box(2,2,1,at=(0,0,0.5)) | rot(0,{tilt},0) | rot(0,0,{turn}) | move(0,0,{z}))"
 body=lambda L,*c: f"cyl({R},{L},segs=6,z0={-L})"+"".join(c)
 cap=lambda h,*c: f"cyl({R},{h},segs=6,z0=0)"+"".join(c)
 LONG,SHORT=.95,.42
 PARTS={
-'long1':body(LONG,crack(-.52)),
+'long1':body(LONG),
 'long2':body(LONG,knock(1,-.30,.050),flake(3,-.62,.30)),
-'long3':body(LONG,flake(0,-.40,.52,.15,.014),crack(-.74)),
-'long4':body(LONG,crack(-.33),knock(4,-.345,.055,28),knock(2,-.72,.040)),
+'long3':body(LONG,flake(0,-.40,.52,.15,.014)),
+'long4':body(LONG,knock(4,-.345,.055,28),knock(2,-.72,.040)),
 'short1':body(SHORT),
 'short2':body(SHORT,knock(0,-.21,.050)),
 'short3':body(SHORT,flake(2,-.20,.24)),

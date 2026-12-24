@@ -178,10 +178,11 @@ const stoneVertex = /* glsl */`
   varying vec3 vRoot;
   varying float vClean; // 1 where no moss grows: under a roof, or freshly laid
   varying vec3 vCap; // where on a column's top, and whether it wears the weathered texture
+  varying float vSunk; // how far a rising column still has to climb: its rock moves with it
   ${GROW}
   void main() {
     vec4 w = vec4((instanceMatrix * vec4(position.x, position.y + grow(instanceMatrix[3].xyz), position.z, 1.0)).xyz, 1.0);
-    vRoot = instanceMatrix[3].xyz; vClean = instanceMatrix[0].w; vCap = vec3(instanceMatrix[1].w > 1.5 ? aWrap : position.xz / 0.205, instanceMatrix[1].w);
+    vRoot = instanceMatrix[3].xyz; vSunk = instanceMatrix[2].w; vClean = instanceMatrix[0].w; vCap = vec3(instanceMatrix[1].w > 1.5 ? aWrap : position.xz / 0.205, instanceMatrix[1].w);
     vWorld = w.xyz;
     mat3 M = mat3(instanceMatrix); // a stretched stone's faces turn the other way from its corners, so divide by the stretch
     vN = normalize(M * (normal / vec3(dot(M[0], M[0]), dot(M[1], M[1]), dot(M[2], M[2]))));
@@ -200,6 +201,7 @@ const stoneFragment = /* glsl */`
   varying vec3 vRoot;
   varying float vClean; // 1 where no moss grows: under a roof, or freshly laid
   varying vec3 vCap; // where on a column's top, and whether it wears the weathered texture
+  varying float vSunk;
   #if defined(PLAIN) || defined(CAPPED) || defined(SIGNED)
     #define ROCK
   #endif
@@ -235,6 +237,37 @@ const stoneFragment = /* glsl */`
   }
   #endif
   #endif
+  /* The basalt is one body of rock. Its textures are fixed in the world, not on each stone, so they run on unbroken from piece to piece and round every corner.
+     Each spot takes them from the side, front or top, whichever it faces most, with a short blend where two are equal. And so that no pattern shows, the rock is
+     divided into wandering regions some ten paces wide, each with its own part of the texture, melting into the next. */
+  vec2 on, onX, onY, on2, on2X, on2Y, partA, partB; vec3 sideA, sideB, upA, upB; float turned_ = 0.0, melt = 0.0, bed = 0.5;
+  // Opposite sides run opposite ways and take different parts, or the cracks would mirror each other where two of them meet at a corner.
+  void face_(vec3 at, vec3 ax, vec3 ay, vec3 N, bool x, bool y, out vec2 uv, out vec2 dx, out vec2 dy, out vec3 side, out vec3 rise) {
+    if (x) { float s = N.x < 0.0 ? -1.0 : 1.0; uv = vec2(at.z * s + s * 31.7, at.y + s * 12.3); dx = vec2(ax.z * s, ax.y); dy = vec2(ay.z * s, ay.y); side = vec3(0.0, 0.0, s); rise = vec3(0.0, 1.0, 0.0); }
+    else if (y) { uv = at.xz; dx = ax.xz; dy = ay.xz; side = vec3(1.0, 0.0, 0.0); rise = vec3(0.0, 0.0, 1.0); }
+    else { float s = N.z < 0.0 ? -1.0 : 1.0; uv = vec2(at.x * s + s * 17.9, at.y + s * 23.1); dx = vec2(ax.x * s, ax.y); dy = vec2(ay.x * s, ay.y); side = vec3(s, 0.0, 0.0); rise = vec3(0.0, 1.0, 0.0); }
+  }
+  void lay(vec3 at, vec3 N) {
+    vec3 m = abs(N), ax = dFdx(at), ay = dFdy(at); bool x = m.x > m.y && m.x > m.z, y = !x && m.y > m.z;
+    face_(at, ax, ay, N, x, y, on, onX, onY, sideA, upA);
+    float first = max(m.x, max(m.y, m.z)), second = x ? max(m.y, m.z) : y ? max(m.x, m.z) : max(m.x, m.y); turned_ = second > first - 0.05 ? 0.5 + (second - first) * 10.0 : 0.0;
+    if (turned_ > 0.0) face_(at, ax, ay, N, !x && (y ? m.x > m.z : m.x > m.y), !y && (x ? m.y > m.z : m.y >= m.x), on2, on2X, on2Y, sideB, upB);
+    float p = sin(at.x * 0.083 + at.z * 0.031 + 1.4 * sin(at.z * 0.061)), q = sin(at.y * 0.121 + at.x * 0.043 - at.z * 0.052), k = 1.9 * p + 1.5 * q + 9.0; bed = 0.5 + 0.23 * p * q + 0.20 * sin(k * 2.3);
+    float i = floor(k);
+    melt = clamp((k - i - 0.44) / 0.12, 0.0, 1.0); partA = fract(i * vec2(0.3819, 0.7549)); partB = fract((i + 1.0) * vec2(0.3819, 0.7549));
+  }
+  // The quick lookup serves nearly everywhere. Where two sides or two regions blend, the slopes are handed over by hand, as the graphics card cannot work them out across a jump.
+  vec4 rock(sampler2D sheet, float size) { // plain, for soft textures that hide their own repeats
+    vec4 t = texture2D(sheet, on / size);
+    if (turned_ > 0.0) t = mix(t, textureGrad(sheet, on2 / size, on2X / size, on2Y / size), turned_);
+    return t;
+  }
+  vec4 broken(sampler2D sheet, float size) { // in regions, for cracks and pits, where an eye would catch the pattern
+    vec2 part = melt > 0.5 ? partB : partA; vec4 t = texture2D(sheet, on / size + part);
+    if (melt > 0.0 && melt < 1.0) t = mix(textureGrad(sheet, on / size + partA, onX / size, onY / size), textureGrad(sheet, on / size + partB, onX / size, onY / size), melt);
+    if (turned_ > 0.0) t = mix(t, textureGrad(sheet, on2 / size + part, on2X / size, on2Y / size), turned_);
+    return t;
+  }
   void main() {
     #ifdef MIRROR
       if (vWorld.y < -0.05) discard;
@@ -249,22 +282,20 @@ const stoneFragment = /* glsl */`
     vec3 seen = cross(dFdx(vWorld), dFdy(vWorld));
     if (dot(seen, eye - vWorld) * dot(seen, N) < 0.0) N = -N;
     float up = vWorld.y - land(vWorld.xz).r;
-    // Lay every texture flat on the face it covers, whichever way that face leans.
-    vec3 along = N.y > 0.94 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-N.z, 0.0, N.x) + 1e-5), across = N.y > 0.94 ? vec3(0.0, 0.0, 1.0) : cross(N, along);
-    vec3 spot = vWorld - vRoot;
-    vec2 on = vec2(dot(spot, along), dot(spot, across)) + vRoot.xz * 0.37;
-    float grain = texture2D(uDetail, on / 9.0).g;
-    vec3 c = mix(vec3(0.105, 0.110, 0.140), vec3(0.260, 0.255, 0.275), vStone.x * 0.75 + grain * 0.2) * vec3(1.02, 1.05, 1.22); // the bedrock's own colours
+    vec3 spot = vWorld - vRoot; lay(vWorld + vec3(0.0, vSunk, 0.0), N);
+    float grain = rock(uDetail, 9.0).g, tone = bed;
+    #ifndef ROCK
+      if (WHAT > 0.5 && WHAT < 6.5) tone = vStone.x; else
+    #endif
+      tone = clamp(tone + (grain - 0.5) * 0.4, 0.0, 1.0); // paler and darker beds, running through the whole rock and never stopping at a joint
+    vec3 c = mix(vec3(0.105, 0.110, 0.140), vec3(0.260, 0.255, 0.275), tone * 0.75 + grain * 0.2) * vec3(1.02, 1.05, 1.22); // the bedrock's own colours
     c *= 0.80 + grain * 0.40;
-    // Chipped, pitted faces, laid flat on whichever side this is.
-    c *= 1.0 + (texture2D(uGrain, on / 8.0 + vStone.x).b - 0.5) * 1.5;
-    float joint = WHAT > 6.5 ? 0.25 : abs(fract(vStone.y * 0.75 + vStone.x * 5.0) - 0.5);
-    c *= 1.0 - 0.16 * (1.0 - smoothstep(0.01, 0.03, joint));
+    c *= 1.0 + (broken(uGrain, 8.0).b - 0.5) * 1.5; // chipped, pitted faces
     float pool = 0.0, rained = 0.0, gloss = 1.0, film = 0.0, mossy = 1.0, sky_ = 1.0;
     #ifndef ROCK
     if (WHAT > 6.5) { // the cover over the lectern: the island's own basalt, some faces as they split and some cut and honed
       float part = floor(vStone.y); sky_ = clamp((vStone.y - part - 0.04) / 0.9, 0.0, 1.0);
-      vec4 broad = texture2D(uDetail, on / 5.3 + vStone.x); float fine = texture2D(uGrain, on / 3.1 + vStone.x).b;
+      vec4 broad = rock(uDetail, 5.3); float fine = rock(uGrain, 3.1).b;
       if (part > 0.5 && part < 1.5) { // honed: smoother and a shade deeper, with the faint sweep of the rubbing stone
         vec3 honed = mix(vec3(0.118, 0.140, 0.196), vec3(0.196, 0.224, 0.292), vStone.x * 0.5 + broad.b * 0.5) * (0.86 + 0.28 * fine) * (0.95 + 0.10 * sin(on.x * 9.0 + broad.g * 7.0) * sin(on.y * 1.7));
         c = mix(c, honed, 0.78); gloss = 1.25;
@@ -335,7 +366,7 @@ const stoneFragment = /* glsl */`
       else c = reed * 1.15;
     } else if (WHAT > 1.5) { // the lectern: carved, worn and cracked in a texture of its own, with a little grit when we are close
       float carved = texture2D(uWrap, vCap.xy).r;
-      c = mix(vec3(0.026, 0.028, 0.042), vec3(0.290, 0.300, 0.385), smoothstep(0.02, 0.95, carved)) * (0.90 + 0.20 * texture2D(uDetail, on / 1.7).g);
+      c = mix(vec3(0.026, 0.028, 0.042), vec3(0.290, 0.300, 0.385), smoothstep(0.02, 0.95, carved)) * (0.90 + 0.20 * rock(uDetail, 1.7).g);
     }
     #endif
     #ifndef PLAIN
@@ -357,10 +388,9 @@ const stoneFragment = /* glsl */`
     if (rest > 0.2 && high > 0.0) {
       // Cushions first. Tufts, dry patches and sprigs join in as we come nearer; far off they are too small to see.
       float close = 1.0 - smoothstep(110.0, 170.0, away), tuft = grain, frond = 0.5, dry = grain;
-      vec2 turned = mat2(0.80, 0.60, -0.60, 0.80) * on;
       if (close > 0.0) {
-        vec4 patches = texture2D(uDetail, turned / 13.0 + 0.3);
-        float fine = texture2D(uDetail, on / 3.1).g;
+        vec4 patches = rock(uDetail, 13.7);
+        float fine = rock(uDetail, 3.1).g;
         tuft = mix(grain, fine, close); frond = mix(0.5, patches.g, close); dry = mix(grain, patches.b, close);
       }
       float deep = dry * 0.5 + tuft * 0.32 + frond * 0.18;
@@ -369,7 +399,7 @@ const stoneFragment = /* glsl */`
       moss = mix(moss, vec3(0.40, 0.40, 0.15), smoothstep(0.54, 0.76, dry) * 0.45); // drier, yellower patches
       moss *= 0.62 + 0.76 * tuft + (frond - 0.5) * 0.5;
       float reach = 1.0 - smoothstep(10.0, 45.0, away);
-      if (reach > 0.0) moss *= max(1.0 + (texture2D(uDetail, on / 11.0).r + texture2D(uDetail, turned / 8.0).r - 0.90) * 1.7 * reach, 0.45); // sprigs
+      if (reach > 0.0) moss *= max(1.0 + (rock(uDetail, 11.0).r + rock(uDetail, 7.3).r - 0.90) * 1.7 * reach, 0.45); // sprigs
       c *= 1.0 - 0.35 * smoothstep(0.0, 0.5, cover) * (1.0 - cover);     // a dark rim where the cushion meets the stone
       c = mix(c, moss, cover * 0.94);
     }
@@ -396,9 +426,9 @@ const stoneFragment = /* glsl */`
       #endif
       feel *= (1.0 - 0.55 * cover) * (1.0 - pool);
       if (feel > 0.01) {
-        vec2 lean = texture2D(uBump, on / 8.0 + vStone.x).rg * 2.0 - 1.0; float close = 1.0 - smoothstep(12.0, 48.0, away);
-        if (close > 0.0) lean += ((texture2D(uBump, mat2(0.80, 0.60, -0.60, 0.80) * on / 2.6 + 0.4).rg * 2.0 - 1.0) * mat2(0.80, 0.60, -0.60, 0.80)) * 0.7 * close; // finer, for when we stand before it
-        N = normalize(N + (along * lean.x + across * lean.y) * feel * 0.8);
+        vec2 t = broken(uBump, 8.0).rg * 2.0 - 1.0; vec3 lean = mix(sideA, sideB, turned_) * t.x + mix(upA, upB, turned_) * t.y; float close = 1.0 - smoothstep(12.0, 48.0, away);
+        if (close > 0.0) { t = rock(uBump, 2.7).rg * 2.0 - 1.0; lean += (sideA * t.x + upA * t.y) * 0.7 * close; } // finer, for when we stand before it
+        N = normalize(N + (lean - N * dot(lean, N)) * feel * 0.8);
       }
     #endif
     float open = smoothstep(-0.5, 5.0, up);
@@ -456,7 +486,7 @@ const stoneFragment = /* glsl */`
     #endif
     // Turf creeps up the foot in ragged tufts. It borrows only the meadow's broad colour, so nothing smears down the side.
     if (up < 1.7) {
-      float tufts = texture2D(uDetail, on.yx / 11.0).r, foot = (1.0 - smoothstep(0.0, 0.9, up + (tufts - 0.45) * 1.3)) * max(1.0 - vClean * 1.45, 0.0);
+      float tufts = textureGrad(uDetail, on.yx / 11.0, onX.yx / 11.0, onY.yx / 11.0).r, foot = (1.0 - smoothstep(0.0, 0.9, up + (tufts - 0.45) * 1.3)) * max(1.0 - vClean * 1.45, 0.0);
       vec2 at = vWorld.xz / ${2 * HALF}.0 + 0.5;
       col = mix(col, mix(textureLod(uShade, at, 3.0).rgb, textureLod(uPaint, at, 4.0).rgb, sun) * (0.40 + 0.95 * tufts), foot);
     }

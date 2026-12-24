@@ -139,7 +139,7 @@ const SKY = /* glsl */`
     if (s < 0.84) return vec3(0.0);
     float off = degrees(acos(min(s, 1.0)));
     vec3 past = off - vec3(21.7, 21.9, 22.1), ring = smoothstep(-0.55, 0.45, past) * exp(-max(past, 0.0) * 0.42);
-    return (ring * vec3(0.30, 0.27, 0.24) + vec3(1.0, 0.80, 0.52) * (exp(-off * 0.42) * 0.42 + exp(-off * 0.13) * 0.07)) * uHour.x * (1.0 - uShadow.x) * smoothstep(-0.05, 0.05, uSunNow.y);
+    return (ring * vec3(0.15, 0.135, 0.12) + vec3(1.0, 0.80, 0.52) * (exp(-off * 0.42) * 0.25 + exp(-off * 0.13) * 0.04)) * uHour.x * (1.0 - uShadow.x) * smoothstep(-0.05, 0.05, uSunNow.y);
   }
   vec3 skyOver(vec3 d, float soft, float disc) {
     float s0 = max(dot(d, seen()), 0.0), rise = d.y, px = length(fwidth(d)) * 0.6; vec3 way0 = d;

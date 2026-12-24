@@ -83,6 +83,6 @@
       vec3 d = normalize(vWay); float off = degrees(acos(clamp(-dot(d, uSunNow), -1.0, 1.0)));
       vec3 c = band((off - 39.9) / 2.7) + band((54.2 - off) / 3.9) * 0.30 + vec3(0.10) * smoothstep(33.0, 40.0, off) * (1.0 - smoothstep(40.5, 42.0, off)); // and the sky is paler inside it
       float shower = 0.80 + 0.20 * sin(atan(d.z, d.x) * 5.0 + uMist.y) , sun = uHour.x * (1.0 - uShadow.x) * smoothstep(0.0, 0.05, uSunNow.y);
-      gl_FragColor = vec4(c * mix(vec3(1.0), vec3(1.0, 0.80, 0.62), uHour.y) * 0.46 * shower * sun * smoothstep(-0.16, 0.03, d.y), 1.0);
+      gl_FragColor = vec4(c * mix(vec3(1.0), vec3(1.0, 0.80, 0.62), uHour.y) * 0.25 * shower * sun * smoothstep(-0.16, 0.03, d.y), 1.0);
     }`,
     { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor })), 4); }

@@ -43,8 +43,9 @@
   }
   function drawLayers() {
     calendar.light();
-    uniforms.uEye.value.set(...camera.position, camera.zoom * lush.now); uniforms.uLush.value = lush.reach;
+    uniforms.uEye.value.set(...camera.position, (headset.eyes ? 1 : camera.zoom) * lush.now); uniforms.uLush.value = lush.reach;
     tracer.mark(0); followShadows();
+    if (headset.eyes) { headset.settle(); cullReflection(headset.both); cullStones(headset.both); cullPlants(headset.both); cullEelgrass(headset.both); headset.draw(); return; }
     tracer.mark(1); drawReflection();
     tracer.mark(2); cullStones(camera);
     tracer.mark(3); cullPlants(camera); cullEelgrass(camera);

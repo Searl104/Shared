@@ -24,6 +24,7 @@ assets/world/island.js
 engine/core/loaders.js
 engine/core/tuner.js
 engine/scene/setup.js
+engine/xr/headset.js
 engine/scene/stones.js
 engine/scene/plants.js
 engine/scene/ground-shadows.js

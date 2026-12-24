@@ -9,6 +9,7 @@
       found = [...navigator.getGamepads()].filter(p => p?.connected).sort((a, b) => (b.mapping === 'standard') - (a.mapping === 'standard') || b.timestamp - a.timestamp)[0] ?? null;
       pad.state = found ? found.id : 'none seen. Tap the island, then press a button on the controller.';
     } catch { pad.state = 'the app showing this page keeps controllers from it.'; }
+    if (!found && headset.on) found = headset.hands();
     const dt = Math.min(now - pad.at, 100) / 1000; pad.at = now;
     if ((found?.id ?? '') !== pad.id) {
       pad.id = found?.id ?? ''; pad.held.clear();
@@ -16,7 +17,7 @@
       tell(words); setTimeout(() => { if ($('note').textContent === words) tell(''); }, 4000);
     }
     const stick = (to, x = 0, y = 0) => { const far = Math.hypot(x, y), push = far > 0.14 ? Math.min((far - 0.14) / 0.82, 1) / far : 0; to.x = x * push; to.y = -y * push || 0; };
-    const active = found && !document.hidden && !$('log').open;
+    const active = found && (headset.on || !document.hidden) && !$('log').open;
     stick(pad.move, ...(active ? found.axes.slice(0, 2) : [])); stick(pad.look, ...(active ? found.axes.slice(2, 4) : []));
     const using = !!(pad.move.x || pad.move.y || pad.look.x || pad.look.y);
     if (using) takeOff();

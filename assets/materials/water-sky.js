@@ -2,7 +2,7 @@ const waterVertex = 'varying vec3 vWorld; void main() { vWorld = position; gl_Po
 const waterFragment = /* glsl */`
   precision highp float;
   uniform sampler2D uWaves, uMirror;
-  uniform vec2 uSize;
+  uniform vec2 uSize, uPane; // how big the picture is, and where it starts: a headset's two eyes share one sheet
   uniform float uTime, uTiles;
   varying vec3 vWorld;
   ${LIGHT}
@@ -43,7 +43,7 @@ const waterFragment = /* glsl */`
 
     body *= uAmb * mix(1.0, 1.12, uHour.z * uHour.x) + uKeyLight * 0.05 * (1.0 - uHour.x);
 
-    vec2 at = clamp(gl_FragCoord.xy / uSize + slope * vec2(0.22, 0.55) * min(1.0, 130.0 / dist), 0.0, 0.9999);
+    vec2 at = clamp((gl_FragCoord.xy - uPane) / uSize + slope * vec2(0.22, 0.55) * min(1.0, 130.0 / dist), 0.0, 0.9999);
     vec4 isle = texture2D(uMirror, at);
     float far = texelFetch(uMirror, ivec2(at * vec2(textureSize(uMirror, 0))), 0).a; // unblended, so the distance stays true
     float cover = far > 0.25 ? min(isle.a / far, 1.0) : 0.0;

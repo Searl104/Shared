@@ -1,9 +1,10 @@
-  function draw() { if (!frame && !held && !document.hidden) frame = requestAnimationFrame(render); }
+  function rested() { last = null; tuner.rest(); }
+  function draw() { if (!headset.on && !frame && !held && !document.hidden) frame = requestAnimationFrame(render); }
   document.addEventListener('visibilitychange', () => { last = null; tuner.rest(); draw(); });
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h || headset.on) return;
     renderer.setDrawingBufferSize(w, h, sharp);
     renderer.getDrawingBufferSize(uniforms.uSize.value);
     mirror.setSize(Math.ceil(uniforms.uSize.value.x / 2), Math.ceil(uniforms.uSize.value.y / 2));

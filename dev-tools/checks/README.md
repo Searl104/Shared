@@ -6,6 +6,7 @@ They open `island/index.html` in headless Chromium. They need Node and Playwrigh
 |---|---|
 | `node whole-site.js island/ 20` | One page of the site (any path) works with every outside address blocked |
 | `node loads-alone.js` | The page loads by itself, and the ring and rising columns are there |
+| `node headset.js picture.png` | The headset view, with a make-believe Valve Index (branch `xr`) |
 | `node outside-requests.js` | Every address the page asks for |
 | `node rising-columns.js drip 0.9 1.3` | Columns rise between those two days, in the live loop |
 | `node two-cycles.js drip` | Rising columns keep their hours over two 12-day cycles |

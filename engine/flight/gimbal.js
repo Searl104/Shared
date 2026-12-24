@@ -42,7 +42,8 @@
     g.toPitch = clamp((g.toPitch ?? g.pitch) + up * turn, DOWN, UP);
     g.busy = true; draw();
   }
-  function lens(times) { gimbal.toZoom = clamp(gimbal.toZoom * times, 1, 5); gimbal.busy = true; draw(); }
+  function lens(times) { if (headset.on) return; // a headset's lenses are what they are
+    gimbal.toZoom = clamp(gimbal.toZoom * times, 1, 5); gimbal.busy = true; draw(); }
   function center() {
     const g = gimbal; if (orbit) freed();
     g.spin = 0; g.toPitch = null; g.toZoom = 1; g.busy = true; draw();

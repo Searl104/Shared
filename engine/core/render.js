@@ -20,10 +20,11 @@
       // As sharp as 60 frames a second allows.
       if (camera.position.distanceTo(judged.place) > 60 || Math.abs(facing.y - judged.facing) > 0.5 || Math.abs(gimbal.pitch - judged.tilt) > 0.3) {
         judged.place.copy(camera.position); judged.facing = facing.y; judged.tilt = gimbal.pitch;
-        tuner.elsewhere(); lush.elsewhere();
+        tuner.elsewhere(); lush.elsewhere(); headset.scale?.elsewhere();
       }
-      if (lush.settled && tuner.frame(gap) !== sharp) { sharp = tuner.ratio; resize(); }
-      lush.frame(gap, dt);
+      if (headset.on) { const even = gap * headset.rate / 60; if (lush.settled) headset.scale.frame(even); lush.frame(even, dt); } // a headset draws oftener, so a frame is late sooner
+      else if (lush.settled && tuner.frame(gap) !== sharp) { sharp = tuner.ratio; resize(); }
+      if (!headset.on) lush.frame(gap, dt);
     }
     last = running ? now : null;
     uniforms.uTime.value = time; uniforms.uMist.value.y = time / LOOP * Math.PI * 2;

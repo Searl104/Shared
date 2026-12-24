@@ -168,6 +168,7 @@
     <button id="tiles" disabled aria-pressed="false">Tiles</button>
     <button id="layers">Layers</button>
     <button id="motion" disabled hidden aria-pressed="false">Motion</button>
+    <button id="headset" hidden aria-pressed="false" title="Show the island in a VR headset. You steer it as you do here.">Headset</button>
     <button id="laser" hidden aria-pressed="true">Laser</button>
     <button id="marks" hidden aria-expanded="false" aria-controls="marker">Mark</button>
     <button id="walk" aria-pressed="false" title="Drop down and walk. Press again to fly.">Walk</button>
@@ -1879,7 +1880,7 @@ const waterVertex = 'varying vec3 vWorld; void main() { vWorld = position; gl_Po
 const waterFragment = /* glsl */`
   precision highp float;
   uniform sampler2D uWaves, uMirror;
-  uniform vec2 uSize;
+  uniform vec2 uSize, uPane; // how big the picture is, and where it starts: a headset's two eyes share one sheet
   uniform float uTime, uTiles;
   varying vec3 vWorld;
   ${LIGHT}
@@ -1920,7 +1921,7 @@ const waterFragment = /* glsl */`
 
     body *= uAmb * mix(1.0, 1.12, uHour.z * uHour.x) + uKeyLight * 0.05 * (1.0 - uHour.x);
 
-    vec2 at = clamp(gl_FragCoord.xy / uSize + slope * vec2(0.22, 0.55) * min(1.0, 130.0 / dist), 0.0, 0.9999);
+    vec2 at = clamp((gl_FragCoord.xy - uPane) / uSize + slope * vec2(0.22, 0.55) * min(1.0, 130.0 / dist), 0.0, 0.9999);
     vec4 isle = texture2D(uMirror, at);
     float far = texelFetch(uMirror, ivec2(at * vec2(textureSize(uMirror, 0))), 0).a; // unblended, so the distance stays true
     float cover = far > 0.25 ? min(isle.a / far, 1.0) : 0.0;
@@ -2493,13 +2494,87 @@ async function start(saved) {
   };
   const farMap = sunMap(SHADOW * 2, SHADOW / 2, false), nearMap = sunMap(SHADOW, SHADOW / 2, true);
   const uniforms = { uShade: { value: shade.texture }, uFarDepth: { value: farMap.depthTexture }, uNearDepth: { value: nearMap.depthTexture }, uNearCast: { value: nearMap.texture },
-    uFarSun: { value: new THREE.Matrix4() }, uNearSun: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector4(0, 0, 0, 1) }, uLush: { value: 1 }, uMist: { value: new THREE.Vector2(0.0115, 0) }, uTime: { value: 0 }, uDrift: { value: 0 }, uNearTall: { value: NEAR_H }, uHour: { value: new THREE.Vector4(1, 1, 0, 1) }, ...Object.fromEntries(['uKey', 'uKeyLight', 'uAmb', 'uGlint', 'uDisc', 'uLesser', 'uGreater', 'uSunNow', 'uPole'].map(name => [name, { value: new THREE.Vector3(1, 1, 1) }])), uTiles: { value: 0 }, uSize: { value: new THREE.Vector2() },
+    uFarSun: { value: new THREE.Matrix4() }, uNearSun: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector4(0, 0, 0, 1) }, uLush: { value: 1 }, uMist: { value: new THREE.Vector2(0.0115, 0) }, uTime: { value: 0 }, uPane: { value: new THREE.Vector2() }, uDrift: { value: 0 }, uNearTall: { value: NEAR_H }, uHour: { value: new THREE.Vector4(1, 1, 0, 1) }, ...Object.fromEntries(['uKey', 'uKeyLight', 'uAmb', 'uGlint', 'uDisc', 'uLesser', 'uGreater', 'uSunNow', 'uPole'].map(name => [name, { value: new THREE.Vector3(1, 1, 1) }])), uTiles: { value: 0 }, uSize: { value: new THREE.Vector2() },
     uLand: { value: island.map }, uBend: { value: island.bend }, uShore: { value: island.shore }, uDetail: { value: buildDetail(THREE) }, uGrain: { value: await loadGrain(THREE) }, uBump: { value: await loadGrain(THREE, BUMP, 4) }, uCaps: { value: await loadCaps(THREE) }, uWrap: { value: await loadWrap(THREE) }, uPaint: { value: paint.texture },
     uClouds: { value: clouds.texture }, uMoons: { value: moons.texture }, uRing: { value: new THREE.Vector3() }, uSigns: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uFaces: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uPhase: { value: new THREE.Vector4(0.034, 0.088, 1, 1) }, uShadow: { value: new THREE.Vector2() }, uStars: { value: new THREE.Matrix3() }, uWaves: { value: waves.texture }, uMirror: { value: mirror.texture } };
   const material = (vertexShader, fragmentShader, more) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: THREE.DoubleSide, ...more });
   const add = (to, mesh, order = 0) => { mesh.frustumCulled = false; mesh.renderOrder = order; to.add(mesh); return mesh; };
 
   const scene = new THREE.Scene(), reflected = new THREE.Scene();
+  /* A headset, such as the Valve Index, by way of the browser's WebXR.
+     For now it is only a viewport: each eye gets a picture of its own, so the island has depth, but the view hangs from the drone, or from the walker's eyes, and is
+     steered as on a screen. Where the head or the hands are is never asked. The pictures are laid out in the 'viewer' space, which moves with the head.
+     Index controllers do serve as an ordinary controller. The page itself stands still meanwhile, and wakes when the headset is put away. */
+  const headset = (() => {
+    const RATES = [72, 80, 90, 120, 144], api = { session: null, eyes: null, scale: null, rate: 90, get on() { return !!this.session; } };
+    const target = new THREE.WebGLRenderTarget(1, 1), flat = new THREE.Matrix4(), place = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), way = new THREE.Vector3();
+    target.isXRRenderTarget = true; target.texture.colorSpace = renderer.outputColorSpace; target.scissorTest = true; // drawn as the page is, so nothing has to be built again
+    const still = () => { const eye = Object.assign(new THREE.PerspectiveCamera(), { matrixAutoUpdate: false, matrixWorldAutoUpdate: false }); eye.layers.enableAll(); return eye; }; // the layer tracker keeps everything on layers of its own
+    const both = api.both = still(); // sees all that either eye does: what lies outside it is left out once, for the two of them
+    let space = null, seen = [], gaps = [], last = 0;
+    function place_(eyes) { // hang the eyes from the camera, as far apart as the headset says, in the island's own measure
+      let left = 0, right = 0, low = 0, high = 0, apart = 0;
+      for (const eye of eyes) {
+        eye.view.matrixWorld.multiplyMatrices(camera.matrixWorld, eye.from); eye.view.matrixWorldInverse.copy(eye.view.matrixWorld).invert();
+        const p = eye.view.projectionMatrix.elements; apart = Math.max(apart, Math.hypot(eye.from.elements[12], eye.from.elements[13], eye.from.elements[14]));
+        for (const x of [-1, 1]) for (const y of [-1, 1]) { // the corners of what it sees, turned as its lens is turned
+          way.set((x + p[8]) / p[0], (y + p[9]) / p[5], -1).applyQuaternion(eye.turn); const a = way.x / -way.z, b = way.y / -way.z;
+          left = Math.min(left, a); right = Math.max(right, a); low = Math.min(low, b); high = Math.max(high, b);
+        }
+      }
+      const back = apart / Math.min(-left, right, -low, high), near = 0.8; both.matrixWorld.copy(camera.matrixWorld).multiply(flat.makeTranslation(0, 0, back)); both.matrixWorldInverse.copy(both.matrixWorld).invert();
+      both.projectionMatrix.makePerspective(left * near, right * near, high * near, low * near, near, 5000);
+    }
+    function onFrame(now, frame) {
+      const { session } = api; if (!session) return;
+      session.requestAnimationFrame(onFrame);
+      const layer = session.renderState.baseLayer, pose = frame.getViewerPose(space);
+      if (pose) seen = pose.views.map((v, k) => {
+        v.requestViewportScale?.(api.scale.ratio); const box = layer.getViewport(v), { position: at, orientation: q } = v.transform, eye = seen[k] ?? { view: still(), from: new THREE.Matrix4(), turn: new THREE.Quaternion() };
+        eye.turn.set(q.x, q.y, q.z, q.w); eye.from.compose(place.set(at.x, at.y, at.z).multiplyScalar(METER), eye.turn, one);
+        eye.view.projectionMatrix.fromArray(v.projectionMatrix); eye.view.projectionMatrixInverse.copy(eye.view.projectionMatrix).invert(); eye.box = [box.x, box.y, box.width, box.height]; return eye;
+      });
+      if (!seen.length) return; // no word yet of what the lenses are like
+      // How often this headset draws: some browsers say, for the rest we listen.
+      if (last) gaps.push(now - last); last = now; if (gaps.length > 90) { const quick = 1000 / gaps.sort((a, b) => a - b)[9]; api.rate = session.frameRate || RATES.reduce((a, b) => Math.abs(b - quick) < Math.abs(a - quick) ? b : a); gaps = []; }
+      renderer.setRenderTargetFramebuffer(target, layer.framebuffer);
+      api.eyes = seen; try { render(now); } finally { api.eyes = null; renderer.setRenderTarget(null); }
+    }
+    api.draw = () => { // both eyes, one after the other
+      camera.updateMatrixWorld();
+      for (const eye of api.eyes) {
+        const [x, y, w, h] = eye.box; uniforms.uSize.value.set(w, h); uniforms.uPane.value.set(x, y); mirror.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+        drawReflection(eye.view, false);
+        target.viewport.set(x, y, w, h); target.scissor.set(x, y, w, h); renderer.setRenderTarget(target); renderer.render(scene, eye.view);
+      }
+      renderer.setRenderTarget(null); renderer.getDrawingBufferSize(uniforms.uSize.value); uniforms.uPane.value.set(0, 0);
+    };
+    api.settle = () => { camera.updateMatrixWorld(); place_(api.eyes); };
+    // Its controllers, laid out like any other: sticks, triggers, A on the right to jump or lock, B on the right to pause, and the sticks press.
+    api.hands = () => {
+      const hand = side => [...api.session?.inputSources ?? []].find(s => s.handedness === side && s.gamepad?.mapping === 'xr-standard')?.gamepad, l = hand('left'), r = hand('right'); if (!l && !r) return null;
+      const b = (pad, k) => pad?.buttons[k] ?? { value: 0 }, none = { value: 0 }, buttons = Array(16).fill(none);
+      buttons[0] = b(r, 4); buttons[9] = b(r, 5); buttons[6] = b(l, 0); buttons[7] = b(r, 0); buttons[10] = b(l, 3); buttons[11] = b(r, 3);
+      return { id: 'headset controllers', buttons, axes: [l?.axes[2] ?? 0, l?.axes[3] ?? 0, r?.axes[2] ?? 0, r?.axes[3] ?? 0] };
+    };
+    async function enter() {
+      const gl = renderer.getContext(); let session;
+      try {
+        session = await navigator.xr.requestSession('immersive-vr'); // first, while the press still counts
+        await gl.makeXRCompatible(); // on a PC with two graphics cards this may move the page to the headset's
+        session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl, { antialias: true, alpha: false, ignoreDepthValues: true }), depthNear: 0.8, depthFar: 5000 });
+        space = await session.requestReferenceSpace('viewer');
+      } catch (e) { console.warn('The headset did not start.', e); session?.end().catch(() => {}); return tell('The headset did not start. Check that SteamVR is running, then try again.'); }
+      session.addEventListener('end', () => { api.session = null; seen = []; space = null; restart(); label(); resize(); draw(); });
+      seen = []; gaps = []; last = 0; api.scale = makeTuner(1, 0.5); api.session = session; gimbal.toZoom = 1; gimbal.busy = true; restart(); label(); session.requestAnimationFrame(onFrame);
+    }
+    const restart = () => { cancelAnimationFrame(frame); frame = 0; rested(); };
+    const label = () => { $('headset').setAttribute('aria-pressed', String(api.on)); $('headset').textContent = api.on ? 'Leave headset' : 'Headset'; };
+    const look = async () => { try { $('headset').hidden = !await navigator.xr?.isSessionSupported('immersive-vr'); } catch { $('headset').hidden = true; } }; // no headset, or a page that may not use one
+    $('headset').onclick = () => { if (api.on) api.session.end(); else enter(); };
+    navigator.xr?.addEventListener?.('devicechange', look); look();
+    return api;
+  })();
   /* Stones, stamped from nine shapes and the seventeen parts of the column kit. Each frame only the sections in view are handed over. */
   const PLOT = 55, pose = new THREE.Object3D(), frustum = new THREE.Frustum(), onScreen = new THREE.Matrix4();
   const shapes = unpackRocks(THREE).concat(unpackRocks(THREE, PARTS, PART_DATA, 9)), plots = new Map();
@@ -3569,13 +3644,15 @@ async function start(saved) {
 
   const upsideDown = new THREE.PerspectiveCamera(), flipY = new THREE.Matrix4().makeScale(1, -1, 1);
   upsideDown.matrixAutoUpdate = upsideDown.matrixWorldAutoUpdate = false;
-  function drawReflection() {
-    camera.updateMatrixWorld();
-    upsideDown.projectionMatrix.copy(camera.projectionMatrix);
-    upsideDown.matrixWorldInverse.copy(camera.matrixWorldInverse).multiply(flipY);
+  function turnOver(view) {
+    upsideDown.projectionMatrix.copy(view.projectionMatrix);
+    upsideDown.matrixWorldInverse.copy(view.matrixWorldInverse).multiply(flipY);
     upsideDown.matrixWorld.copy(upsideDown.matrixWorldInverse).invert();
-    cullReflected(upsideDown, reflects);
-    cullPlantReflections(upsideDown);
+  }
+  function cullReflection(view) { turnOver(view); cullReflected(upsideDown, reflects); cullPlantReflections(upsideDown); }
+  function drawReflection(view = camera, cull = true) {
+    if (view === camera) camera.updateMatrixWorld();
+    if (cull) cullReflection(view); else turnOver(view);
     renderer.setRenderTarget(mirror);
     renderer.setClearColor(0, 0);
     renderer.render(reflected, upsideDown);
@@ -3648,6 +3725,7 @@ async function start(saved) {
       found = [...navigator.getGamepads()].filter(p => p?.connected).sort((a, b) => (b.mapping === 'standard') - (a.mapping === 'standard') || b.timestamp - a.timestamp)[0] ?? null;
       pad.state = found ? found.id : 'none seen. Tap the island, then press a button on the controller.';
     } catch { pad.state = 'the app showing this page keeps controllers from it.'; }
+    if (!found && headset.on) found = headset.hands();
     const dt = Math.min(now - pad.at, 100) / 1000; pad.at = now;
     if ((found?.id ?? '') !== pad.id) {
       pad.id = found?.id ?? ''; pad.held.clear();
@@ -3655,7 +3733,7 @@ async function start(saved) {
       tell(words); setTimeout(() => { if ($('note').textContent === words) tell(''); }, 4000);
     }
     const stick = (to, x = 0, y = 0) => { const far = Math.hypot(x, y), push = far > 0.14 ? Math.min((far - 0.14) / 0.82, 1) / far : 0; to.x = x * push; to.y = -y * push || 0; };
-    const active = found && !document.hidden && !$('log').open;
+    const active = found && (headset.on || !document.hidden) && !$('log').open;
     stick(pad.move, ...(active ? found.axes.slice(0, 2) : [])); stick(pad.look, ...(active ? found.axes.slice(2, 4) : []));
     const using = !!(pad.move.x || pad.move.y || pad.look.x || pad.look.y);
     if (using) takeOff();
@@ -3720,7 +3798,8 @@ async function start(saved) {
     g.toPitch = clamp((g.toPitch ?? g.pitch) + up * turn, DOWN, UP);
     g.busy = true; draw();
   }
-  function lens(times) { gimbal.toZoom = clamp(gimbal.toZoom * times, 1, 5); gimbal.busy = true; draw(); }
+  function lens(times) { if (headset.on) return; // a headset's lenses are what they are
+    gimbal.toZoom = clamp(gimbal.toZoom * times, 1, 5); gimbal.busy = true; draw(); }
   function center() {
     const g = gimbal; if (orbit) freed();
     g.spin = 0; g.toPitch = null; g.toZoom = 1; g.busy = true; draw();
@@ -4218,10 +4297,11 @@ async function start(saved) {
       // As sharp as 60 frames a second allows.
       if (camera.position.distanceTo(judged.place) > 60 || Math.abs(facing.y - judged.facing) > 0.5 || Math.abs(gimbal.pitch - judged.tilt) > 0.3) {
         judged.place.copy(camera.position); judged.facing = facing.y; judged.tilt = gimbal.pitch;
-        tuner.elsewhere(); lush.elsewhere();
+        tuner.elsewhere(); lush.elsewhere(); headset.scale?.elsewhere();
       }
-      if (lush.settled && tuner.frame(gap) !== sharp) { sharp = tuner.ratio; resize(); }
-      lush.frame(gap, dt);
+      if (headset.on) { const even = gap * headset.rate / 60; if (lush.settled) headset.scale.frame(even); lush.frame(even, dt); } // a headset draws oftener, so a frame is late sooner
+      else if (lush.settled && tuner.frame(gap) !== sharp) { sharp = tuner.ratio; resize(); }
+      if (!headset.on) lush.frame(gap, dt);
     }
     last = running ? now : null;
     uniforms.uTime.value = time; uniforms.uMist.value.y = time / LOOP * Math.PI * 2;
@@ -4278,8 +4358,9 @@ async function start(saved) {
   }
   function drawLayers() {
     calendar.light();
-    uniforms.uEye.value.set(...camera.position, camera.zoom * lush.now); uniforms.uLush.value = lush.reach;
+    uniforms.uEye.value.set(...camera.position, (headset.eyes ? 1 : camera.zoom) * lush.now); uniforms.uLush.value = lush.reach;
     tracer.mark(0); followShadows();
+    if (headset.eyes) { headset.settle(); cullReflection(headset.both); cullStones(headset.both); cullPlants(headset.both); cullEelgrass(headset.both); headset.draw(); return; }
     tracer.mark(1); drawReflection();
     tracer.mark(2); cullStones(camera);
     tracer.mark(3); cullPlants(camera); cullEelgrass(camera);
@@ -4730,12 +4811,13 @@ async function start(saved) {
     skyClock.busy = false;
   }
   setInterval(tellSky, 1000); document.addEventListener('visibilitychange', tellSky); addEventListener('pagehide', keepDay);
-  function draw() { if (!frame && !held && !document.hidden) frame = requestAnimationFrame(render); }
+  function rested() { last = null; tuner.rest(); }
+  function draw() { if (!headset.on && !frame && !held && !document.hidden) frame = requestAnimationFrame(render); }
   document.addEventListener('visibilitychange', () => { last = null; tuner.rest(); draw(); });
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h || headset.on) return;
     renderer.setDrawingBufferSize(w, h, sharp);
     renderer.getDrawingBufferSize(uniforms.uSize.value);
     mirror.setSize(Math.ceil(uniforms.uSize.value.x / 2), Math.ceil(uniforms.uSize.value.y / 2));

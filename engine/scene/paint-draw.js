@@ -49,13 +49,15 @@
 
   const upsideDown = new THREE.PerspectiveCamera(), flipY = new THREE.Matrix4().makeScale(1, -1, 1);
   upsideDown.matrixAutoUpdate = upsideDown.matrixWorldAutoUpdate = false;
-  function drawReflection() {
-    camera.updateMatrixWorld();
-    upsideDown.projectionMatrix.copy(camera.projectionMatrix);
-    upsideDown.matrixWorldInverse.copy(camera.matrixWorldInverse).multiply(flipY);
+  function turnOver(view) {
+    upsideDown.projectionMatrix.copy(view.projectionMatrix);
+    upsideDown.matrixWorldInverse.copy(view.matrixWorldInverse).multiply(flipY);
     upsideDown.matrixWorld.copy(upsideDown.matrixWorldInverse).invert();
-    cullReflected(upsideDown, reflects);
-    cullPlantReflections(upsideDown);
+  }
+  function cullReflection(view) { turnOver(view); cullReflected(upsideDown, reflects); cullPlantReflections(upsideDown); }
+  function drawReflection(view = camera, cull = true) {
+    if (view === camera) camera.updateMatrixWorld();
+    if (cull) cullReflection(view); else turnOver(view);
     renderer.setRenderTarget(mirror);
     renderer.setClearColor(0, 0);
     renderer.render(reflected, upsideDown);

@@ -44,11 +44,11 @@
       }
       u.uHour.value.set(day * (1 - 0.86 * dusk ** 5), low * ramp(-0.24, 0.03, h), Math.max(ramp(0.10, 0.42, h), ramp(0.03, 0.24, -h)), 1 - ramp(0.02, 0.14, Math.min(Math.abs(turn - DAWN), FULL - Math.abs(turn - DAWN))));
     };
-    // Turn the shadows to the light. While time runs, the fine map every other frame and the broad one every sixth.
-    api.shine = hurry => {
-      if (cast.dot(key) > 1 - 4e-6 && !farDue) return;
-      since++; if (cast.dot(key) <= 1 - 4e-6 && (!hurry || since % 2 === 0)) { cast.copy(key); sunEye.position.copy(key).multiplyScalar(600); sunEye.lookAt(0, 0, 0); sunEye.updateMatrixWorld(); u.uNearTall.value = NEAR_H + (key.y > 0.13 ? NEAR_W * 0.9 * key.y : 0); nearAt = ''; farDue = true; }
-      if (farDue && (!hurry || since % 6 === 1)) { castFar(); farDue = false; }
+    // Turn the shadows to the light: ten times a second close by, twice a second far off, never both in one frame. While time runs, the fine map every other frame and the broad one every sixth.
+    api.shine = (hurry, broad = true) => {
+      if (cast.dot(key) > 1 - 1e-8 && !farDue) return;
+      since++; if (cast.dot(key) <= 1 - 1e-8 && (!hurry || since % 2 === 0)) { cast.copy(key); sunEye.position.copy(key).multiplyScalar(600); sunEye.lookAt(0, 0, 0); sunEye.updateMatrixWorld(); u.uNearTall.value = NEAR_H + (key.y > 0.13 ? NEAR_W * 0.9 * key.y : 0); nearAt = ''; farDue = true; }
+      if (farDue && broad && (!hurry || since % 6 === 1)) { castFar(); farDue = false; }
     };
     // Only the middle of the stone ring by the beach hurries time: within three metres of the point its columns stand round.
     const inRing = () => { const ring = builds.stones.filter(s => s.id === 'spot-demo'), mid = k => ring.reduce((sum, s) => sum + s.m[k], 0) / ring.length; return ring.length > 2 && Math.hypot(camera.position.x - mid('x'), camera.position.z - mid('z')) < 3 * METER; };
@@ -56,8 +56,8 @@
       const moved = Math.hypot(camera.position.x - was.x, camera.position.z - was.z) > 0.15 * dt + 1e-4; was.copy(camera.position);
       api.still = standing && !moved ? api.still + dt : 0; const run = api.still > WAIT && !calm && inRing();
       api.rate += ((run ? FAST : SLOW) - api.rate) * (1 - Math.exp(-(run ? 1.8 : 5) * dt)); api.fast = api.rate > SLOW * 3;
-      const next = api.turn + api.rate * dt * (api.fast ? 1 - 0.85 * api.small : 1); if (next >= FULL) api.days++; api.set(next); api.due = (api.due ?? 0) + dt; if (api.fast || api.due > 0.45) { api.due = 0; api.shine(api.fast); }
-      else if (farDue) api.shine(false);
+      const next = api.turn + api.rate * dt * (api.fast ? 1 - 0.85 * api.small : 1); if (next >= FULL) api.days++; api.set(next); api.due = (api.due ?? 0) + dt; if (api.fast || api.due > 0.099) { api.due = 0; api.shine(api.fast, api.fast); }
+      else if (farDue && (api.wide = (api.wide ?? 0) + dt) > 0.4) { api.wide = 0; castFar(); farDue = false; }
     };
     Object.defineProperty(api, 'today', { get: () => (api.days + api.turn / FULL) % 12 }); // which day of the twelve, and how far through it
     api.drift = () => { const t = api.turn - DAWN; return -t; }; // the clouds go round with the light that paints them

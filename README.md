@@ -11,7 +11,7 @@
 - `dev-tools/`: the build script, in-page diagnostics, browser checks and the foliage viewer.
 - `documents/`: how it fits together, and how the laser pointer is read.
 - `island/`: the published page, built from the above, with its copy of three.js.
-- `pictures/`: the album and flip show, and the front page pictures.
+- `pictures/`: the album and flip show, and the front page pictures. Album pictures carry the time they were made (`dev-tools/tag-times.py`).
 - `fonts/`: Alegreya (SIL Open Font License).
 
 Nothing here loads from another site.

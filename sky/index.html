@@ -16,7 +16,8 @@ svg text{font:500 14px 'Alegreya Sans',system-ui,sans-serif;fill:var(--ink);text
 svg .day{fill:var(--soft);stroke:none;font-size:13px}
 h1{margin:0;font:700 clamp(32px,6vw,44px)/1.05 Alegreya,Georgia,serif}
 #says{margin:6px 0 14px;max-width:44ch}
-#link{margin:0;color:var(--soft);font-size:15px}
+#sync{display:flex;align-items:center;gap:12px;margin-top:14px}#again{flex:none;min-height:44px;padding:0 18px;border-radius:22px;background:#1b4146}#again:disabled{opacity:.6}
+#link{flex:1;margin:0;color:var(--soft);font-size:15px}
 dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
 dt{font-weight:700}dt::before{content:'';display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:var(--c)}dd{margin:0}
 #ahead{margin:18px 0 4px;display:flex;align-items:center;gap:12px}
@@ -47,7 +48,7 @@ h2{margin:14px 0 4px;font:700 22px/1.1 Alegreya,Georgia,serif}
     <dl id="list"></dl>
     <div id="ahead"><label>Look ahead <span id="off"></span><input id="slide" type="range" min="0" max="12" step="0.01" value="0"></label><button id="back" hidden>Back to now</button></div>
     <h2>The twelve-day pattern</h2><div id="events"></div>
-    <p id="link" role="status">Looking for the island’s clock…</p>
+    <div id="sync"><p id="link" role="status">Looking for the island’s clock…</p><button id="again">Resync</button></div>
     <div id="tie" title="The island’s clock"><a href="https://claude.ai/artifact/FYDTNqSCW4p5MdkfdZ69af">Open the island</a></div>
   </div>
 </main>
@@ -123,13 +124,21 @@ $('slide').oninput = e => look(+e.target.value); $('back').onclick = () => look(
 let last = 0; const tick = t => { if (t - last > (clock.pace > 3 / DAY ? 30 : 400)) { last = t; draw(); } requestAnimationFrame(tick); }; draw(); requestAnimationFrame(tick);
 
 /* ---- the island, asleep in a small strip, passes on its time ---- */
-const quiet = setTimeout(say, 9000);
-(async () => {
-  const embed = await window.claude?.use?.('embed'); if (!embed?.render) { clearTimeout(quiet); say(); return; }
-  const tie = await embed.render($('tie'), { server: 'Artifacts', tool: 'render_artifact', input: { slug: 'https://claude.ai/artifact/FYDTNqSCW4p5MdkfdZ69af#sky-clock' }, theme: 'dark', editable: false });
-  tie?.onMessage?.(m => hear(m?.sky));
-})().catch(e => { console.warn('The island could not be reached.', e); say(); });
-setInterval(() => { if (clock.linked) say(); }, 5000);
+let tie = null, wait = 0;
+function settle(text) { clearTimeout(wait); wait = 0; $('again').disabled = false; if (text) $('link').textContent = text; else say(); }
+async function join() { // also what Resync does: forget the last reading, wake the strip afresh and take the next one as it comes
+  $('again').disabled = true; clock.stamp = ''; look(0); clearTimeout(wait);
+  wait = setTimeout(() => settle(clock.linked ? 'The island didn’t answer. Try again in a moment.' : ''), 12000);
+  try {
+    const embed = await window.claude?.use?.('embed'); if (!embed?.render) return settle();
+    await tie?.remove?.();
+    tie = await embed.render($('tie'), { server: 'Artifacts', tool: 'render_artifact', input: { slug: 'https://claude.ai/artifact/FYDTNqSCW4p5MdkfdZ69af#sky-clock' }, theme: 'dark', editable: false });
+    tie?.onMessage?.(m => { hear(m?.sky); if (wait && clock.stamp) settle(); });
+  } catch (e) { console.warn('The island could not be reached.', e); settle('The island could not be reached. Try again in a moment.'); }
+}
+$('again').onclick = () => { $('link').textContent = 'Asking the island for the time…'; join(); };
+join();
+setInterval(() => { if (clock.linked && clock.stamp && !wait) say(); }, 5000);
 /* rig */
 }
 </script>

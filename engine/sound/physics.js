@@ -1,0 +1,183 @@
+/* The island's sounds, worked out from physics as they are heard. There are no recordings here and no loops: every bubble, drop, blade and pebble is struck, rings and dies
+   on its own, once. This function is handed whole to the browser's audio thread, so it uses nothing from outside itself.
+   Lengths are in metres, speeds in metres a second. The formulas and where they come from are in documents/sound.md. */
+function islandPhysics(rate) {
+  const TAU = Math.PI * 2, AIR = 343, WAYS = 12, BLOCK = 128, { sin, cos, exp, sqrt, log, abs, min, max, floor } = Math;
+  let seed = 0x2f6e2b1; const chance = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+  const bell = () => sqrt(-2 * log(chance() + 1e-9)) * cos(TAU * chance()), some = mean => { if (mean > 30) return max(Math.round(mean + sqrt(mean) * bell()), 0); let n = 0, p = chance(), low = exp(-mean); while (p > low) { p *= chance(); n++; } return n; }; // how many of a chance thing happen
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v, soft = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  // Sound arrives along twelve compass ways. They stay put while the head turns among them.
+  const ways = Array.from({ length: WAYS }, () => new Float32Array(BLOCK)), wayOf = a => ((Math.round(a / TAU * WAYS) % WAYS) + WAYS) % WAYS;
+  const DULL = f => { const k = f / 1000; return 0.0046 * k * k / (1 + 0.045 * k) + 0.002 * k; }, thin = (f, d) => 10 ** (-DULL(f) * d / 20); // what a stretch of moist air takes, in decibels a metre
+
+  /* ---- things struck once: a ring that dies away ---- */
+  const MOST = 420, y1 = new Float32Array(MOST), y2 = new Float32Array(MOST), c1 = new Float32Array(MOST), c2 = new Float32Array(MOST), left = new Int32Array(MOST), wait = new Int32Array(MOST), to = new Uint8Array(MOST); let live = 0, lost = 0, cap = MOST;
+  function ring(way, f, damp, loud, late = 0) { // sin(2πft)·exp(-damp·t)
+    if (f > rate * 0.42 || loud < 2e-6) return; if (live >= cap) { lost++; return; }
+    const w = TAU * f / rate, d = exp(-damp / rate), k = live++; c1[k] = 2 * d * cos(w); c2[k] = d * d; y1[k] = 0; y2[k] = -loud * sin(w) / (d * d); left[k] = min(log(max(loud / 3e-6, 2)) / damp * rate, rate * 1.5) | 0; wait[k] = (late * rate + chance() * BLOCK) | 0; to[k] = way;
+  }
+  function ringing(n) {
+    for (let k = 0; k < live; k++) {
+      let i = 0; if (wait[k]) { if (wait[k] >= n) { wait[k] -= n; continue; } i = wait[k]; wait[k] = 0; }
+      const out = ways[to[k]], a = c1[k], b = c2[k]; let p = y1[k], q = y2[k];
+      for (; i < n; i++) { const y = a * p - b * q; q = p; p = y; out[i] += y; }
+      y1[k] = p; y2[k] = q; left[k] -= n;
+      if (left[k] <= 0) { live--; if (k < live) { y1[k] = y1[live]; y2[k] = y2[live]; c1[k] = c1[live]; c2[k] = c2[live]; left[k] = left[live]; wait[k] = wait[live]; to[k] = to[live]; k--; } }
+    }
+  }
+  // An air bubble in water, r across the half: Minnaert's note, and the losses that still it.
+  const bubble = (way, r, loud, late) => { const f = 3.26 / r; ring(way, f, 0.13 / r + 0.0072 * r ** -1.5, loud * (r / 0.001) ** 1.5, late); };
+  // A hard round stone knocked: it is too stiff to ring in our hearing; what we hear is the air it shoves as it jumps.
+  const pebble = (way, a, loud, late) => ring(way, AIR / a / TAU, AIR / a * 0.55, loud * (a / 0.01) ** 1.5, late);
+
+  /* ---- things too many to count: the sum of countless rings is noise in the shape of their notes ---- */
+  function band(f, Q) { // `level` is how loud it is, whatever its width
+    let b0 = 0, a1 = 0, a2 = 0, s1 = 0, s2 = 0, was = 0, at = 0;
+    const tune = g => { if (abs(g - at) < at * 0.004) return; at = g; const w = TAU * min(g, rate * 0.45) / rate, al = sin(w) / (2 * Q), a0 = 1 + al; b0 = al / a0 / (0.577 * sqrt(Math.PI * min(g, rate * 0.45) / Q / rate)); a1 = -2 * cos(w) / a0; a2 = (1 - al) / a0; };
+    tune(f); return { tune, add(noise, out, level, n, second, share = 0) { // `second` takes a share, for a source that lies between two ways
+      if (level < 1e-6 && was < 1e-6) { was = 0; return; } let g = was; const up = (level - was) / n;
+      if (second) for (let i = 0; i < n; i++) { const x = noise[i] * b0, y = x + s1; s1 = s2 - a1 * y; s2 = -x - a2 * y; g += up; out[i] += y * g * (1 - share); second[i] += y * g * share; }
+      else for (let i = 0; i < n; i++) { const x = noise[i] * b0, y = x + s1; s1 = s2 - a1 * y; s2 = -x - a2 * y; g += up; out[i] += y * g; }
+      was = level;
+    } };
+  }
+  const hiss = Array.from({ length: WAYS }, () => new Float32Array(BLOCK)), spare = new Float32Array(BLOCK);
+  const stir = b => { let s = seed; for (let i = 0; i < b.length; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; b[i] = s / 2147483648; } seed = s; };
+  function wander(slow) { let v = 0, to = 0; return dt => { to += -to * dt / slow + bell() * sqrt(2 * dt / slow); v += (to - v) * min(dt * 3 / slow, 1); return v; }; } // drifts about nought, by about one
+
+  /* ---- where we are, as the page last said ---- */
+  const here = { yaw: 0, high: 2, wind: 0.5, air: 0, under: 0, wet: 1, shore: [], rocks: [], plants: [], gaps: [], columns: [], spots: [], deep: 0 }, mix = { surf: 1, rain: 1, wind: 1, plants: 1, gaps: 1, stone: 1, feet: 1, drips: 1 };
+
+  /* ---- surf ----
+     A wave falls over and drives air under. Large bubbles sound low and leave the water at once; small ones hang in the foam and hiss on. So a breaker booms, roars, then fizzes,
+     and nobody has to draw that curve. As the water draws back it drags the pebbles with it. */
+  const NOTES = [70, 140, 280, 560, 1120, 2240, 4480, 9000], SHARE = [-9, -6, -3, 0, -2, -5, -8, -12].map(d => 10 ** (d / 20)), STAY = [0.22, 0.3, 0.45, 0.7, 1.0, 1.5, 2.1, 2.6]; // the spectrum of a gentle breaker; seconds that each size stays under
+  const swell = wander(38), shores = Array.from({ length: 5 }, (_, k) => ({ p: k * 0.2, big: 0.7, soon: 0.7, foam: new Float64Array(8), bands: NOTES.map(f => band(f, 1.1)), shingle: band(4200, 0.7), hush: new Float32Array(BLOCK), at: 0, owed: 0 }));
+  function surf(n, dt) {
+    const set = swell(dt), all = here.shore.length ? mix.surf : 0;
+    shores.forEach((s, k) => {
+      const h = here.shore[k]; if (!h) return; stir(s.hush);
+      s.p += dt / h.lasts; if (s.p >= 1) { s.p -= 1; s.big = s.soon; s.soon = clamp(0.72 + 0.2 * set + 0.24 * bell(), 0.28, 1.35); } // seas come in sets, no two waves alike
+      const p = s.p, off = h.far, near = all * h.share / (1 + off / 3) ** 0.6, big = s.big ** 1.6, way = wayOf(h.at), turn = ((h.at / TAU * WAYS) % WAYS + WAYS) % WAYS, a = floor(turn) % WAYS, b = (a + 1) % WAYS, share = turn - floor(turn);
+      // How fast air goes under: the fall itself, then the torn front running up the beach.
+      const fall = soft(0, 0.035, p) * (1 - soft(0.05, 0.16, p)), front = soft(0.06, 0.14, p) * (1 - soft(0.24, 0.46, p)) * 0.42, drain = soft(0.46, 0.62, p) * (1 - soft(0.78, 0.99, p)), roll = soft(0.86, 1, p) * 0.10;
+      for (let j = 0; j < 8; j++) {
+        const enter = (fall * (j < 3 ? 1.5 : 1) + front * (j < 2 ? 0.25 : 1) + roll * (j < 4 ? 1 : 0.2)) * big; s.foam[j] += (enter * 1.5 / STAY[j] ** 0.4 - s.foam[j] / STAY[j]) * dt * 2.2;
+        s.bands[j].add(s.hush, ways[a], 0.060 * near * SHARE[j] * sqrt(max(s.foam[j], 0)) * thin(NOTES[j], off * 1.6), n, ways[b], share);
+      }
+      const quick = drain * (0.5 + 0.7 * s.soon), stones = 0.022 * near * quick ** 1.5 * thin(4200, off * 1.6); s.shingle.add(s.hush, ways[b], stones, n, ways[a], 1 - share);
+      if (off > 45) return;
+      // Close by, bubbles and pebbles are heard one at a time.
+      const lone = clamp(1.3 - off / 40, 0, 1) * all;
+      for (let m = some(dt * lone * h.share * (fall * 1500 + front * 2200 + s.foam[6] * 500) * big); m > 0; m--) { const r = 0.0004 * (1 - chance() * 0.985) ** -0.55; bubble((way + (chance() * 3 | 0) + WAYS - 1) % WAYS, min(r, 0.006), 0.0032 * near * (0.3 + chance())); }
+      for (let m = some(dt * lone * h.share * fall * 60 * big); m > 0; m--) { const r = 0.012 + 0.03 * chance() ** 2; ring(way, 3.26 / r, 3.26 / r * 1.3, 0.018 * near * (0.4 + chance()) * big); } // hollows of air, slapped shut
+      for (let m = some(dt * lone * h.share * 900 * quick ** 3); m > 0; m--) pebble((way + (chance() * 3 | 0) + WAYS - 1) % WAYS, 0.009 * exp(0.45 * bell()), 0.010 * near * quick * chance() ** 2);
+    });
+    // Rocks out in the water: a slap, then the sea gulping in the hollows of the stone.
+    here.rocks.forEach((r, k) => { const s = lapping[k]; if (!s) return; s.p += dt / s.lasts; if (s.p > 1) { s.p = 0; s.lasts = 3.4 + 4 * chance(); s.big = 0.3 + 0.7 * chance(); } const slap = exp(-s.p * s.lasts * 5) * s.big, gulp = soft(0.08, 0.2, s.p) * (1 - soft(0.3, 0.7, s.p)) * s.big, near = mix.surf / max(r.far, 2), way = wayOf(r.at); stir(spare); s.band.add(spare, ways[way], 0.05 * near * slap, n);
+      for (let m = some(dt * (slap * 260 + gulp * 26) * clamp(1.5 - r.far / 30, 0, 1)); m > 0; m--) bubble(way, m & 1 ? 0.0008 + 0.0015 * chance() : 0.002 + 0.007 * chance() ** 2, 0.016 * near * (0.3 + chance())); });
+  }
+  const lapping = Array.from({ length: 3 }, (_, k) => ({ p: k / 3, lasts: 4 + k, big: 0.5, band: band(480, 0.8) }));
+
+  /* ---- rain ----
+     Drops of every size, fast ones large. The page says what lies under fifty spots around us. The near ones land one by one, the rest are the even hush behind. */
+  const SURE = { stone: 0, leaves: 1, sand: 2, water: 3 }, sheets = Array.from({ length: WAYS }, () => [band(620, 0.7), band(2500, 0.6), band(6500, 0.7)]), curtains = Array.from({ length: WAYS }, (_, k) => wander(6 + k % 4 * 2.3)), HUSH = [[0.35, 1, 0.55], [0.9, 0.42, 0.10], [0.55, 0.16, 0.04], [0.16, 0.55, 1]], shower = wander(27), falls = Array.from({ length: WAYS }, () => new Float64Array(3)); let sum = 0;
+  function drop(kind, way, far, D, loud = 1, late = 0) { // D millimetres across
+    const U = 9.65 - 10.3 * exp(-0.6 * D), T = D / 1000 / U, hit = loud * D * U * U * U * 1.0e-6 / max(far, 0.7), v = 0.5 + chance();
+    if (kind === 0) { const f = 0.95 / T * (0.8 + 0.4 * chance()); ring(way, f, f * 3.4, hit * 2.2 * v, late); if (chance() < 0.4) bubble(way, 0.00035 + 0.0007 * chance() ** 1.5, hit * 0.5, late + T); } // wet stone: a tick, and often a bubble in the film of water on it
+    else if (kind === 1) { const f = 190 + 520 * chance(); ring(way, f, f * 1.5, hit * 1.2 * v, late); ring(way, 0.45 / T, 2.4 / T, hit * 0.8, late); } // a leaf gives, like a little drum
+    else if (kind === 2) { const f = 0.22 / T; ring(way, f, f * 4.5, hit * 0.9 * v, late); } // sand swallows it
+    else { ring(way, 1.1 / T, 5 / T, hit * 0.6, late); if (D < 1.15 ? D > 0.8 : chance() < 0.55) bubble(way, D < 1.15 ? 0.00021 + 0.00004 * chance() : 0.0004 + 0.0016 * chance() ** 1.6, hit * (D < 1.15 ? 3 : 1.5), late + 0.012); } // water closes over it and keeps some air
+  }
+  function rain(n, dt) {
+    const wet = 1.35 * here.wet * mix.rain * (1 + 0.16 * clamp(shower(dt), -2, 2) + 0.35 * (gust - 0.5)); for (const f of falls) f[0] = f[1] = f[2] = 0; sum = 0;
+    for (const s of here.spots) { const h = HUSH[s.kind], f = falls[s.way]; for (let b = 0; b < 3; b++) f[b] += s.loud * s.loud * h[b] * h[b]; sum += s.loud; }
+    for (let k = 0; k < WAYS; k++) { stir(hiss[k]); const sway = 1 + 0.22 * clamp(curtains[k](dt), -2, 2); for (let b = 0; b < 3; b++) sheets[k][b].add(hiss[k], ways[k], 0.0026 * wet * sway * sqrt(falls[k][b]), n); }
+    for (let m = some(dt * 4200 * wet * min(sum, 8) / 8); m > 0 && here.spots.length; m--) {
+      const s = here.spots[chance() * here.spots.length | 0]; if (chance() > s.loud * 2) continue; const D = 0.9 - log(chance() + 1e-4) / 1.9; if (D < 5.5) drop(s.kind, s.way, sqrt(s.r * s.r + s.high * s.high) * 0.8, D, 2);
+    }
+  }
+
+  /* ---- wind ----
+     Air sheds whirls from whatever stands in it, a note of 0.2 × speed ÷ width: a grass blade whistles faintly, a twig lower. A thousand of them, each its own width, is the sigh of a field.
+     Loudness goes with the cube of the speed, which is why wind breathes so deeply. */
+  const eddy = wander(1.7), slow = wander(17), quick = wander(0.35), ear = [band(95, 0.6), band(260, 0.6)], rush = [band(330, 0.5), band(1400, 0.5)], KINDS = [[0.0045, 0.0016, 0.5], [0.003, 0.0012, 0.8], [0.0050, 0.0021, 0.4], [0.0024, 0.0013, 0.9], [0.0018, 0.0009, 1], [0.003, 0.0012, 0]]; // widths of its stems and its leaves, and how freely it stands: bush, fern, reed, rush, dune grass, eelgrass
+  const fields = Array.from({ length: 6 }, () => ({ low: band(300, 1.3), high: band(900, 1.1), at: 0 })), cracks = Array.from({ length: 3 }, () => ({ one: band(150, 26), three: band(450, 20), open: 0 })); let gust = 0.5, U = 3;
+  function wind(n, dt) {
+    gust += (here.wind - gust) * min(dt * 3, 1); const lift = clamp(log(max(here.high, 0.3) / 0.03) / log(1.7 / 0.03), 0.6, 1.5); // wind is slower near the ground
+    U = max(3.6 * lift * (0.55 + 0.75 * gust + 0.13 * eddy(dt) + 0.17 * slow(dt) + 0.05 * quick(dt)), 0.4) * (1 - 0.45 * here.under);
+    const W = mix.wind, k = U / 5; stir(spare); // round our own ears
+    ear[0].tune(60 + 14 * U); ear[1].tune(150 + 45 * U); const side = wayOf(-1.1); ear[0].add(spare, ways[side], 0.026 * W * k ** 2, n, ways[(side + 6) % WAYS], 0.4); ear[1].add(hiss[2], ways[side], 0.012 * W * k ** 2.6, n, ways[(side + 5) % WAYS], 0.45);
+    const V = here.air / 10; rush[0].tune(170 + 22 * here.air); rush[1].tune(500 + 75 * here.air); rush[0].add(hiss[4], ways[2], 0.011 * W * min(V * V, 4), n, ways[8], 0.5); rush[1].add(hiss[7], ways[5], 0.004 * W * min(V * V * V, 5), n, ways[11], 0.5); // flying or falling, we make our own
+    fields.forEach((f, i) => { const p = here.plants[i]; if (!p) return; const q = KINDS[p.kind], u = U * p.stands, a = wayOf(p.at), loud = mix.plants * q[2] * p.many / sqrt(1 + p.far * p.far / 4) * (u / 4) ** 2.4; stir(spare);
+      f.low.tune(clamp(0.2 * u / q[0], 90, 2500)); f.high.tune(clamp(0.2 * u / q[1], 200, 7000)); f.low.add(spare, ways[a], 0.026 * loud, n, ways[(a + 1) % WAYS], 0.4); f.high.add(spare, ways[a], 0.017 * loud, n, ways[(a + 11) % WAYS], 0.4);
+      // Blades touch. Reeds are dry canes, and knock.
+      if (p.far < 14) for (let m = some(dt * 240 * loud * (0.4 + max(quick(0), 0))); m > 0; m--) { const g = 1800 + 5200 * chance(); ring(a, g, g * 1.6, 0.009 * mix.plants / max(p.far, 1) * chance() ** 2); }
+      if (p.kind === 2 && p.far < 18 && chance() < dt * 5 * loud) { const g = 420 + 900 * chance(); ring(a, g, g * 0.28, 0.02 * mix.plants / max(p.far, 1) * chance()); ring(a, g * 2.7, g * 0.9, 0.01 * mix.plants / max(p.far, 1) * chance()); } });
+    // Cracks between the columns are stopped pipes. Each speaks only while the wind across it sheds at the note its own depth gives.
+    cracks.forEach((c, i) => { const g = here.gaps[i]; if (!g) return; const f = AIR / 4 / (g.deep + 0.02), shed = 0.42 * U / g.wide, fit = exp(-((log(shed / f) / 0.35) ** 2)), fit3 = exp(-((log(shed / f / 3) / 0.3) ** 2)); c.open += (fit - c.open) * min(dt * 2.5, 1); const near = mix.gaps / max(g.far, 2.5) * k ** 2; stir(spare); c.one.tune(f); c.three.tune(f * 3.03); c.one.add(spare, ways[wayOf(g.at)], 0.20 * near * c.open, n); c.three.add(spare, ways[wayOf(g.at)], 0.09 * near * fit3, n); });
+  }
+
+  /* ---- stone on stone ----
+     A column climbing out of the sand sticks, strains and slips, over and over. Each slip strikes the whole column, and it answers with the notes of a bar of basalt. */
+  const BAR = [1, 2.76, 5.40, 8.93, 13.3], pillars = Array.from({ length: 2 }, () => ({ strain: 0, limit: 0.003, bars: BAR.map(() => ({ a: 0, b: 0 })), grind: band(420, 0.5), blow: new Float32Array(BLOCK) }));
+  function stone(n) {
+    pillars.forEach((p, i) => { const c = here.columns[i], going = c ? min(c.fast, 0.6) : 0, near = 3.4 * mix.stone / max(c?.far ?? 99, 3); p.blow.fill(0);
+      if (going > 1e-4) for (let k = 0; k < n; k++) { p.strain += going / rate; if (p.strain > p.limit) { const hard = p.limit / 0.003; p.strain = 0; p.limit = 0.0014 + 0.005 * chance() ** 2; for (let j = 0; j < 24 && k + j < n; j++) p.blow[k + j] += hard * sin(Math.PI * j / 24) * 0.5; } }
+      const f0 = 0.9 / ((c?.tall ?? 5) ** 2) * 1.03 * 4800 * 0.55, out = ways[wayOf(c?.at ?? 0)];
+      p.bars.forEach((m, j) => { const f = max(f0 * BAR[j], 34 * (j + 1)), d = exp(-(9 + f * 0.045) / rate), w = TAU * f / rate, x1 = 2 * d * cos(w), x2 = d * d, g = 0.030 * sin(w) / (1 + j * 0.5); let a = m.a, b = m.b; if (going <= 1e-4 && abs(a) + abs(b) < 1e-7) { m.a = m.b = 0; return; } for (let k = 0; k < n; k++) { const y = x1 * a - x2 * b + p.blow[k] * g; b = a; a = y; out[k] += y * near * 0.6; } m.a = a; m.b = b; });
+      stir(spare); p.grind.add(spare, out, going > 1e-4 ? 0.05 * near * sqrt(going / 0.1) * (0.7 + 0.3 * chance()) : 0, n); // sand running off it
+      for (let m = some(n / rate * going * 1800); m > 0; m--) pebble(wayOf(c.at), 0.003 + 0.009 * chance() ** 2, 0.05 * near * chance() ** 2);
+    });
+  }
+
+  /* ---- once only: a drip off the eaves, a step, a landing ---- */
+  function hear(what) {
+    if (what.mix) return Object.assign(mix, what.mix); if (!what.of) return arrange(what);
+    const { of, at = 0, far = 1.6, on = 'stone', hard = 0.3 } = what, way = wayOf(at), kind = SURE[on] ?? 0;
+    if (of === 'drip') { // a heavy drop, not yet at full speed, into the wet hollow it has always hit
+      const D = 4.4 + 1.4 * chance(), U = sqrt(19.6 * what.fell), late = what.late ?? 0, loud = mix.drips * D * U * U * U * 1.3e-5 / max(far, 1.2), f = 700 + 500 * chance(); ring(way, f, f * 2.6, loud * 1.3, late);
+      if (kind === 0 && what.pool > 0.45) { const r = 0.0011 + 0.0016 * what.pool * chance(); bubble(way, r, loud * 0.9, late + 0.02 + 0.01 * chance()); } for (let k = 0; k < 4; k++) drop(kind, way, far, 1 + chance(), 4 * mix.drips, late + 0.03 + 0.07 * chance()); // the crown it throws up comes down again
+    } else if (of === 'step') {
+      const g = mix.feet * hard, dull = [92, 74, 66, 80][kind]; for (const side of [2, 8, 5]) ring((wayOf(here.yaw) + side) % WAYS, dull * (0.9 + 0.2 * chance()), dull * (kind ? 3.4 : 2.6), 0.065 * g * (kind === 0 ? 1 : 0.75)); // the weight of us, through a soft sole
+      const grain = (many, over, f, wide, loud, damp = 1.5) => { for (let k = some(many * (0.5 + hard)); k > 0; k--) { const q = f * exp(wide * bell()); ring(chance() * WAYS | 0, q, q * damp, 15 * loud * g * chance() ** 2, over * (chance() + chance()) / 2); } };
+      if (kind === 0) { ring(way, 1150 + 300 * chance(), 3600, 0.3 * g, 0.004); grain(30, 0.09, 4600, 0.4, 0.030); for (let k = some(5); k > 0; k--) bubble(chance() * WAYS | 0, 0.0004 + 0.0008 * chance(), 0.03 * g, 0.05 + 0.05 * chance()); } // grit, and the wet between
+      else if (kind === 1) { grain(60, 0.24, 2600, 0.55, 0.013); grain(12, 0.2, 700, 0.4, 0.014, 1.2); } // blades bent and let go
+      else if (kind === 2) grain(130, 0.21, 3300, 0.45, 0.013, 2.4); // grain over grain
+      else { grain(20, 0.12, 900, 0.5, 0.012); for (let k = some(46 * (0.5 + hard)); k > 0; k--) bubble(chance() * WAYS | 0, 0.0007 + 0.005 * chance() ** 2.2, 0.007 * g, 0.03 + 0.32 * chance() * chance()); }
+    }
+  }
+  function arrange(s) {
+    Object.assign(here, s);
+    (s.shore ?? []).forEach((h, k) => { const q = shores[k]; if (!q) return; const off = ((h.p - q.p) % 1 + 1.5) % 1 - 0.5; q.p = abs(off) > 0.08 ? ((h.p % 1) + 1) % 1 : max(q.p + off * 0.2, 0); }); // kept in step with the foam that is drawn
+  }
+
+  /* ---- the head ----
+     Each way reaches the two ears a little apart, and the farther ear is in the shadow of the skull. Behind us, the ears' own shells dull it. */
+  const LONG = 256, lines = ways.map(() => new Float32Array(LONG)), ears = [-1, 1].map(side => ways.map(() => ({ side, z: 0, x: 0, late: 20, al: 1 }))), ACROSS = 0.0875; let at = 0, yaw = 0, begun = false;
+  const four = [557, 709, 887, 1021].map(n => ({ b: new Float32Array(Math.round(n * rate / 48000)), i: 0, z: 0 })), dry = [new Float32Array(BLOCK), new Float32Array(BLOCK)], room = new Float32Array(BLOCK); let under = 0, still = 0, water = 0, lo = 0, ro = 0;
+  function head(L, R, n) {
+    let off = ((here.yaw - yaw) % TAU + TAU * 1.5) % TAU - Math.PI; if (!begun) { yaw = here.yaw; off = 0; begun = true; } yaw += off * min(n / rate * 25, 1);
+    dry[0].fill(0); dry[1].fill(0); room.fill(0); const B = 2 * AIR / ACROSS, k = 2 * rate, a1 = (B - k) / (B + k);
+    for (let w = 0; w < WAYS; w++) {
+      const line = lines[w], src = ways[w], angle = w / WAYS * TAU - yaw, back = max(-cos(angle), 0); for (let i = 0; i < n; i++) { line[at + i & LONG - 1] = src[i]; room[i] += src[i]; }
+      for (let e = 0; e < 2; e++) {
+        const q = ears[e][w], out = dry[e], c = clamp(sin(angle) * q.side, -1, 1), th = Math.acos(c), late = ACROSS / AIR * (th < Math.PI / 2 ? 1 - c : 1 + th - Math.PI / 2) * rate + 2, al = (1.05 + 0.95 * cos(min(th / 2.618, 1) * Math.PI)) * (1 - 0.32 * back);
+        const step = (late - q.late) / n, turn = (al - q.al) / n; let d = q.late, g = q.al, z = q.z, x0 = q.x;
+        for (let i = 0; i < n; i++) { d += step; g += turn; const p = at + i - d + LONG, j = floor(p), u = p - j, x = line[j & LONG - 1] * (1 - u) + line[j + 1 & LONG - 1] * u, y = ((B + g * k) * x + (B - g * k) * x0) / (B + k) - a1 * z; x0 = x; z = y; out[i] += y; }
+        q.late = late; q.al = al; q.z = z; q.x = x0;
+      }
+    }
+    at = at + n & LONG - 1;
+    // Under the stone roof the sound comes back off it and the pillars for a moment.
+    under += (here.under - under) * 0.02; const sunk = here.deep > 0 ? 0.045 : 1;
+    for (let i = 0; i < n; i++) {
+      const v = four.map(f => f.b[f.i]), h = (v[0] + v[1] + v[2] + v[3]) / 2; four.forEach((f, j) => { f.z += ((v[j] - h) * 0.74 - f.z) * 0.42; f.b[f.i] = f.z + room[i] * 0.16; f.i = (f.i + 1) % f.b.length; });
+      let l = (dry[0][i] + (v[0] - v[2]) * under * 0.8) * 1.5, r = (dry[1][i] + (v[1] - v[3]) * under * 0.8) * 1.5; if (sunk < 1 || water > 0.001) { water += ((sunk < 1 ? 1 : 0) - water) * 0.0004; lo += (l - lo) * 0.045; ro += (r - ro) * 0.045; l += (lo * 1.4 - l) * water; r += (ro * 1.4 - r) * water; }
+      still += (1 - still) * 0.00003; L[i] = l * still; R[i] = r * still; // comes in gently
+    }
+  }
+  return { hear, mix, here, get live() { return live; }, get lost() { return lost; }, get most() { return cap; }, set most(n) { cap = clamp(n | 0, 60, MOST); }, get speed() { return U; }, run(L, R, n = L.length) {
+    for (let from = 0; from < n; from += BLOCK) { const m = min(BLOCK, n - from), dt = m / rate; for (const w of ways) w.fill(0); wind(m, dt); rain(m, dt); surf(m, dt); stone(m); ringing(m); head(L.subarray(from, from + m), R.subarray(from, from + m), m); }
+  } };
+}

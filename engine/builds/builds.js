@@ -376,7 +376,7 @@
       }`, { transparent: true, depthWrite: false })), 4);
     drips.visible = false;
     function hangDrips() {
-      const at = [], fall = [], ends = [], caps = api.stones.filter(s => s.shape === 'cap');
+      const at = [], fall = [], ends = [], falls = [], caps = api.stones.filter(s => s.shape === 'cap');
       for (const { m, place } of api.stones.filter(s => s.shape === 'shelter').slice(0, 4)) {
         const chance = n => { const q = Math.sin(n * 127.1 + m.x * 3.7) * 43758.5453; return q - Math.floor(q); };
         for (let k = 0; k < 168; k++) {
@@ -386,11 +386,13 @@
           let floor = island.height(v.x, v.z);
           for (const c of caps) if (Math.hypot(c.m.x - v.x, c.m.z - v.z) < c.m.size * 0.19) floor = Math.max(floor, c.m.y);
           const seconds = Math.sqrt(Math.max(v.y - floor, 0.5) / (4.9 * METER)), trips = 30 + Math.floor(chance(k + 600) * 20), start = chance(k + 900);
+          falls.push({ x: v.x, z: v.z, floor, trips, start, fell: (v.y - floor) / METER, lands: 1 - 0.7 * trips / LOOP, pool: chance(Math.floor(t * 17) + side * 20 + 1500) }); // to be heard as it lands
           for (const part of [0, 1]) for (const [x, y] of part ? [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] : [[0, -1], [0, 1], [1, 1], [0, -1], [1, 1], [1, -1]]) {
             at.push(v.x, v.y, v.z); fall.push(floor, trips, start, seconds); ends.push(x, y, part, 0.016 + 0.012 * chance(k + 1200));
           }
         }
       }
+      api.falls = falls;
       drips.geometry.dispose(); drips.geometry = new THREE.BufferGeometry(); drips.visible = at.length > 0;
       drips.geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
       drips.geometry.setAttribute('aDrip', new THREE.Float32BufferAttribute(fall, 4));

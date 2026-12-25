@@ -6,17 +6,7 @@ import pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 names = (root / 'dev-tools/manifest.txt').read_text().split()
 
-def part(name):
-    if not name.startswith('kit:'):
-        return (root / name).read_bytes()
-    # Modules shared with the test room, wrapped in one function that hands back what they export.
-    text = ''.join((root / n).read_text() for n in name[4:].split('+'))
-    text = re.sub(r"^import .*\n", '', text, flags=re.M)
-    out = re.findall(r"^export (?:const|function) (\w+)", text, flags=re.M)
-    text = re.sub(r"^export ", '', text, flags=re.M)
-    return f"/* Made by dev-tools/build.py from {name[4:]} */\nfunction soundKit() {{\n{text}\nreturn {{ {', '.join(out)} }};\n}}\n".encode()
-
-page = b''.join(part(n) for n in names)
+page = b''.join((root / n).read_bytes() for n in names)
 target = root / 'island/index.html'
 if '--live' in sys.argv:
     text = page.decode()

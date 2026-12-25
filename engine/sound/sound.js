@@ -1,59 +1,93 @@
-  /* What the island sounds like: rain and surf, as one slow bed (aural/ambience.js, worked out in the test room).
-     The rain takes its tone from the ground in earshot: some fifty spots about the head are looked at over and over, a few each time, to see what the rain falls on there. The surf keeps time with the foam that the water draws.
+  /* Tells the island's physics (physics.js) what is going on around our head, twenty times a second: what the rain falls on, where the sea breaks, which plants the wind is in,
+     which stones are on the move. The physics makes the sound itself, live, on the browser's audio thread.
      Browsers allow no sound before a tap, so it waits for the Sound button, and on later visits for the first touch. */
   const sound = (() => {
-    const RINGS = [1.5, 3.5, 8, 18, 40], WAYS = 10, LOUD = { stone: 1, leaves: 0.7, sand: 0.35, water: 0.8, roof: 0.45 }, KIND = Object.keys(LOUD); // metres about the head; how loud rain is on each
-    const spots = RINGS.flatMap((r, i) => Array.from({ length: WAYS }, (_, k) => { const a = (k + i * 0.38) / WAYS * Math.PI * 2; return { x: Math.sin(a), z: -Math.cos(a), r, of: 'stone', high: 1.6, eased: null }; }));
-    const heard = [...KIND, 'surf'].map(of => ({ of, loud: 0, way: [0, 0, 0] })), by = Object.fromEntries(heard.map(v => [v.of, v])), eye = new THREE.Vector3(), up = new THREE.Vector3(), ahead = new THREE.Vector3(), head = [0, 0, 0];
-    let ctx = null, out = null, bed = null, edge = [], turn = 0, owed = 0, on = false, loud = 1, making = null;
-    const api = { get on() { return on; }, heard, get bed() { return bed; }, get ctx() { return ctx; } };
+    const KIND = { stone: 0, leaves: 1, sand: 2, water: 3 }, LOUD = [1, 0.7, 0.35, 0.8], compass = (x, z) => Math.atan2(x, -z);
+    const spots = [1.5, 3.5, 8, 18, 40].flatMap((r, i) => Array.from({ length: 10 }, (_, k) => { const a = (k + i * 0.38) / 10 * Math.PI * 2; return { x: Math.sin(a), z: -Math.cos(a), way: Math.round(a / Math.PI * 6) % 12, r, of: 'stone', high: 1.6 }; })); // metres about the head
+    const eye = new THREE.Vector3(), was = new THREE.Vector3(), head = [0, 0, 0], api = { get on() { return on; }, get ctx() { return ctx; }, get ready() { return ready; }, said: null, load: null };
+    let ctx = null, out = null, tell_ = null, ready = false, starting = null, edge = null, rocks = null, nooks = null, turn = 0, owed = 0, on = false, loud = 1, air = 0, green = [], greenAt = 0, steps = 0, aloft = false, sinkFast = 0, beats = time, fresh = true;
 
     // The water's edge all the way round, in metres, a point every two or so.
-    function shoreline() { const list = []; for (let k = 0; k < 180; k++) { const a = k / 180 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let far = HALF - 10, near = 150; if (island.offshore(c * far, s * far) < 0 || island.offshore(c * near, s * near) > 0) continue; for (let n = 0; n < 12; n++) { const mid = (far + near) / 2; if (island.offshore(c * mid, s * mid) > 0) far = mid; else near = mid; } list.push([c * near / METER, 0, s * near / METER]); } return list; }
-    const beat = spot => time / LOOP * 16 + (1.3 + spot[0] * METER * 0.013 - spot[2] * METER * 0.017) / (Math.PI * 2) + 0.2; // the shore's own breath, as in waterFragment
-
-    // The sounds are worked out beside the page, not in it, so nothing stutters meanwhile.
-    const TAKES = [['stone', 2], ['leaves', 2], ['sand', 2], ['water', 2], ['roof', 1], ['air', 2], ['roll', 1], ['foam', 1]];
-    function make(rate) {
-      const each = (kit, of) => of === 'roll' || of === 'foam' ? kit.water(of, rate) : kit.wash(of, rate), list = TAKES.flatMap(([of, n]) => Array(n).fill(of)), done = {}, keep = (of, d) => { const b = ctx.createBuffer(1, d.length, rate); b.getChannelData(0).set(d); (done[of] ??= []).push(b); };
-      const here = async () => { const kit = soundKit(); for (const k in done) delete done[k]; for (const of of list) { keep(of, each(kit, of)); await new Promise(r => setTimeout(r, 30)); } return done; };
-      return new Promise((yes, no) => {
-        const url = URL.createObjectURL(new Blob([`const kit = (${soundKit})(), rate = ${rate}, each = ${each}; for (const of of ${JSON.stringify(list)}) { const d = each(kit, of); postMessage([of, d], [d.buffer]); }`], { type: 'text/javascript' })), w = new Worker(url); let left = list.length;
-        w.onmessage = e => { keep(...e.data); if (!--left) { w.terminate(); URL.revokeObjectURL(url); yes(done); } }; w.onerror = e => { w.terminate(); no(e); };
-      }).catch(here);
+    function shoreline() { const list = []; for (let k = 0; k < 180; k++) { const a = k / 180 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let far = HALF - 10, near = 150; if (island.offshore(c * far, s * far) < 0 || island.offshore(c * near, s * near) > 0) continue; for (let n = 0; n < 12; n++) { const mid = (far + near) / 2; if (island.offshore(c * mid, s * mid) > 0) far = mid; else near = mid; } list.push([c * near / METER, s * near / METER]); } return list; }
+    const beat = ([x, z]) => time / LOOP * 16 + (1.3 + x * METER * 0.013 - z * METER * 0.017) / (Math.PI * 2) + 0.2; // the shore's own breath, as in waterFragment
+    function survey() {
+      edge = shoreline(); const luck = m => { const n = Math.sin(m.x * 12.99 + m.z * 78.23) * 43758.55; return n - Math.floor(n); };
+      rocks = island.monoliths.filter(m => m.sea && island.height(m.x, m.z) < -0.5).map(m => ({ x: m.x / METER, z: m.z / METER }));
+      nooks = [...island.groups.filter(g => !g.sea), ...builds.stones.filter(s => s.shape === 'shelter').map(s => s.m)].map(m => { const deep = 0.28 + 0.5 * luck(m); return { x: m.x / METER, z: m.z / METER, deep, wide: 0.42 * (2.6 + 2.4 * luck({ x: m.z, z: m.x })) / (343 / 4 / (deep + 0.02)) }; }); // cracks between columns, each with the wind that makes it speak
     }
+
     async function start() {
       if (!ctx) {
         try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ }
-        ctx = new (window.AudioContext ?? window.webkitAudioContext)(); const guard = ctx.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 6, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); guard.connect(ctx.destination); // only catches peaks
+        ctx = new (window.AudioContext ?? window.webkitAudioContext)({ latencyHint: 'balanced' }); const guard = ctx.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 6, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); guard.connect(ctx.destination); // only catches peaks
         out = ctx.createGain(); out.gain.value = 0; out.connect(guard);
       }
-      const awake = ctx.resume(); making ??= make(ctx.sampleRate).then(takes => { edge = shoreline(); bed = kitOf.makeAmbience(ctx, out, takes, edge, beat); }); await making; await awake; level();
+      const awake = ctx.resume(); starting ??= engine(); await starting; await awake; level();
     }
-    const kitOf = soundKit(), level = () => out?.gain.setTargetAtTime(on ? 0.6 * loud ** 2 : 0, ctx.currentTime, 0.4);
+    async function engine() {
+      survey(); let node;
+      try {
+        // It watches how long its own work takes, and on a slow machine lets fewer things ring at once.
+        const url = URL.createObjectURL(new Blob([`const make = ${islandPhysics}; registerProcessor('island', class extends AudioWorkletProcessor {
+          constructor() { super(); this.sea = make(sampleRate); this.took = 0; this.done = 0; this.port.onmessage = e => this.sea.hear(e.data); }
+          process(_, [o]) { const t = Date.now(); this.sea.run(o[0], o[1] ?? o[0]); this.took += Date.now() - t; this.done += o[0].length;
+            if (this.done > sampleRate * 2) { const load = this.took / this.done * sampleRate / 1000; this.sea.most = this.sea.most * (load > 0.45 ? 0.7 : load < 0.25 ? 1.15 : 1); this.port.postMessage({ load, live: this.sea.live, most: this.sea.most }); this.took = this.done = 0; }
+            return true; } });`], { type: 'text/javascript' }));
+        await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+        node = new AudioWorkletNode(ctx, 'island', { numberOfInputs: 0, outputChannelCount: [2] }); node.port.onmessage = e => { api.load = e.data; }; tell_ = m => node.port.postMessage(m);
+      } catch (e) { // The page around us may not allow the audio thread. Then the same physics runs in a worker, an eighth of a second ahead, and never holds up the picture.
+        // Each slice is booked on the audio clock the moment it is made, so a slow frame can't break it.
+        console.info('The sound runs in a worker here.', e?.message); const many = 2048, long = many / ctx.sampleRate; let next = 0, asked = 0, lead = 0.14; node = ctx.createGain();
+        const worker = new Worker(URL.createObjectURL(new Blob([`const sea = (${islandPhysics})(${ctx.sampleRate}); onmessage = e => { if (e.data !== 1) return sea.hear(e.data); const t = Date.now(), L = new Float32Array(${many}), R = new Float32Array(${many}); sea.run(L, R); const load = (Date.now() - t) / ${many} * ${ctx.sampleRate} / 1000; sea.most = load > 0.5 ? sea.most * 0.8 : sea.most + 2; postMessage([L, R, load], [L.buffer, R.buffer]); };`], { type: 'text/javascript' })));
+        const fill = () => { while (Math.max(next - ctx.currentTime, 0) + asked * long < lead) { asked++; worker.postMessage(1); } };
+        worker.onmessage = ({ data }) => {
+          asked--; api.load = { load: data[2] }; const now = ctx.currentTime, slice = ctx.createBuffer(2, many, ctx.sampleRate), play = ctx.createBufferSource(); slice.copyToChannel(data[0], 0); slice.copyToChannel(data[1], 1);
+          if (next < now) { if (next) { api.gaps = (api.gaps ?? 0) + 1; lead = Math.min(lead * 1.3, 0.9); } next = now + 0.02; } // it ran dry: keep further ahead from now on
+          play.buffer = slice; play.connect(node); play.onended = () => { play.disconnect(); fill(); }; play.start(next); next += long; fill();
+        };
+        worker.onerror = () => console.warn('No sound here.'); tell_ = m => { worker.postMessage(m); fill(); }; fill();
+      }
+      node.connect(out); api.node = node; ready = true;
+    }
+    const level = () => out?.gain.setTargetAtTime(on ? 2.2 * loud ** 2 : 0, ctx.currentTime, 0.4);
     const awake = () => { if (ctx) if (on && !paused && !document.hidden) ctx.resume(); else ctx.suspend(); };
 
-    function look(s) { // what the rain falls on at one spot, and how far below the head that is
-      const x = (head[0] + s.x * s.r) * METER, z = (head[2] + s.z * s.r) * METER, y = island.height(x, z), top = y < -0.3 ? Math.max(footing.floor(x, z, 1e9), 0) : footing.floor(x, z, 1e9); let of = 'water';
-      if (y > -0.3 || top > 0.3) { const t = island.turf?.(x, z) ?? 1; of = top > y + 0.5 || t < 0.25 ? 'stone' : t < 0.6 ? 'sand' : 'leaves'; }
-      s.of = of; s.high = Math.max(head[1] - top / METER, 0.8);
+    const under = (x, z) => { const y = island.height(x, z), top = y < -0.3 ? Math.max(footing.floor(x, z, 1e9), 0) : footing.floor(x, z, 1e9); let of = 'water'; if (y > -0.3 || top > 0.3) { const t = island.turf?.(x, z) ?? 1; of = top > y + 0.5 || t < 0.25 ? 'stone' : t < 0.6 ? 'sand' : 'leaves'; } return { of, top }; };
+    function look(s) { const { of, top } = under((head[0] + s.x * s.r) * METER, (head[2] + s.z * s.r) * METER); s.of = of; s.high = Math.max(head[1] - top / METER, 0.8); }
+    const closest = (list, n, reach) => { const near = []; for (const m of list) { const x = m.x - head[0], z = m.z - head[2], d = Math.hypot(x, z); if (d < reach) near.push({ m, at: compass(x, z), far: Math.hypot(Math.max(d - 1.2, 0.5), Math.max(head[1] - 4, 0)) }); } return near.sort((a, b) => a.far - b.far).slice(0, n); };
+    function greenery() { // the nearest plant in each of six ways, and how many stand with it
+      const x = head[0] * METER, z = head[2] * METER, reach = 14 * METER, ways = Array.from({ length: 6 }, () => ({ far: 1e9, n: 0 })); eye.set(x, head[1] * METER, z);
+      for (const bed of beds.values()) if (bed.box.distanceToPoint(eye) < reach) for (const p of bed.plants) { if (p.gone || p.kind === 5) continue; const d = Math.hypot(p.x - x, p.z - z, p.y + 3 - eye.y); if (d > reach) continue; const a = compass(p.x - x, p.z - z), w = ways[Math.floor(a / Math.PI * 3 + 6) % 6]; w.n++; if (d < w.far) { w.far = d; w.at = a; w.kind = p.kind; } }
+      return ways.map(w => w.n ? { at: w.at, far: Math.max(w.far / METER, 0.6), kind: w.kind, many: clamp(Math.sqrt(w.n) * 0.4, 0.4, 1.8), stands: 0.8 } : null);
     }
     function listen(dt) {
       for (let n = 0; n < 8; n++) look(spots[turn = (turn + 1) % spots.length]);
-      const x = head[0] * METER, y = head[1] * METER, z = head[2] * METER; let under = 0, roof = null;
-      for (const s of builds.stones) if (s.shape === 'shelter') { const m = s.m, wide = m.size * 0.9, d = Math.hypot(m.x - x, m.z - z), high = m.y + m.tall; if (y > m.y - 2 && y < high) { const u = clamp((wide - d) / (METER * 0.8) + 0.5, 0, 1); if (u > under) { under = u; roof = { x: m.x / METER, z: m.z / METER, r: wide / METER }; } } }
-      const goal = {}; for (const v of heard) goal[v.of] = [0, 0, 0, 0];
-      for (const s of spots) { const w = LOUD[s.of] * s.r * s.r / (s.r * s.r + s.high * s.high) / spots.length * (roof && Math.hypot(head[0] + s.x * s.r - roof.x, head[2] + s.z * s.r - roof.z) < roof.r ? 1 - under : 1), g = goal[s.of]; g[0] += w; g[1] += s.x * w; g[2] -= 0.3 * w; g[3] += s.z * w; }
-      if (under) goal.roof = [LOUD.roof * under * 0.6, 0, LOUD.roof * under * 0.6, 0];
-      let far = 1e9; for (const p of edge) far = Math.min(far, Math.hypot(p[0] - head[0], p[2] - head[2])); far = Math.hypot(far, Math.max(head[1] - 1.6, 0)); goal.surf = [0.9 / (1 + far / 8), 0, 0, 0];
-      const ease = 1 - Math.exp(-dt * 2.5); for (const v of heard) { const g = goal[v.of]; v.loud += (g[0] - v.loud) * ease; for (let k = 0; k < 3; k++) v.way[k] += ((g[0] ? g[k + 1] / g[0] : 0) - v.way[k]) * ease; }
+      const x = head[0] * METER, y = head[1] * METER, z = head[2] * METER; let cover = 0, roof = null;
+      for (const s of builds.stones) if (s.shape === 'shelter') { const m = s.m, wide = m.size * 0.9, d = Math.hypot(m.x - x, m.z - z), high = m.y + m.tall; if (y > m.y - 2 && y < high) { const u = clamp((wide - d) / (METER * 0.8) + 0.5, 0, 1); if (u > cover) { cover = u; roof = { x: m.x / METER, z: m.z / METER, r: wide / METER }; } } }
+      const said = { yaw: Math.atan2(camera.matrixWorld.elements[2], camera.matrixWorld.elements[0]), high: Math.max(head[1] - Math.max(island.height(x, z), 0) / METER, 0.3), under: cover, deep: y < -1 ? 1 : 0, air,
+        wind: Math.sin(time * Math.PI * 2 / LOOP * 17 + x * 0.11 + z * 0.07) * 0.5 + 0.5, // the gust that is bending the grass here
+        spots: spots.map(s => ({ kind: KIND[s.of], way: s.way, r: s.r, high: s.high, loud: 0.45 * LOUD[KIND[s.of]] * s.r / Math.hypot(s.r, s.high) * (roof && Math.hypot(head[0] + s.x * s.r - roof.x, head[2] + s.z * s.r - roof.z) < roof.r ? 1 - cover : 1) })) };
+      let best = 0, near = 1e9; edge.forEach((p, k) => { const d = Math.hypot(p[0] - head[0], p[1] - head[2]); if (d < near) { near = d; best = k; } });
+      said.shore = edge.length ? [0, -3, 3, -9, 9].map((k, n) => { const p = edge[(best + k + edge.length) % edge.length], dx = p[0] - head[0], dz = p[1] - head[2]; return { at: compass(dx, dz), far: Math.hypot(dx, dz, Math.max(head[1] - 1.6, 0)), p: beat(p) % 1, lasts: LOOP / 16, share: [1, 0.8, 0.8, 0.6, 0.6][n] }; }) : [];
+      said.rocks = closest(rocks, 3, 34).map(({ at, far }) => ({ at, far })); said.gaps = closest(nooks, 3, 38).map(({ m, at, far }) => ({ at, far, deep: m.deep, wide: m.wide }));
+      said.columns = builds.stones.filter(s => s.id === 'risers' && s.deep).map(s => { const up = s.up * s.deep / METER, fast = Math.abs(up - (s.wasUp ?? up)) / dt; s.wasUp = up; s.fast = (s.fast ?? 0) + (fast - (s.fast ?? 0)) * 0.25; return { at: compass(s.m.x - x, s.m.z - z), far: Math.hypot(s.m.x - x, s.m.z - z, s.m.y - y) / METER, fast: s.fast > 5e-4 ? s.fast : 0, tall: clamp(s.deep / METER, 2.5, 8) }; }).filter(c => c.fast && c.far < 80).sort((a, b) => a.far - b.far).slice(0, 2);
+      if ((greenAt -= dt) < 0) { greenAt = 0.4; green = greenery(); } said.plants = green;
+      return said;
     }
-    // Every frame, from where the head is; the sound itself is steered twenty times a second.
+    function drips(from, to) { // the roof's drops, each as it is seen to land
+      for (const d of builds.falls ?? []) { const x = d.x / METER - head[0], z = d.z / METER - head[2], far = Math.hypot(x, z, head[1] - d.floor / METER); if (far > 16) continue; const a = (from / LOOP * d.trips + d.start) % 1, b = (to / LOOP * d.trips + d.start) % 1; if (a <= b ? a < d.lands && b >= d.lands : a < d.lands || b >= d.lands) tell_({ of: 'drip', at: compass(x, z), far, fell: Math.max(d.fell, 0.3), pool: d.pool, on: 'stone' }); }
+    }
+    function feet() {
+      const now = Math.floor(foot.stride / METER * 4.4 / Math.PI), hit = hard => tell_({ of: 'step', on: walking && foot.y < -0.3 ? 'water' : under(camera.position.x, camera.position.z).of, hard, at: 0 });
+      if (walking) { if (!foot.landed) { aloft = true; sinkFast = Math.max(sinkFast, foot.drop ? 9.8 * foot.drop.t : foot.fall / METER); } else { if (aloft) hit(clamp(sinkFast / 6, 0.35, 1.8)); else if (now !== steps) hit(0.26 + 0.34 * clamp(Math.hypot(speed.x, speed.z) / METER / 7.5, 0, 1)); aloft = false; sinkFast = 0; } } else { aloft = false; sinkFast = 0; }
+      steps = now;
+    }
+    // Every frame, from where the head is; what is around us is told twenty times a second.
     api.frame = dt => {
-      if (!bed || !on) return; owed += dt; if (owed < 0.05) return; dt = owed; owed = 0;
-      camera.getWorldPosition(eye); camera.getWorldDirection(ahead); up.set(0, 1, 0).applyQuaternion(camera.quaternion); head[0] = eye.x / METER; head[1] = eye.y / METER; head[2] = eye.z / METER;
-      const L = ctx.listener, now = ctx.currentTime; if (L.positionX) [['positionX', head[0]], ['positionY', head[1]], ['positionZ', head[2]], ['forwardX', ahead.x], ['forwardY', ahead.y], ['forwardZ', ahead.z], ['upX', up.x], ['upY', up.y], ['upZ', up.z]].forEach(([k, v]) => L[k].setTargetAtTime(v, now, 0.05)); else { L.setPosition(...head); L.setOrientation(ahead.x, ahead.y, ahead.z, up.x, up.y, up.z); }
-      listen(dt); bed.play(heard, head, dt);
+      if (!ready || !on) { fresh = true; return; } feet(); owed += dt; if (owed < 0.05) return; dt = owed; owed = 0;
+      camera.updateMatrixWorld(); camera.getWorldPosition(eye); if (fresh) { was.copy(eye); beats = time; fresh = false; }
+      const went = eye.distanceTo(was) / METER / dt; was.copy(eye); if (went < 60) air += (went - air) * Math.min(dt * 8, 1); // a leap from place to place makes no wind
+      head[0] = eye.x / METER; head[1] = eye.y / METER; head[2] = eye.z / METER; tell_(api.said = listen(dt)); drips(beats, time); beats = time;
     };
     api.rest = () => awake();
     document.addEventListener('visibilitychange', awake);
@@ -62,7 +96,7 @@
     api.set = async yes => {
       on = yes; const b = $('sound'); b.setAttribute('aria-pressed', String(yes)); $('loudrow').hidden = !yes; keep('sound', yes ? 1 : 0); window.removeEventListener('pointerup', first, true); window.removeEventListener('keydown', first, true);
       if (!yes) { level(); setTimeout(awake, 1500); return; }
-      if (!bed) b.textContent = 'Making sound…'; try { await start(); awake(); } catch (e) { console.warn('No sound here.', e); making = null; on = false; b.setAttribute('aria-pressed', 'false'); $('loudrow').hidden = true; } b.textContent = 'Sound'; draw();
+      try { await start(); awake(); } catch (e) { console.warn('No sound here.', e); starting = null; on = false; b.setAttribute('aria-pressed', 'false'); $('loudrow').hidden = true; } draw();
     };
     const first = e => { if (!e.target.closest?.('#sound')) api.set(true); };
     $('sound').onclick = () => api.set(!on);
@@ -71,4 +105,3 @@
     $('loud').value = Math.round(loud * 100); says();
     return api;
   })();
-

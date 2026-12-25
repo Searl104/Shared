@@ -14,8 +14,6 @@ cannot be loaded or tested alone and the order in the manifest matters.
 The folders show what belongs where, but `engine/` still refers to island things by name.
 Turning the engine into real modules with explicit inputs is the next step.
 
-A line beginning `kit:` in the manifest names real modules shared with the test room in `aural/`. The build wraps them in one
-function, `soundKit()`, so a change made there reaches the island at the next build.
 
 `dev-tools/in-page/` is part of the published page, so it is in the manifest too.
 

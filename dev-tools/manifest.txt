@@ -23,7 +23,6 @@ engine/foliage/shaders.js
 assets/world/sowing.js
 assets/materials/water-sky.js
 assets/world/island.js
-kit:aural/sounds.js+aural/ambience.js
 engine/core/loaders.js
 engine/core/tuner.js
 engine/scene/setup.js
@@ -46,6 +45,7 @@ engine/flight/fly.js
 engine/input/motion.js
 engine/input/sticks-keys.js
 dev-tools/in-page/collision-view.js
+engine/sound/physics.js
 engine/sound/sound.js
 engine/core/render.js
 assets/world/calendar-ring.js

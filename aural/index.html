@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aural test room</title>
-<meta name="claude:search" content="A 3D test room for a raycast sound system. Walk through a rainy yard of stone, leaves, sand and water while rays leave the listener's head and gather sounding surfaces into glowing volumes, with a live list of what is loudest and from where. Spatial audio sandbox, acoustic ray tracing demo.">
+<meta name="claude:search" content="A 3D test room for a raycast sound system. Walk through a rainy yard of stone, leaves, sand and water while rays leave the listener's head and bounce once to gather sounding surfaces into glowing volumes, with a live list of what is loudest and from where. Spatial audio sandbox, acoustic ray tracing demo.">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <style>
 :root{color-scheme:dark;--bg:#0f2a2e;--deep:#0a1f22;--ink:#f1f5ee;--soft:#a9c2bd;--sun:#ffe08a}
@@ -22,7 +22,7 @@ button:hover{background:#24535a}button[aria-pressed=true]{background:#dcebe6;col
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #heard{list-style:none;margin:0;padding:0}#heard li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:5px 0;min-height:42px}
 #heard i{width:14px;height:14px;border-radius:50%;background:var(--c)}#heard span{color:var(--soft)}#heard b{font-weight:700}
-#heard u{grid-column:2/4;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c) var(--w),#ffffff1c 0)}
+#heard u{grid-column:2/4;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c) var(--d),color-mix(in srgb,var(--c) 45%,#0f2a2e) 0 var(--w),#ffffff1c 0)}
 #reads{margin:10px 0 0;color:var(--soft);font-variant-numeric:tabular-nums}
 label{display:block;margin-top:14px}input{display:block;width:100%;height:44px;margin:0;accent-color:var(--sun)}
 @media(min-width:760px),(orientation:landscape) and (max-height:560px){body{grid-template:minmax(0,1fr)/minmax(0,1fr) min(370px,46%)}#side{padding-top:max(18px,env(safe-area-inset-top))}}
@@ -35,18 +35,18 @@ label{display:block;margin-top:14px}input{display:block;width:100%;height:44px;m
   <div class="row"><button id="sound" aria-pressed="false">Turn sound on</button><button id="eyes" aria-pressed="false">First person</button></div>
   <h2>Loudest here</h2><ol id="heard"></ol><p id="reads"></p>
   <h2>Stand</h2><div class="row" id="places"></div>
-  <h2>Show</h2><div class="row" id="shows"></div>
+  <h2>Show and hear</h2><div class="row" id="shows"></div>
   <label for="many">Rays a second <output id="manysays"></output><input id="many" type="range" min="200" max="5000" step="100" value="1400"></label>
 </div>
 <script type="module">
 import * as THREE from '../island/three/three.module.js';
-import { KINDS, makeEar } from './listening.js';
+import { KINDS, BOUNCE, makeEar } from './listening.js';
 import { room, SIZE, PLACES, blocked } from './room.js';
 import { makeVoices } from './voices.js';
 {
 const $ = id => document.getElementById(id), canvas = $('room'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, EARS = 1.6, clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 const ear = makeEar(room), voices = makeVoices(), me = { x: PLACES[0][1], z: PLACES[0][2], y: 0, goal: null, stuck: 0 }, head = [me.x, EARS, me.z];
-const show = { rays: true, volumes: true, puffs: true, rain: !calm }; let inside = false, many = 1400, owed = 0, time = 0, spent = 0;
+const show = { bounces: true, rays: true, volumes: true, puffs: true, rain: !calm }; let inside = false, many = 1400, owed = 0, time = 0, spent = 0;
 
 /* ---- the room, drawn from the very shapes the rays meet ---- */
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 90); scene.background = new THREE.Color(0x24464c); scene.fog = new THREE.Fog(0x24464c, 24, 60);
@@ -72,17 +72,17 @@ function pool(most, lines, vertex, fragment) {
 }` }), o = lines ? new THREE.LineSegments(g, m) : new THREE.Points(g, m); o.frustumCulled = false; scene.add(o); let next = 0;
   o.put = (...spots) => { for (const [p, c] of spots) { g.attributes.position.setXYZ(next, ...p); g.attributes.tint.setXYZ(next, c.r, c.g, c.b); g.attributes.born.setX(next, clock.value); next = (next + 1) % n; } for (const a of Object.values(g.attributes)) a.needsUpdate = true; }; return o;
 }
-const PLAIN = 'gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);', beams = pool(260, true, PLAIN, 'float a = 0.55 * (1.0 - vAge / 0.45); if (a <= 0.0) discard; gl_FragColor = vec4(vTint, a);\n#include <colorspace_fragment>\n');
+const PLAIN = 'gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);', beams = pool(520, true, PLAIN, 'float a = 0.55 * (1.0 - vAge / 0.45); if (a <= 0.0) discard; gl_FragColor = vec4(vTint, a);\n#include <colorspace_fragment>\n');
 const puffs = pool(900, false, `at.y += ${calm ? '0.05' : 'vAge * 0.5'}; ${PLAIN} gl_PointSize = uTall * (0.05 + 0.09 * vAge) / gl_Position.w;`, 'float r = length(gl_PointCoord - 0.5) * 2.0, a = (1.0 - vAge / 1.1) * (1.0 - r * r); if (a <= 0.0 || r > 1.0) discard; gl_FragColor = vec4(vTint, a * 0.9);\n#include <colorspace_fragment>\n');
 const DROPS = 420, drops = Array.from({ length: DROPS }, () => ({ x: 0, z: 0, y: -9, low: 0 })), rain = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 6), 3).setUsage(THREE.DynamicDrawUsage)), new THREE.LineBasicMaterial({ color: 0xd8eef2, transparent: true, opacity: 0.35 })); rain.frustumCulled = false; scene.add(rain);
 function fall(dt) {
   const a = rain.geometry.attributes.position; drops.forEach((d, k) => { d.y -= 9 * dt; if (d.y < d.low) { d.x = SIZE.west + Math.random() * 24; d.z = SIZE.north + Math.random() * 26; const hit = ear.cast([d.x, 9, d.z], [0, -1, 0]); d.low = hit ? hit.at[1] : 0; d.y = d.low + Math.random() * (8 - d.low); } a.setXYZ(k * 2, d.x, d.y, d.z); a.setXYZ(k * 2 + 1, d.x, d.y + 0.35, d.z); }); a.needsUpdate = true;
 }
-const shapes = new Map(), ballShape = new THREE.SphereGeometry(1, 24, 16);
+const shapes = new Map(), ballShape = new THREE.SphereGeometry(1, 24, 16), cage = new THREE.SphereGeometry(1, 12, 8); // solid: heard straight. A cage: heard by a bounce, there where it bounced
 function drawVolumes() {
   for (const [id, s] of shapes) if (!show.volumes || !ear.volumes.some(v => v.id === id)) { scene.remove(s); s.children.forEach(c => c.material.dispose()); shapes.delete(id); }
   if (show.volumes) for (const v of ear.volumes) {
-    let s = shapes.get(v.id); if (!s) { s = new THREE.Group(); const c = KINDS[v.of].color; s.add(new THREE.Mesh(ballShape, new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false })), new THREE.Mesh(ballShape, new THREE.MeshBasicMaterial({ color: c }))); scene.add(s); shapes.set(v.id, s); }
+    let s = shapes.get(v.id); if (!s) { s = new THREE.Group(); const c = KINDS[v.of].color; s.add(new THREE.Mesh(v.via ? cage : ballShape, new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, wireframe: Boolean(v.via) })), new THREE.Mesh(ballShape, new THREE.MeshBasicMaterial({ color: c }))); scene.add(s); shapes.set(v.id, s); }
     const k = Math.sqrt(v.loud); s.position.set(...v.at); s.children[0].scale.set(...v.wide.map(w => w * 1.5 + 0.15)); s.children[0].material.opacity = clamp(k * 0.55, 0.05, 0.34); s.children[1].scale.setScalar(clamp(k * 0.42, 0.03, 0.32));
     s.visible = !(inside && Math.hypot(...v.at.map((x, j) => (x - head[j]) / (v.wide[j] * 1.5 + 0.15))) < 1.05); // not from within
   }
@@ -123,7 +123,7 @@ addEventListener('keydown', e => { if (e.target.matches('input') || e.ctrlKey ||
 
 /* ---- the panel ---- */
 $('places').append(...PLACES.map(([name, x, z]) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { Object.assign(me, { x, z, goal: null }); ear.forget(); }; return b; }));
-$('shows').append(...Object.keys(show).map(k => { const b = document.createElement('button'); b.textContent = { rays: 'Rays', volumes: 'Volumes', puffs: 'Puffs', rain: 'Rain' }[k]; b.setAttribute('aria-pressed', show[k]); b.onclick = () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); }; return b; }));
+$('shows').append(...Object.keys(show).map(k => { const b = document.createElement('button'); b.textContent = { bounces: 'Reflections', rays: 'Rays', volumes: 'Volumes', puffs: 'Puffs', rain: 'Rain' }[k]; b.setAttribute('aria-pressed', show[k]); b.onclick = () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); ear.bounces = show.bounces; }; return b; }));
 const rows = Array.from({ length: 6 }, () => { const li = document.createElement('li'); li.append(...['i', 'b', 'span', 'u'].map(t => document.createElement(t))); $('heard').append(li); return li; });
 $('many').oninput = () => { many = +$('many').value; $('manysays').textContent = many.toLocaleString(); }; $('many').oninput();
 $('eyes').onclick = () => { inside = !inside; if (inside) { look.yaw = orbit.yaw; look.tilt = 0; } else orbit.yaw = look.yaw; $('eyes').setAttribute('aria-pressed', inside); $('how').hidden = false; };
@@ -131,10 +131,10 @@ $('sound').onclick = async () => { const b = $('sound'); try { if (voices.on) aw
 const SIDES = ['ahead', 'ahead left', 'left', 'behind left', 'behind', 'behind right', 'right', 'ahead right'];
 function where(v) { const dx = v.at[0] - head[0], dy = v.at[1] - head[1], dz = v.at[2] - head[2], flat = Math.hypot(dx, dz), d = Math.hypot(dx, dy, dz); if (flat < 0.8 * Math.max(v.wide[0], v.wide[2], 0.6)) return dy > 0 ? 'overhead' : 'all round'; const a = Math.atan2(-dx, -dz) - yaw(); return `${d.toFixed(1)} m, ${SIDES[(Math.round(a / (Math.PI / 4)) % 8 + 8) % 8]}`; }
 function tellAll() {
-  const kinds = {}; for (const v of ear.volumes) { const k = kinds[v.of] ??= { of: v.of, loud: 0, first: v }; k.loud += v.loud; if (v.loud > k.first.loud) k.first = v; } // one line to a kind, placed by its loudest volume
+  const kinds = {}; for (const v of ear.volumes) { const k = kinds[v.of] ??= { of: v.of, loud: 0, back: 0, first: v }; k.loud += v.loud; if (v.via) k.back += v.loud; if (v.loud > k.first.loud) k.first = v; } // one line to a kind, placed by its loudest volume
   const best = Object.values(kinds).sort((a, b) => b.loud - a.loud), top = best[0]?.loud || 1;
-  rows.forEach((li, k) => { const v = best[k], on = v && v.loud > 0.002; li.style.visibility = on ? '' : 'hidden'; if (!on) return; const [i, name, at] = li.children; li.style.setProperty('--c', '#' + KINDS[v.of].color.toString(16).padStart(6, '0')); li.style.setProperty('--w', Math.round(Math.sqrt(v.loud / top) * 100) + '%'); name.textContent = KINDS[v.of].name; at.textContent = where(v.first); });
-  $('reads').textContent = `${Math.round(ear.open * 100)}% open sky. ${ear.walls ? `Walls about ${ear.walls.toFixed(1)} m off.` : 'No walls near.'} ${ear.volumes.length} volumes. Listening takes ${spent.toFixed(2)} ms a frame.`;
+  rows.forEach((li, k) => { const v = best[k], on = v && v.loud > 0.002; li.style.visibility = on ? '' : 'hidden'; if (!on) return; const [i, name, at] = li.children; li.style.setProperty('--c', '#' + KINDS[v.of].color.toString(16).padStart(6, '0')); li.style.setProperty('--w', Math.round(Math.sqrt(v.loud / top) * 100) + '%'); li.style.setProperty('--d', Math.round(Math.sqrt(v.loud / top) * (1 - v.back / v.loud) * 100) + '%'); name.textContent = KINDS[v.of].name; at.textContent = where(v.first) + (v.first.via ? `, off ${BOUNCE[v.first.via].name}` : ''); });
+  $('reads').textContent = `${Math.round(ear.open * 100)}% open sky. ${ear.walls ? `Walls about ${ear.walls.toFixed(1)} m off.` : 'No walls near.'} ${ear.volumes.length} volumes. ${Math.round(100 * best.reduce((s, k) => s + k.back, 0) / Math.max(best.reduce((s, k) => s + k.loud, 0), 1e-6))}% of the sound is reflected (the paler part of each bar). Listening takes ${spent.toFixed(2)} ms a frame.`;
 }
 setInterval(() => { if (!document.hidden) tellAll(); }, 250);
 
@@ -143,7 +143,7 @@ let last = 0;
 function listen(dt) {
   owed = Math.min(owed + many * dt, many * 0.05 + 1); const n = Math.floor(owed), t = performance.now(), lines = [], dots = []; owed -= n;
   const from = [head[0], head[1] - (inside ? 0.12 : 0), head[2]], thin = Math.max(Math.round(n / 5), 1); let k = 0;
-  ear.listen(head, dt, n, (hit, d, kind) => { if (show.rays && k++ % thin === 0) { const c = kind ? colors[kind] : grey; lines.push([from, c], [hit ? hit.at : head.map((h, j) => h + d[j] * 9), c]); } if (kind && show.puffs && Math.random() < 0.45) dots.push([[hit.at[0], hit.at[1] + (kind === 'roof' ? -0.05 : 0.05), hit.at[2]], colors[kind]]); });
+  ear.listen(head, dt, n, (hit, d, kind, second) => { const heard = kind ?? second?.kind; if (show.rays && k++ % thin === 0) { const c = heard ? colors[heard] : grey; lines.push([from, c], [hit ? hit.at : head.map((h, j) => h + d[j] * 9), c]); if (second) { const e = second.kind ? colors[second.kind] : grey; lines.push([hit.at, e], [second.hit ? second.hit.at : hit.at.map((h, j) => h + second.d[j] * 3), e]); } } if (kind && show.puffs && Math.random() < 0.45) dots.push([[hit.at[0], hit.at[1] + (kind === 'roof' ? -0.05 : 0.05), hit.at[2]], colors[kind]]); if (second?.kind && show.puffs && Math.random() < 0.45 * BOUNCE[hit.of].keeps) dots.push([hit.at.map((h, j) => h + hit.normal[j] * 0.06), colors[second.kind]]); });
   spent += (performance.now() - t - spent) * 0.05; if (lines.length) beams.put(...lines); if (dots.length) puffs.put(...dots);
 }
 function frame(now) {

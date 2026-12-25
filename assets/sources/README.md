@@ -9,7 +9,7 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 | `MONO` | `stones/mono/mono*` | `mono.py` | `pack-mono.py` |
 | `SEATS` | `stones/mono/seat*` | `seat.py` | `seat.py` |
 | `DAIS`, `CAPS` | `stones/dais/` | `dais.py` | `pack-dais.py` |
-| `SHELTER` | `stones/shelter/shelter.glb` | `make.js` made the first; edit the `.glb` itself | `node pack.js`, then move `shelter.js` to `assets/data/` |
+| `SHELTER` | `shelter/shelter.glb` | edit the `.glb` itself | `pack.py`, then move `shelter.js` to `assets/data/` |
 | `WRAP` | `stones/dais/plinth.glb` | `dais.py` | `wrap.py` |
 | `GRAIN` | `textures/maps/` | hypbr | `grain.py` |
 | `BUMP` | `textures/maps/` | hypbr | `bump.py`, then move `bump.js` to `assets/data/` |
@@ -25,11 +25,12 @@ The island grows its plants from `plants/*.glb`: `PLANT_MODELS`, packed by `node
 The packing adds what a model can't hold: how leaves fold with distance, the plain stand-ins for far off, and the sway. A new plant also needs a line in `assets/plants/plants.js` and a place to grow in `assets/world/sowing.js`. `make.js` made the first models from `first-plants.js`; running it writes over the `.sculta` files.
 
 ## The cover over the book
-`stones/shelter/shelter.glb` is what the island builds. It is in metres, y up, with the platform at 0. Each column, beam, the roof and the ceiling is a piece of its own. Open it in Blender or any model editor, change it, and save it over the old one with vertex colours on.
+`shelter/shelter.glb` is what the island builds: its shape, its colour map and its shade map, in metres, y up, with the platform at 0. Open it in Blender or any model editor, change it, and save it over the old one with its pictures inside, as one material.
 
-- A face is drawn as its material's name says: `Split basalt`, `Honed basalt`, `Roof` or `Footing`.
-- The vertex colour's grey is how much sky a spot sees, and its alpha is the stone's own tone. Without them the stone is drawn plain.
+- The colours are drawn as painted: stone, honed panels, moss and damp. The page adds the live light, rain, and a finer grain close by. Green parts count as moss and stay dull; the rest of the roof shines wet.
+- The normal map is not used. It is all but flat, and the page has the stone's own bumps, finer.
 - Where you walk, what stops the drone and where the roof drips are set in the engine, so moving the columns or the eaves needs those changed too.
+- `bake.js`, `prepare.py` and `write.py` made it from the shelter the page used to build in code (commit `7250e12` and before), so they no longer run against the present page. `stones/shelter/` holds the untextured model it replaced, in named pieces.
 
 - `.sculta` files are the editable models; `.glb` files are the same shapes, exported.
 - Run each script from its own folder. Packing needs Python with numpy and Pillow, and writes a `.js` file to copy into `assets/data/`. Then run `python3 dev-tools/build.py`.
@@ -40,3 +41,15 @@ The packing adds what a model can't hold: how leaves fold with distance, the pla
 
 ## Browsing
 `dev-tools/art-browser/` shows every model and texture here. After adding or changing one, run `python3 dev-tools/art-browser.py` to refresh its list; give it a folder to gather a copy that can be hosted anywhere. Names and descriptions are at the top of that script. `textures/packed/` is written by it, from the page's own packed art. `three-addons/` is from three.js 0.188.0 (MIT).
+
+## Plants
+
+`plants/` holds a `.sculta` model, `.glb` export and preview of each of the six plants in `assets/plants/plants.js`. `plants/make.js` writes the `.sculta` files from that code, and after exporting, `plants/atlas.js` unwraps each stalk, blade, leaf and head, overlaid by kind, and draws `*-uv.svg`. `plants/texture.py` then puts hypbr maps into each `.glb` (bark, thatch, moss and cork, in grey so the model's colours show); `textured.png` shows the result.
+
+## Stones with a test grid
+
+`stones-uv/` holds an unwrapped copy of every model in `stones/` with a labelled test grid on it, made by `stones-uv/uv_grid.py`. `stones-grid.png` shows them and `stones-uv.png` their UV layouts. The page is not packed from these.
+
+## The collection
+
+`collection/render.js` renders every stone together under one world-space basalt shader made from hypbr maps: `collection.png` and `close.png`. `collection/gallery.js` assembles each of the 7 column bases with each of the 10 caps under the same shader: `gallery.png` and `gallery-back.png`.

@@ -10,19 +10,19 @@ NAMES = {  # path: name, group, what it is for. Anything not listed is still sho
     'rocks/chipped': ('Chipped', 'Single stones', 'One column with a broken edge'), 'rocks/length': ('Length', 'Single stones', 'A fallen length of column'), 'rocks/shard': ('Shard', 'Single stones', 'A small broken piece'), 'rocks/step': ('Step', 'Single stones', "One column of the shore's terraces"),
     'mono/mono1': ('Tall column 1', 'Carved columns', 'For the ring and the columns that rise'), 'mono/mono2': ('Tall column 2', 'Carved columns', 'For the ring and the columns that rise'), 'mono/mono3': ('Tall column 3', 'Carved columns', 'For the ring and the columns that rise'),
     'mono/seat1': ('Seat 1', 'Carved columns', 'A sitting stone by the baskets'), 'mono/seat2': ('Seat 2', 'Carved columns', 'A sitting stone by the baskets'),
-    'dais/plinth': ('Lectern', 'Platform', 'Holds the book'), 'shelter/shelter': ('Shelter', 'Platform', 'The cover over the book, as it stands on the island'), 'dais/first-cover': ('First cover', 'Earlier versions', 'Replaced by the shelter'), 'dais/cap1': ('Hollow cap', 'Platform', 'A platform stone that holds rain'), 'dais/cap2': ('Chipped cap', 'Platform', 'A platform stone with broken edges'), 'dais/cap3': ('Tilted cap', 'Platform', 'A platform stone that sheds rain')}
+    'dais/plinth': ('Lectern', 'Platform', 'Holds the book'), 'sources/shelter': ('Shelter', 'Platform', 'The cover over the book, as it stands on the island'), 'shelter/shelter': ('Shelter in pieces', 'Earlier versions', 'Untextured; replaced by the shelter'), 'dais/first-cover': ('First cover', 'Earlier versions', 'Replaced by the shelter'), 'dais/cap1': ('Hollow cap', 'Platform', 'A platform stone that holds rain'), 'dais/cap2': ('Chipped cap', 'Platform', 'A platform stone with broken edges'), 'dais/cap3': ('Tilted cap', 'Platform', 'A platform stone that sheds rain')}
 ORDER = ['Column kit', 'Column groups', 'Single stones', 'Carved columns', 'Platform', 'Other', 'Earlier versions']
 MAPS = {'albedo_delit': 'Colour', 'normal': 'Bumps', 'ao': 'Crevice shade', 'height': 'Height'}
 PACKED = {'BUMP': ('bump', 'Stone and sand bumps', 'Slopes that tilt the light: basalt across and down, then sand across and down'), 'GRAIN': ('grain', 'Stone and sand grain', 'Three greyscale swatches in one: basalt relief, sand relief and basalt face'), 'WRAP': ('lectern-wrap', 'Lectern wrap', 'Painted to fit the lectern'), 'CAPS': ('caps', 'Platform tops', 'Column tops, with their puddles below')}
 models = []
-for f in sorted((art / 'stones').glob('*/*.glb')):
-    key = f'{f.parent.name}/{f.stem}'; b = f.read_bytes(); j = json.loads(b[20:20 + struct.unpack('<I', b[12:16])[0]])
+for f in [*sorted((art / 'stones').glob('*/*.glb')), art / 'shelter/shelter.glb']:
+    key = 'sources/shelter' if f.parent.parent == art else f'{f.parent.name}/{f.stem}'; b = f.read_bytes(); j = json.loads(b[20:20 + struct.unpack('<I', b[12:16])[0]])
     draft = f.parent.name == 'rocks' and f'whole/{f.stem}' in NAMES
     name, group, use = (NAMES[f'whole/{f.stem}'][0] + ', joined', 'Earlier versions', 'Its columns joined into one shape; the island uses separate ones') if draft else NAMES.get(key, (f.stem.replace('-', ' ').capitalize(), 'Other', ''))
     recipe = f.with_suffix('.sculta')
     models.append(dict(id='model-' + key.replace('/', '-'), name=name, group=group, use=use, spread=f.parent.name == 'whole', file=str(f.relative_to(root)), bytes=len(b), recipe=str(recipe.relative_to(root)) if recipe.exists() else None,
-        triangles=sum(j['accessors'][p['indices']]['count'] // 3 for m in j['meshes'] for p in m['primitives'])))
-models.sort(key=lambda m: (ORDER.index(m['group']), list(NAMES).index(k) if (k := '/'.join(m['file'][:-4].split('/')[-2:])) in NAMES else 99))
+        triangles=sum(j['accessors'][p.get('indices', p['attributes']['POSITION'])]['count'] // 3 for m in j['meshes'] for p in m['primitives'])))
+models.sort(key=lambda m: (ORDER.index(m['group']), list(NAMES).index(m['id'][6:].replace('-', '/', 1)) if m['id'][6:].replace('-', '/', 1) in NAMES else 99))
 textures = []
 for const, (stem, name, use) in PACKED.items():  # as the island carries them
     raw = base64.b64decode(re.search(rf'const {const} = "data:image/webp;base64,([^"]+)"', ''.join((root / 'assets/data' / n).read_text() for n in ('packed-art.js', 'bump.js')))[1])

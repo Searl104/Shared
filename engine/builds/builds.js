@@ -126,11 +126,11 @@
       const cover_ = done(); loose.forEach(make => make());
       return { book, bookcover: cover_, bookstraps: done() };
     })());
-    geometry.shelter = unpackModel(THREE, SHELTER); // the cover over the lectern, from assets/sources/stones/shelter/shelter.glb
+    geometry.shelter = unpackModel(THREE, SHELTER); // the cover over the lectern, from assets/sources/shelter/shelter.glb
     COLUMNS.forEach((name, kind) => { geometry[name] = shapes[kind]; });
     const wrap = new Uint16Array(Uint8Array.from(atob(WRAP_AT), c => c.charCodeAt(0)).buffer);
     geometry.plinth.setAttribute('aWrap', new THREE.BufferAttribute(wrap, 2, true));
-    const lookOf = name => /^cap/.test(name) ? cappedStone : /^(boulder|seat)/.test(name) || COLUMNS.includes(name) ? plainStone : /^(mono|pillar|slab)/.test(name) ? signedStone : stoneMaterial;
+    const lookOf = name => name === 'shelter' ? bakedStone : /^cap/.test(name) ? cappedStone : /^(boulder|seat)/.test(name) || COLUMNS.includes(name) ? plainStone : /^(mono|pillar|slab)/.test(name) ? signedStone : stoneMaterial;
     for (const name in geometry) {
       made[name] = [[scene, lookOf(name)], [casters, caster]].map(([to, look]) => { const mesh = add(to, new THREE.InstancedMesh(geometry[name], look, HOLD)); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.visible = false; return mesh; });
     }

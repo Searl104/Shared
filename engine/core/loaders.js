@@ -1,9 +1,9 @@
-// A model from a .glb, as its pack.js left it: corners of x, y, z, then what the face is with the sky it sees, and its tone; normals too, unless every face is flat.
-function unpackModel(THREE, { corners, smooth, data }) {
-  const all = new Int16Array(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer), wide = smooth ? 7 : 4, order = new Uint16Array(all.buffer, corners * wide * 2), at = new Float32Array(order.length * 3), facing = smooth ? new Float32Array(order.length * 3) : null, stone = new Float32Array(order.length * 2);
-  order.forEach((k, n) => { k *= wide; const shade = all[k + 3] & 65535; for (let c = 0; c < 3; c++) { at[n * 3 + c] = all[k + c] / 25000; if (smooth) facing[n * 3 + c] = all[k + 4 + c] / 32767; } stone[n * 2] = (shade >> 8) / 255; stone[n * 2 + 1] = (shade >> 6 & 3) + 0.04 + 0.9 * (shade & 63) / 60; });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); if (smooth) { g.setAttribute('normal', new THREE.BufferAttribute(facing, 3)); g.normalizeNormals(); } else g.computeVertexNormals();
-  g.setAttribute('aStone', new THREE.BufferAttribute(stone, 2)); for (const name of ['aWrap', 'aColumn']) g.setAttribute(name, new THREE.BufferAttribute(new Uint8Array(order.length * 4), 4)); g.userData.columns = []; return g;
+// A model from a .glb, as its pack.py left it.
+function unpackModel(THREE, { corners, data }) { // corners: place, then place on its picture; then which corners make each face. All faces are flat
+  const all = new Int16Array(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer), wraps = new Uint16Array(all.buffer), order = wraps.subarray(corners * 5), at = new Float32Array(order.length * 3), wrap = new Uint16Array(order.length * 2);
+  order.forEach((k, n) => { k *= 5; for (let c = 0; c < 3; c++) at[n * 3 + c] = all[k + c] / 25000; wrap[n * 2] = wraps[k + 3]; wrap[n * 2 + 1] = wraps[k + 4]; });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.computeVertexNormals(); g.setAttribute('aWrap', new THREE.BufferAttribute(wrap, 2, true));
+  for (const name of ['aStone', 'aColumn']) g.setAttribute(name, new THREE.BufferAttribute(new Uint8Array(order.length * 4), 4)); g.userData.columns = []; return g;
 }
 // Five clusters of three to five whole columns, two fallen lengths and two step columns, sculpted in Sculta and packed small. Each keeps flat, chiselled faces.
 function unpackRocks(THREE, table = ROCKS, packed = ROCK_DATA, first = 0) {
@@ -75,9 +75,9 @@ function buildDetail(THREE) {
 
 // Three greyscale swatches of basalt and sand relief, made with hypbr, packed into one texture's channels.
 // Weathered column tops, made with hypbr: two of them side by side, and under each where rain lies on it.
-async function loadWrap(THREE) { // the lectern's stone, baked for its own faces
+async function loadWrap(THREE, from = WRAP) { // a picture made for one model's own faces: the lectern's stone, the shelter's colours and shade
   const map = new THREE.Texture(new Image());
-  try { map.image.src = WRAP; await map.image.decode(); map.flipY = false; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 8; map.needsUpdate = true; } catch { /* dark stone, then */ }
+  try { map.image.src = from; await map.image.decode(); map.flipY = false; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 8; map.needsUpdate = true; } catch { /* dark stone, then */ }
   return map;
 }
 async function loadCaps(THREE) {

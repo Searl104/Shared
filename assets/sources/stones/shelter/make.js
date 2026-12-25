@@ -1,4 +1,4 @@
-// Makes the first shelter.glb. The model is the source now: edit that, then run `node pack.js`. Running this again writes over it.
+// Makes shelter.glb in this folder: the untextured shelter in named pieces, before ../../shelter/shelter.glb took its place. Kept for its measurements.
 // Metres, y up, the platform at 0. Materials say what a face is; the colour's grey is how much sky a spot sees, and its alpha the stone's own tone.
 const fs = require('fs'), path = require('path');
 /* The cover over the lectern: six columns, a ring of beams, one low roof. The basalt keeps its own angles; the mason only answered them.

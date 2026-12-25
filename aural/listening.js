@@ -15,13 +15,14 @@ import { detours } from './bending.js';
 export const KINDS = {
   stone: { name: 'Rain on stone', color: 0x9db4f2, pitch: 2500, loud: 1 }, leaves: { name: 'Rain on leaves', color: 0x86d06a, pitch: 1700, loud: 0.7 }, sand: { name: 'Rain on sand', color: 0xf0c987, pitch: 700, loud: 0.35 },
   water: { name: 'Rain on water', color: 0x4cc3df, pitch: 1100, loud: 0.8 }, surf: { name: 'Surf', color: 0xffffff, pitch: 300, loud: 2.2 }, roof: { name: 'Rain on the roof', color: 0xd59bf0, pitch: 420, loud: 0.45 },
-  fire: { name: 'Fire', color: 0xff8a4c, pitch: 600 }, chime: { name: 'Chimes', color: 0xffe9a0, pitch: 1000 }, frog: { name: 'Frog', color: 0x2fe0a0, pitch: 500 }, bird: { name: 'Bird', color: 0xff9ecb, pitch: 3000 } }; // these four are sources: how loud each is stands with it, as its power
+  fire: { name: 'Fire', color: 0xff8a4c, pitch: 600 }, chime: { name: 'Chimes', color: 0xffe9a0, pitch: 1000 }, frog: { name: 'Frog', color: 0x2fe0a0, pitch: 500 }, bird: { name: 'Bird', color: 0xff9ecb, pitch: 3000 },
+  air: { name: 'Rain in the air', color: 0x9fb4bb, pitch: 5000 } }; // these four are sources: how loud each is stands with it, as its power
 // What a bounce does: the share of loudness it keeps, the pitch above which it swallows the rest, and how much it scatters (0 a mirror, 1 every way).
 export const BOUNCE = { stone: { name: 'stone', keeps: 0.8, above: 6000, rough: 0.12 }, water: { name: 'water', keeps: 0.95, above: 12000, rough: 0.04 }, sand: { name: 'sand', keeps: 0.35, above: 1500, rough: 0.5 }, leaves: { name: 'leaves', keeps: 0.18, above: 900, rough: 0.9 } };
 const SHALLOW = 0.45, CELL = 0.8, MEMORY = 1.4, MOST = 24, ECHOES = 22, BENDS = 10; // metres deep; metres; seconds; volumes heard straight, by a bounce, and round a corner
 
 export function makeEar(world) {
-  const cells = new Map(), volumes = [], ear = { get volumes() { return [...points.filter(v => v.loud > 2e-4), ...volumes]; }, sights: [], open: 1, walls: null, rays: 0, bounces: true, bends: true, back: true, deep: 2 };
+  const cells = new Map(), volumes = [], ear = { get volumes() { return [...points.filter(v => v.loud > 2e-4), ...volumes]; }, sights: [], open: 1, walls: null, rays: 0, bounces: true, bends: true, area: true, back: true, deep: 2 };
   const points = [];
   let n = 0, born = 0, counted = 0, up = 0, clear = 0, near = 0, far_ = 0, since = 0;
 
@@ -72,22 +73,24 @@ export function makeEar(world) {
     let c = cells.get(key); if (!c) cells.set(key, c = { of: kind, via, from, w: 0, x: 0, y: 0, z: 0, l: 0 }); c.w += w; c.x += p[0] * w; c.y += p[1] * w; c.z += p[2] * w; c.l += path * w;
   }
   const sources = world.sources ?? [];
+  // ear.area: whether surfaces are listened for. ear.paths(source), if set: 'off', 'none' (heard through anything), 'sight', 'bend' (that and round corners) or 'all' (those and by reflection)
+  const RANK = { off: -1, none: 0, sight: 1, bend: 2, all: 3 }, goes = s => RANK[ear.paths?.(s) ?? 'all'], alive = s => s.on && goes(s) >= 0, thrower = () => ear.sights.map(g => g.source).filter(s => goes(s) === 3);
   function sight(p, s) { // can p see the source? Aimed anywhere within its size, so one half hidden is half heard
     const to = s.at.map((v, k) => v + (Math.random() * 2 - 1) * s.size * 0.8 - p[k]), far = Math.hypot(...to), d = to.map(v => v / far), hit = far > s.size ? cast(p, d, far - s.size) : null; return { far, d, hit };
   }
   function face(head, dt) { // look at every source from the head. Its loudness falls with the square of the distance, on the same scale the rays count in
-    ear.sights = sources.filter(s => s.on).map(s => {
+    ear.sights = sources.filter(alive).map(s => {
       let v = points.find(v => v.from === s && !v.via); if (!v) points.push(v = { id: ++born, of: s.of, from: s, via: '', at: s.at.slice(), wide: [s.size, s.size, s.size], loud: 0, clear: 0 });
-      const looks = [sight(head, s), sight(head, s)], seen = looks.filter(l => !l.hit).length / 2; v.clear += (seen - v.clear) * (1 - Math.exp(-dt * 8)); return { source: s, clear: v.clear, stop: looks.find(l => l.hit)?.hit.at, thing: looks.find(l => l.hit)?.hit.thing, ways: ways.get(s) ?? [] };
+      const looks = goes(s) ? [sight(head, s), sight(head, s)] : [{}, {}], seen = looks.filter(l => !l.hit).length / 2; v.clear += (seen - v.clear) * (1 - Math.exp(-dt * 8)); return { source: s, clear: v.clear, stop: looks.find(l => l.hit)?.hit.at, thing: looks.find(l => l.hit)?.hit.thing, ways: ways.get(s) ?? [] };
     });
-    for (const v of points) { if (v.via) continue; const s = v.from; v.at = s.at.slice(); v.path = Math.hypot(...s.at.map((x, k) => x - head[k])); const far = Math.max(v.path, 0.7), goal = s.on ? s.power * v.clear / (4 * Math.PI * far * far) : 0; v.loud += (goal - v.loud) * (1 - Math.exp(-dt * 12)); }
+    for (const v of points) { if (v.via) continue; const s = v.from; v.at = s.at.slice(); v.span = s.span; v.path = Math.hypot(...s.at.map((x, k) => x - head[k])); const far = Math.max(v.path, 0.7), goal = alive(s) ? s.power * v.clear / (4 * Math.PI * far * far) : 0; v.loud += (goal - v.loud) * (1 - Math.exp(-dt * 12)); }
   }
   const ways = new Map(); let looking = 0;
   function round(head, dt) { // the sources by their bends, one source looked into each frame
-    const g = ear.sights[looking = (looking + 1) % (ear.sights.length || 1)]; if (g) ways.set(g.source, ear.bends && g.clear < 0.98 && g.thing ? detours(cast, head, g.source.at, g.thing, g.source.size, KINDS[g.source.of].pitch) : g.clear < 0.98 && ear.bends ? ways.get(g.source) ?? [] : []);
+    const g = ear.sights[looking = (looking + 1) % (ear.sights.length || 1)]; if (g) ways.set(g.source, goes(g.source) < 2 ? [] : ear.bends && g.clear < 0.98 && g.thing ? detours(cast, head, g.source.at, g.thing, g.source.size, KINDS[g.source.of].pitch) : g.clear < 0.98 && ear.bends ? ways.get(g.source) ?? [] : []);
     for (const s of sources) { const mine = ways.get(s) ?? [], clear = ear.sights.find(g => g.source === s)?.clear ?? 1; for (let k = 0; k < 4; k++) {
       let v = points.find(v => v.from === s && v.route === k); const w = mine[k]; if (!v) { if (!w) continue; points.push(v = { id: ++born, of: s.of, from: s, via: 'bend', route: k, at: w.places[0].slice(), wide: [0.15, 0.15, 0.15], loud: 0, path: w.long, extra: w.extra }); }
-      const goal = w && s.on ? s.power * (1 - clear) * w.share / (4 * Math.PI * Math.max(w.long, 0.7) ** 2) : 0; if (w) { const ease = v.loud < 1e-4 ? 1 : 1 - Math.exp(-dt * 10); w.places[0].forEach((x, j) => { v.at[j] += (x - v.at[j]) * ease; }); v.path = w.long; v.extra = w.extra; } v.loud += (goal - v.loud) * (1 - Math.exp(-dt * 10)); } }
+      const goal = w && alive(s) ? s.power * (1 - clear) * w.share / (4 * Math.PI * Math.max(w.long, 0.7) ** 2) : 0; if (w) { const ease = v.loud < 1e-4 ? 1 : 1 - Math.exp(-dt * 10); w.places[0].forEach((x, j) => { v.at[j] += (x - v.at[j]) * ease; }); v.path = w.long; v.extra = w.extra; } v.loud += (goal - v.loud) * (1 - Math.exp(-dt * 10)); } }
   }
   const AROUND = 20, SPOTS = 3; // metres; spots a frame
   function beyond(head, many) { // rain and surf from ground the head cannot see. Picking evenly by distance puts most spots near, and each is weighed for that
@@ -100,14 +103,14 @@ export function makeEar(world) {
   let sent = [0, 0]; // rays this frame from the head, and from the sources
   const trust = (mine, other) => mine / (mine + other || 1), odds = (rays, slant, far) => rays * Math.max(slant, 0) / Math.max(far, 0.5) ** 2; // how likely rays from an end are to land on a spot
   function lit(hit, from) { // what a landed ray hears of one source, picked by chance: { from, w }, or null
-    const live = ear.sights; if (!live.length) return null; const s = live[Math.floor(Math.random() * live.length)].source, p = hit.at.map((v, j) => v + hit.normal[j] * 0.01), { far, d, hit: stop } = sight(p, s);
+    const live = thrower(); if (!live.length) return null; const s = live[Math.floor(Math.random() * live.length)], p = hit.at.map((v, j) => v + hit.normal[j] * 0.01), { far, d, hit: stop } = sight(p, s);
     const slant = d[0] * hit.normal[0] + d[1] * hit.normal[1] + d[2] * hit.normal[2]; const seen = -(from[0] * hit.normal[0] + from[1] * hit.normal[1] + from[2] * hit.normal[2]), fair = ear.back ? trust(odds(sent[0], seen, hit.far), odds(sent[1], slant, far)) : 1; return stop || slant <= 0 ? null : { from: s, path: hit.far + far, w: fair * live.length * BOUNCE[hit.of].keeps * s.power * slant / (Math.PI * Math.max(far, 0.5) ** 2) };
   }
   /* Rays from the sources, `count` this frame, on the scale of `many` rays from the head. Each keeps its share of the source's power, less what every bounce takes, for `ear.deep` landings.
      It is as dull as the dullest thing it met. ear.traced(source, places, seen), if set, is shown each path; seen: whether each place could see the head. */
   let turn = 0;
   function emit(head, many, count) {
-    const live = ear.sights.map(s => s.source); if (!live.length || !many) return; const each = live.length / count;
+    const live = thrower(); if (!live.length || !many) return; const each = live.length / count;
     for (let k = 0; k < count; k++) {
       let fair = 1, gone = 0; const s = live[turn = (turn + 1) % live.length], y = Math.random() * 2 - 1, a = Math.random() * 2 * Math.PI, r = Math.sqrt(1 - y * y), places = [], seen = []; let d = [Math.cos(a) * r, y, Math.sin(a) * r], p = s.at, power = s.power * each * many, via = null;
       for (let n = 0; n < ear.deep; n++) {
@@ -126,15 +129,15 @@ export function makeEar(world) {
   ear.listen = (head, dt, many, tell) => {
     const fade = Math.exp(-dt / MEMORY); for (const [key, c] of cells) { c.w *= fade; c.x *= fade; c.y *= fade; c.z *= fade; c.l *= fade; if (c.w < 0.02) cells.delete(key); }
     counted *= fade; up *= fade; clear *= fade; near *= fade; far_ *= fade;
-    face(head, dt); round(head, dt); if (ear.bends) beyond(head, many); if (ear.heard) for (const v of points) if (v.loud > 1e-4) { const d = v.at.map((x, k) => x - head[k]), l = Math.hypot(...d) || 1; ear.heard(d.map(x => x / l), v.of, v.loud * many, v.via); }
+    face(head, dt); round(head, dt); if (ear.bends && ear.area) beyond(head, many); if (ear.heard) for (const v of points) if (v.loud > 1e-4) { const d = v.at.map((x, k) => x - head[k]), l = Math.hypot(...d) || 1; if (!v.span || v.via) ear.heard(d.map(x => x / l), v.of, v.loud * many, v.via); else for (let k = 0; k < 6; k++) { const e = d.map(x => x / l + (Math.random() * 2 - 1) * Math.min(v.span / l, 1) * 0.8), m = Math.hypot(...e) || 1; ear.heard(e.map(x => x / m), v.of, v.loud * many / 6, ''); } }
     sent = [many, Math.ceil(many / 2)]; if (ear.bounces && ear.back) emit(head, ...sent); // back: true for both ends, false for the head alone, 'only' for the sources alone
     for (let k = 0; k < many; k++) {
-      n = (n + 1) % 1e6; const y = 1 - 2 * part(n * 0.7548776662), a = 2 * Math.PI * part(n * 0.5698402910), r = Math.sqrt(1 - y * y), d = [Math.cos(a) * r, y, Math.sin(a) * r], hit = cast(head, d), kind = hit && sounds(hit);
+      n = (n + 1) % 1e6; const y = 1 - 2 * part(n * 0.7548776662), a = 2 * Math.PI * part(n * 0.5698402910), r = Math.sqrt(1 - y * y), d = [Math.cos(a) * r, y, Math.sin(a) * r], hit = cast(head, d), kind = hit && ear.area ? sounds(hit) : null;
       counted++; if (y > 0.1) { up++; if (!hit) clear++; } if (hit && Math.abs(hit.normal[1]) < 0.5) { near++; far_ += hit.far; }
       const say = (of, w, ...how) => { note(of, hit.at, w, ...how); ear.heard?.(d, of, w, how[0]); }; if (kind) say(kind, strength(kind, hit, d), '');
       let second = null, by = null;
       if (hit && ear.bounces) {
-        const e = thrown(hit, d), next = cast(hit.at.map((v, j) => v + hit.normal[j] * 0.01), e), found = next && sounds(next); second = { hit: next, d: e, kind: found };
+        const e = ear.area && thrown(hit, d), next = e && cast(hit.at.map((v, j) => v + hit.normal[j] * 0.01), e), found = next && sounds(next); if (e) second = { hit: next, d: e, kind: found };
         if (found) say(found, strength(found, next, e) * BOUNCE[hit.of].keeps, hit.of);
         by = ear.back === 'only' ? null : lit(hit, d); if (by) say(by.from.of, by.w, hit.of, by.from, by.path);
       }

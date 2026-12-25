@@ -3,7 +3,7 @@
    A volume already knows how loud it is where we stand, so distance is not counted again here. */
 import { BOUNCE, KINDS } from './listening.js';
 import { dulling } from './bending.js';
-const LOOK = { stone: ['highpass', 2600, 0.7, 260], leaves: ['bandpass', 1700, 0.8, 420], sand: ['lowpass', 900, 0.5, 900], water: ['bandpass', 1100, 1.6, 150], surf: ['lowpass', 520, 0.4, 0], roof: ['bandpass', 420, 1.2, 120] }; // filter, its pitch, its sharpness, drops a second (0: a steady wash)
+const LOOK = { stone: ['highpass', 2600, 0.7, 260], leaves: ['bandpass', 1700, 0.8, 420], sand: ['lowpass', 900, 0.5, 900], water: ['bandpass', 1100, 1.6, 150], surf: ['lowpass', 520, 0.4, 0], roof: ['bandpass', 420, 1.2, 120], air: ['highpass', 3800, 0.5, 1200] }; // filter, its pitch, its sharpness, drops a second (0: a steady wash)
 const SEATS = 24, SOUND = 343; // metres a second
 // The sources' own stand-ins: each fills d, a loop of T seconds, by adding notes: hum(start, length, pitch at a share of the way through, loudness likewise).
 const TUNES = {
@@ -56,7 +56,7 @@ export function makeVoices() {
           s.late = late; s.held = now; s.taps.reverse(); s.taps[0].line.delayTime.setValueAtTime(late, now); s.taps[0].fade.gain.setTargetAtTime(1, now + 0.01, 0.04); s.taps[1].fade.gain.setTargetAtTime(0, now + 0.01, 0.04);
         }
         if (v.via === 'bend' && !s.fresh) set(s.dull.gain, dulling(v.extra, KINDS[v.of].pitch)); // the longer the way round, the duller
-        const d = v.at.map((x, k) => x - head[k]), far = Math.hypot(...d), round = Math.min(Math.hypot(...v.wide) / Math.max(far, 0.1), 1) * 0.7; // one that is all about us comes from no one side
+        const d = v.at.map((x, k) => x - head[k]), far = Math.hypot(...d), round = Math.min((v.span ?? Math.hypot(...v.wide)) / Math.max(far, 0.1), 1) * 0.7; // one that is all about us comes from no one side
         [s.pan.positionX, s.pan.positionY, s.pan.positionZ].forEach((p, k) => s.fresh ? p.value = v.at[k] : set(p, v.at[k])); s.fresh = false;
         set(s.gain.gain, Math.min(Math.sqrt(loud) * 2.4, 2)); set(s.wide.gain, round * 0.7); set(s.aimed.gain, 1 - round);
       }

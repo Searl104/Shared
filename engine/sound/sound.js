@@ -21,7 +21,7 @@
     async function start() {
       if (!ctx) {
         try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ }
-        ctx = new (window.AudioContext ?? window.webkitAudioContext)({ latencyHint: 'balanced' }); const guard = ctx.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 6, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); guard.connect(ctx.destination); // only catches peaks
+        ctx = new (window.AudioContext ?? window.webkitAudioContext)({ latencyHint: 'balanced' }); const guard = ctx.createDynamicsCompressor(); Object.entries({ threshold: -3, knee: 3, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); guard.connect(ctx.destination); // only catches peaks
         out = ctx.createGain(); out.gain.value = 0; out.connect(guard);
       }
       const awake = ctx.resume(); starting ??= engine(); await starting; await awake; level();
@@ -51,7 +51,7 @@
       }
       node.connect(out); api.node = node; ready = true; tell_({ mix: api.mix }); tell_({ watch: !!api.shown });
     }
-    const level = () => out?.gain.setTargetAtTime(on ? 2.2 * loud ** 2 : 0, ctx.currentTime, 0.4);
+    const level = () => out?.gain.setTargetAtTime(on ? 2.1 * loud ** 2 : 0, ctx.currentTime, 0.4);
     const awake = () => { if (ctx) if (on && !paused && !document.hidden) ctx.resume(); else ctx.suspend(); };
 
     const under = (x, z) => { const y = island.height(x, z), top = y < -0.3 ? Math.max(footing.floor(x, z, 1e9), 0) : footing.floor(x, z, 1e9); let of = 'water'; if (y > -0.3 || top > 0.3) { const t = island.turf?.(x, z) ?? 1; of = top > y + 0.5 || t < 0.25 ? 'stone' : t < 0.6 ? 'sand' : 'leaves'; } return { of, top }; };
@@ -71,20 +71,23 @@
       const x = head[0] * METER, y = head[1] * METER, z = head[2] * METER; let cover = 0, roof = null;
       for (const s of builds.stones) if (s.shape === 'shelter') { const m = s.m, wide = m.size * 0.9, d = Math.hypot(m.x - x, m.z - z), high = m.y + m.tall; if (y > m.y - 2 && y < high) { const u = clamp((wide - d) / (METER * 2.4) + 0.5, 0, 1); if (u > cover) { cover = u; roof = { x: m.x / METER, z: m.z / METER, r: wide / METER }; } } }
       const said = { yaw: facing(), high: Math.max(head[1] - Math.max(island.height(x, z), 0) / METER, 0.3), under: cover, deep: y < -1 ? 1 : 0, air,
-        wind: Math.sin(time * Math.PI * 2 / LOOP * 17 + x * 0.11 + z * 0.07) * 0.5 + 0.5, // the gust that is bending the grass here
         spots: spots.map(s => ({ kind: KIND[s.of], way: s.way, r: s.r, high: s.high, loud: 0.335 * LOUD[KIND[s.of]] * s.r / Math.hypot(s.r, s.high) * (roof ? 1 - cover * clamp((roof.r - Math.hypot(head[0] + s.x * s.r - roof.x, head[2] + s.z * s.r - roof.z)) / 1.2 + 0.5, 0, 1) : 1) })) };
-      let best = 0, near = 1e9; edge.forEach((p, k) => { const q = edge[(k + 1) % edge.length], ax = q[0] - p[0], az = q[1] - p[1], u = clamp(((head[0] - p[0]) * ax + (head[2] - p[1]) * az) / (ax * ax + az * az || 1), 0, 1), d = Math.hypot(p[0] + ax * u - head[0], p[1] + az * u - head[2]); if (d < near) { near = d; best = k + u; } }); // the nearest place on the edge, and not only the nearest corner of it
-      said.shore = edge.length ? [0, -3, 3, -9, 9].map((k, n) => { const f = (best + k + edge.length) % edge.length, i = Math.floor(f), u = f - i, a = edge[i % edge.length], b = edge[(i + 1) % edge.length], p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], dx = p[0] - head[0], dz = p[1] - head[2]; return { who: 's' + n, at: compass(dx, dz), far: Math.hypot(dx, dz, Math.max(head[1] - 1.6, 0)), p: beat(p) % 1, lasts: LOOP / 16, share: [1, 0.8, 0.8, 0.6, 0.6][n] }; }) : [];
+      // Each of the 36 pieces of shore: how much of our hearing it fills, round which way, how widely, from how far. The far side of the hill is in its shadow. Summed along it, so walking by moves the sound without a step.
+      said.shore = edge.length ? Array.from({ length: 36 }, (_, n) => {
+        let all = 0, sx = 0, sz = 0, off = 0; const a = Math.floor(n / 36 * edge.length), b = Math.max(Math.floor((n + 1) / 36 * edge.length), a + 1);
+        for (let k = a; k < b; k++) { const p = edge[k], q = edge[(k + 1) % edge.length], dx = (p[0] + q[0]) / 2 - head[0], dz = (p[1] + q[1]) / 2 - head[2], up = Math.max(head[1] - 1.6, 0), dd = dx * dx + dz * dz + up * up, d = Math.sqrt(dd), w = Math.min(Math.hypot(q[0] - p[0], q[1] - p[1]), 6) / (dd + 6) / (1 + dd / 1600); all += w; sx += w * dx / (d + 0.5); sz += w * dz / (d + 0.5); off += w * d; }
+        return { at: compass(sx, sz), wide: clamp(Math.sqrt(-2 * Math.log(clamp(Math.hypot(sx, sz) / all, 0.3, 0.999))), 0.22, 1.2), far: off / all, fills: all, p: beat(edge[(a + b) >> 1]) % 1, lasts: LOOP / 16 };
+      }) : [];
       said.rocks = closest(rocks, 3, 34).map(({ m, at, far, edge }) => ({ who: m.who, at, far, edge })); said.gaps = closest(nooks, 4, 38).map(({ m, at, far, edge }) => ({ who: m.who, at, far, edge, deep: m.deep, wide: m.wide }));
       said.columns = builds.stones.filter(s => s.id === 'risers' && s.deep).map(s => { const up = s.up * s.deep / METER, fast = Math.abs(up - (s.wasUp ?? up)) / dt; s.wasUp = up; s.fast = (s.fast ?? 0) + (fast - (s.fast ?? 0)) * 0.25; return { who: s.m.x + ' ' + s.m.z, at: compass(s.m.x - x, s.m.z - z), far: Math.hypot(s.m.x - x, s.m.z - z, s.m.y - y) / METER, fast: s.fast > 5e-4 ? s.fast : 0, tall: clamp(s.deep / METER, 2.5, 8) }; }).filter(c => c.fast && c.far < 80).sort((a, b) => a.far - b.far).slice(0, 2);
       if ((greenAt -= dt) < 0) { greenAt = 0.2; green = greenery(); } said.plants = green;
       return said;
     }
     function drips(from, to) { // the roof's drops, each as it is seen to land
-      for (const d of builds.falls ?? []) { const x = d.x / METER - head[0], z = d.z / METER - head[2], far = Math.hypot(x, z, head[1] - d.floor / METER); if (far > 16) continue; const a = (from / LOOP * d.trips + d.start) % 1, b = (to / LOOP * d.trips + d.start) % 1; if (a <= b ? a < d.lands && b >= d.lands : a < d.lands || b >= d.lands) tell_({ of: 'drip', at: compass(x, z), far, fell: Math.max(d.fell, 0.3), pool: d.pool, on: 'stone' }); }
+      for (const d of builds.falls ?? []) { const x = d.x / METER - head[0], z = d.z / METER - head[2], far = Math.hypot(x, z, head[1] - d.floor / METER); if (far > 16) continue; const a = from / LOOP * d.trips + d.start; let b = to / LOOP * d.trips + d.start; if (b < a) b += d.trips; if (b - a > 0.5) continue; for (let n = Math.floor(a); n <= b; n++) { const lands = n + d.lands - builds.early(n % d.trips, d.start); if (lands > a && lands <= b) tell_({ of: 'drip', at: compass(x, z), far, fell: Math.max(d.fell, 0.3), pool: d.pool, on: 'stone' }); } }
     }
     function feet() {
-      const now = Math.floor(foot.stride), pace = Math.hypot(speed.x, speed.z) / METER, hit = hard => tell_({ roll: clamp(0.62 - 0.075 * pace, 0.16, 0.55), of: 'step', on: walking && foot.y < -0.3 ? 'water' : under(camera.position.x, camera.position.z).of, hard, left: steps & 1 });
+      const now = Math.floor(foot.stride), pace = Math.hypot(speed.x, speed.z) / METER, hit = hard => tell_({ roll: Math.min(0.78 * Math.max(pace, 1) ** -0.89, 0.6), of: 'step', on: walking && foot.y < -0.3 ? 'water' : under(camera.position.x, camera.position.z).of, hard, left: steps & 1 });
       if (walking) { if (!foot.landed) { aloft = true; sinkFast = Math.max(sinkFast, foot.drop ? 9.8 * foot.drop.t : foot.fall / METER); } else { if (aloft) hit(clamp(sinkFast / 6, 0.35, 1.8)); else if (now !== steps) hit(0.30 + 0.45 * clamp(pace / 7.5, 0, 1)); aloft = false; sinkFast = 0; } } else { aloft = false; sinkFast = 0; }
       steps = now;
     }

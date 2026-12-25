@@ -270,7 +270,9 @@
       varying vec3 vWorld;
       ${LIGHT}
       void main() {
-        float whole = ${LOOP}.0 / aDrip.y, s = fract(uTime / ${LOOP}.0 * aDrip.y + aDrip.z) * whole - (whole - aDrip.w - 0.7); // below 0 it still hangs
+        float whole = ${LOOP}.0 / aDrip.y, turn = uTime / ${LOOP}.0 * aDrip.y + aDrip.z, luck = fract(mod(floor(turn), aDrip.y) * 0.7548777 + aDrip.z * 7.0);
+        float early = 0.26 * fract(luck * (luck + 3.3) * 5.7), room = whole * (1.0 - early) - aDrip.w - 0.7; // no drop hangs quite as long as the last
+        float s = fract(turn) * whole - room; // below 0 it still hangs
         float far = distance(position, cameraPosition);
         vAt = vec3(aEnd.xy, aEnd.z);
         // Seen only by the sun they catch: steadily with the sun behind us, as they throw it back, and from elsewhere as a brief wink while they turn.
@@ -281,7 +283,7 @@
           vShow = age > 0.0 ? (1.0 - age) * (1.0 - smoothstep(60.0, 140.0, far)) : 0.0;
           gl_Position = projectionMatrix * viewMatrix * vec4(position.x + aEnd.x * (0.08 + 0.42 * age), aDrip.x + 0.05, position.z + aEnd.y * (0.08 + 0.42 * age), 1.0);
         } else {
-          float grow = smoothstep(-1.6, 0.0, s), fell = ${(4.9 * METER).toFixed(2)} * max(s, 0.0) * max(s, 0.0), low = max(position.y - 0.08 * grow - fell, aDrip.x), high = min(low + 0.08 * grow + max(s, 0.0) * 0.45, position.y);
+          float grow = smoothstep(-min(1.6, room), 0.0, s), fell = ${(4.9 * METER).toFixed(2)} * max(s, 0.0) * max(s, 0.0), low = max(position.y - 0.08 * grow - fell, aDrip.x), high = min(low + 0.08 * grow + max(s, 0.0) * 0.45, position.y);
           vShow = s > aDrip.w ? 0.0 : grow * (1.0 - smoothstep(110.0, 220.0, far));
           vec4 a = projectionMatrix * viewMatrix * vec4(position.x, low, position.z, 1.0), b = projectionMatrix * viewMatrix * vec4(position.x, high, position.z, 1.0), at = mix(a, b, aEnd.x);
           vec2 run = normalize((b.xy / max(b.w, 0.1) - a.xy / max(a.w, 0.1)) * uSize + vec2(0.0, 1e-3));
@@ -325,7 +327,7 @@
           }
         }
       }
-      api.falls = falls;
+      api.falls = falls; api.early = (n, start) => { const f = v => v - Math.floor(v), luck = f(n * 0.7548777 + start * 7); return 0.26 * f(luck * (luck + 3.3) * 5.7); }; // as the shader has it, so that each is heard when it is seen
       drips.geometry.dispose(); drips.geometry = new THREE.BufferGeometry(); drips.visible = at.length > 0;
       drips.geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
       drips.geometry.setAttribute('aDrip', new THREE.Float32BufferAttribute(fall, 4));

@@ -51,7 +51,7 @@
     const grip = ease(foot.landed ? 9 : 2, dt); speed.x += (wish.x - speed.x) * grip; speed.z += (wish.z - speed.z) * grip; speed.y = 0;
     const quick = Math.hypot(speed.x, speed.z);
     if (!foot.drop && quick > 0.05) { // in the air too: a fall carries us on
-      const x = p.x, z = p.z; footing.go(p, foot.y, speed.x * dt, speed.z * dt); { const v = Math.hypot(p.x - x, p.z - z) / METER / dt; if (v > 0.15) foot.stride += Math.min(1.5 + 0.31 * v, 3.9) * dt; } // counted in steps: two a second at a walk, not quite four at a run, each one longer
+      const x = p.x, z = p.z; footing.go(p, foot.y, speed.x * dt, speed.z * dt); { const v = Math.hypot(p.x - x, p.z - z) / METER / dt; const run = clamp((v - 2) / 0.6, 0, 1); if (v > 0.15) foot.stride += ((1 + 0.65 * v) * (1 - run) + (v < 4.7 ? 2.5 + 0.1 * v : 2.97 + 0.29 * (v - 4.7)) * run) * dt; } // counted in steps, as people take them: two a second at a walk, not quite four at a run, each one longer
       const k = ease(12, dt); speed.x += ((p.x - x) / dt - speed.x) * k; speed.z += ((p.z - z) / dt - speed.z) * k; // what a wall takes, we lose
     }
     if (foot.drop) {

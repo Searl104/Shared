@@ -2,7 +2,7 @@
    One that reached us by a bounce goes through a second filter, set by what it bounced from.
    A volume already knows how loud it is where we stand, so distance is not counted again here. */
 import { BOUNCE, KINDS } from './listening.js';
-import { GRAINS, LOOK, TUNES, drop } from './sounds.js';
+import { GRAINS, LOOK, RAIN, TUNES, drop, standIn, wash } from './sounds.js';
 import { dulling } from './bending.js';
 import { DIRS, FIELD } from './probes.js';
 const SEATS = 24, SOUND = 343; // metres a second
@@ -16,23 +16,19 @@ export function choose(volumes, seats = SEATS) {
   return best;
 }
 export function makeVoices() {
-  let ctx = null, out = null, seats = []; const loops = {};
-  function even(b, level) { const d = b.getChannelData(0); let sum = 0; for (const v of d) sum += v * v; level /= Math.sqrt(sum / d.length); for (let k = 0; k < d.length; k++) d[k] *= level; return b; }
-  function tune(kind) {
-    const rate = ctx.sampleRate, [T, fill] = TUNES[kind], b = ctx.createBuffer(1, rate * T, rate), d = b.getChannelData(0);
-    fill(d, rate, (t, long, pitch, loud) => { const n = Math.floor(long * rate), from = Math.floor(t * rate); for (let k = 0, turn = 0; k < n; k++) { turn += pitch(k / n) / rate; d[(from + k) % d.length] += Math.sin(turn * 2 * Math.PI) * loud(k / n) * Math.min(k / 60, 1); } }, T); return even(b, 0.12);
-  }
-  function loop(kind) { // a few seconds of drops, or of wash that swells and sinks
-    const rate = ctx.sampleRate, T = kind === 'surf' ? 8 : 3, b = ctx.createBuffer(1, rate * T, rate), d = b.getChannelData(0), many = LOOK[kind][3];
-    if (!many) for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (0.35 + 0.65 * Math.sin(k / d.length * Math.PI) ** 4);
-    else for (let n = 0; n < many * T; n++) { let k = Math.floor(Math.random() * d.length), a = 0.15 + Math.random() ** 3; const fall = Math.exp(-1 / (rate * (kind === 'roof' ? 0.012 : 0.0035))); for (; a > 0.004; a *= fall, k++) d[k % d.length] += (Math.random() * 2 - 1) * a; }
-    return even(b, 0.12);
+  let ctx = null, out = null, ready = false, seats = []; const loops = {}, again = {}; // again: a second take of each surface, so the speakers of a field do not all share one
+  const buffer = d => { const b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.getChannelData(0).set(d); return b; }, filterOf = kind => RAIN.includes(kind) ? null : LOOK[kind]; // the rain is made whole; what is left of the stand-ins still wants its filter
+  const breath = () => new Promise(r => setTimeout(r)); // lets the page draw between one sound and the next
+  async function make() {
+    for (const k of RAIN) { loops[k] = buffer(wash(k, ctx.sampleRate)); await breath(); if (FIELD.includes(k)) { again[k] = buffer(wash(k, ctx.sampleRate)); await breath(); } }
+    loops.surf = buffer(standIn('surf', ctx.sampleRate).data); for (const k in TUNES) loops[k] = buffer(standIn(k, ctx.sampleRate).data); await breath();
+    for (const k of GRAINS) { drops[k] = Array.from({ length: 18 }, (_, n) => { const b = buffer(drop(k, 4.2 + Math.floor(n / 6) * 0.7, ctx.sampleRate)); b.peak = b.getChannelData(0).reduce((m, v) => Math.max(m, Math.abs(v)), 0); return b; }); await breath(); }
   }
   /* A baked field plays through twelve speakers standing about the head, fixed to the world, so a turn of the head is left to the browser's own ear model. Each has a loop of every kind, begun at its own moment. */
   let ring = null, halls = null; const sends = new Map();
-  async function filtered(kind) { const b = loops[kind], [type, pitch, q] = LOOK[kind], off = new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(1, b.length * 2, b.sampleRate), s = off.createBufferSource(), f = off.createBiquadFilter(); f.type = type; f.frequency.value = pitch; f.Q.value = q; s.buffer = b; s.loop = true; s.connect(f).connect(off.destination); s.start(); const twice = (await off.startRendering()).getChannelData(0), out = ctx.createBuffer(1, b.length, b.sampleRate); out.getChannelData(0).set(twice.subarray(b.length)); return out; } // the second time round, so the ends meet
+  async function filtered(kind) { if (!filterOf(kind)) return loops[kind]; const b = loops[kind], [type, pitch, q] = LOOK[kind], off = new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(1, b.length * 2, b.sampleRate), s = off.createBufferSource(), f = off.createBiquadFilter(); f.type = type; f.frequency.value = pitch; f.Q.value = q; s.buffer = b; s.loop = true; s.connect(f).connect(off.destination); s.start(); const twice = (await off.startRendering()).getChannelData(0), out = ctx.createBuffer(1, b.length, b.sampleRate); out.getChannelData(0).set(twice.subarray(b.length)); return out; } // the second time round, so the ends meet
   async function build() {
-    const ready = await Promise.all(FIELD.map(filtered)); ring = DIRS.map((d, n) => { const pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.rolloffFactor = 0; pan.connect(out); return { d, pan, gains: ready.map((b, k) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(pan); s.start(0, (n * 0.37 + k * 0.11) % 1 * b.duration); return g; }) }; });
+    const ready = await Promise.all(FIELD.map(filtered)); ring = DIRS.map((d, n) => { const pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.rolloffFactor = 0; pan.connect(out); return { d, pan, gains: ready.map((one, k) => { const b = n % 2 && again[FIELD[k]] || one; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(pan); s.start(0, (n * 0.382 + k * 0.11) % 1 * b.duration); return g; }) }; });
     halls = [0.15, 1.2].map(last => { const rate = ctx.sampleRate, b = ctx.createBuffer(2, Math.ceil(rate * last * 1.1), rate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let low = 0, sum = 0; for (let k = 0; k < d.length; k++) { const t = k / rate; low += (Math.random() * 2 - 1 - low) * (0.75 * Math.exp(-t / last * 1.5) + 0.12); d[k] = low * Math.exp(-6.9 * t / last) * Math.min(t / 0.015, 1); sum += d[k] * d[k]; } const even = 1 / Math.sqrt(sum); for (let k = 0; k < d.length; k++) d[k] *= even; } const hall = ctx.createConvolver(); hall.normalize = false; hall.buffer = b; const late = ctx.createDelay(0.1); late.delayTime.value = 0.02; late.connect(hall).connect(out); return { last, in: late }; }); // two echoing halls, one short and one long, each duller as it dies
   }
   function linger(tails, stretch) {
@@ -48,11 +44,12 @@ export function makeVoices() {
   }
   const seat = () => { const filter = ctx.createBiquadFilter(), dull = ctx.createBiquadFilter(), gain = ctx.createGain(), wide = ctx.createGain(), aimed = ctx.createGain(), pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; gain.gain.value = 0; dull.type = 'lowpass'; dull.Q.value = 0.3; filter.connect(dull).connect(gain); gain.connect(wide).connect(out); gain.connect(aimed).connect(pan).connect(out); return { filter, dull, gain, wide, aimed, pan, id: 0, source: null, quiet: 0 }; };
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.06);
-  const api = { fallen: 0, drop: rainOne, get on() { return ctx?.state === 'running'; }, get playing() { return seats.filter(s => s.id).length; },
+  const api = { fallen: 0, drop: rainOne, get on() { return ready && ctx?.state === 'running'; }, get playing() { return seats.filter(s => s.id).length; },
     async start() { // must be called from a tap
-      if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.connect(ctx.destination); for (const k in LOOK) loops[k] = loop(k); for (const k in TUNES) loops[k] = tune(k); seats = Array.from({ length: SEATS }, seat);
+      if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.connect(ctx.destination); ctx.resume(); await make(); // begun within the tap, as phones insist
+        seats = Array.from({ length: SEATS }, seat); ready = true;
         const beside = ctx.createGain(); beside.gain.value = 1.1; beside.connect(ctx.destination); // past the limiter, or every tick would make the rain duck
-        posts = Array.from({ length: 14 }, () => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; p.connect(beside); return p; }); for (const k of GRAINS) drops[k] = Array.from({ length: 18 }, (_, n) => { const d = drop(k, 4.2 + Math.floor(n / 6) * 0.7, ctx.sampleRate), b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.getChannelData(0).set(d); b.peak = d.reduce((m, v) => Math.max(m, Math.abs(v)), 0); return b; }); build().catch(e => console.warn('No probes to hear.', e)); }
+        posts = Array.from({ length: 14 }, () => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; p.connect(beside); return p; }); build().catch(e => console.warn('No probes to hear.', e)); }
       await ctx.resume();
     }, stop: () => ctx?.suspend(),
     /* A source's reflections come later than its straight sound by as much farther as they have come; stretch: how many times over, to make a small room sound large (0 for no delay).
@@ -69,7 +66,7 @@ export function makeVoices() {
       for (const s of seats) if (s.id && !best.some(b => b.v.id === s.id)) { set(s.gain.gain, 0); s.id = 0; s.quiet = now + 0.35; }
       for (const { v, loud } of best) {
         let s = seats.find(s => s.id === v.id); const late = v.from && v.via ? Math.min(Math.max(v.path - Math.hypot(...v.from.at.map((x, k) => x - head[k])), 0) * stretch / SOUND, 1.9) : 0;
-        if (!s) { s = seats.find(s => !s.id && s.quiet < now); if (!s) continue; s.id = v.id; s.source?.stop(); const [type, pitch, q] = LOOK[v.of] ?? ['lowpass', 18000, 0.3]; s.filter.type = type; s.filter.frequency.value = pitch; s.filter.Q.value = q; s.dull.type = v.via === 'bend' ? 'highshelf' : 'lowpass'; s.dull.frequency.value = v.via === 'bend' ? KINDS[v.of].pitch * 2 : v.via ? BOUNCE[v.via].above : 20000; s.dull.gain.value = v.via === 'bend' ? dulling(v.extra, KINDS[v.of].pitch) : 0; s.source = ctx.createBufferSource(); s.source.buffer = loops[v.of]; s.source.loop = true; s.taps?.forEach(t => t.fade.disconnect()); s.taps = [1, 0].map(open => { const line = ctx.createDelay(2), fade = ctx.createGain(); line.delayTime.value = late; fade.gain.value = open; s.source.connect(line).connect(fade).connect(s.filter); return { line, fade }; }); s.late = late; s.held = now; s.of = v.of; s.via = v.via; const at = now + 0.05; s.source.start(at, (v.from ? at : v.id * 0.77) % loops[v.of].duration); s.fresh = true; } // a source and its reflections keep time with one another
+        if (!s) { s = seats.find(s => !s.id && s.quiet < now); if (!s) continue; s.id = v.id; s.source?.stop(); const [type, pitch, q] = filterOf(v.of) ?? ['lowpass', 18000, 0.3]; s.filter.type = type; s.filter.frequency.value = pitch; s.filter.Q.value = q; s.dull.type = v.via === 'bend' ? 'highshelf' : 'lowpass'; s.dull.frequency.value = v.via === 'bend' ? KINDS[v.of].pitch * 2 : v.via ? BOUNCE[v.via].above : 20000; s.dull.gain.value = v.via === 'bend' ? dulling(v.extra, KINDS[v.of].pitch) : 0; s.source = ctx.createBufferSource(); s.source.buffer = loops[v.of]; s.source.loop = true; s.taps?.forEach(t => t.fade.disconnect()); s.taps = [1, 0].map(open => { const line = ctx.createDelay(2), fade = ctx.createGain(); line.delayTime.value = late; fade.gain.value = open; s.source.connect(line).connect(fade).connect(s.filter); return { line, fade }; }); s.late = late; s.held = now; s.of = v.of; s.via = v.via; const at = now + 0.05; s.source.start(at, (v.from ? at : v.id * 0.77) % loops[v.of].duration); s.fresh = true; } // a source and its reflections keep time with one another
         if (Math.abs(late - s.late) > 0.003 + s.late * 0.1 && now - s.held > 0.35) { // the silent copy takes the new delay, and they trade places
           s.late = late; s.held = now; s.taps.reverse(); s.taps[0].line.delayTime.setValueAtTime(late, now); s.taps[0].fade.gain.setTargetAtTime(1, now + 0.01, 0.04); s.taps[1].fade.gain.setTargetAtTime(0, now + 0.01, 0.04);
         }

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Listening bench</title>
+<meta name="claude:search" content="A sound workbench for an island in the rain. Pick a sound, such as rain on stone, leaves, sand or water, and play the version built from the physics of raindrops beside the plain noise it replaces. A chart shows how loud each is at every pitch, and sliders change the rain, the spray and the ring. Audio comparison, A/B listening test, procedural rain sound.">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+:root{color-scheme:dark;--bg:#0f2a2e;--deep:#0a1f22;--ink:#f1f5ee;--soft:#a9c2bd;--sun:#ffe08a;--made:#c98500;--old:#3987e5}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 'Alegreya Sans',system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{margin:0 0 12px;font:700 36px/1.05 Alegreya,Georgia,serif}h2{margin:22px 0 8px;font:700 22px/1.1 Alegreya,Georgia,serif}p{margin:8px 0;max-width:66ch}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;min-height:44px;padding:0 16px;border-radius:22px;background:#1b4146}
+button:hover{background:#24535a}button[aria-pressed=true]{background:#dcebe6;color:#12292c;font-weight:700}button:disabled{opacity:.45;cursor:default}
+#play button{flex:1 1 130px;min-height:56px;border-radius:14px;font-size:19px}#play button::before{content:'';display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:10px;vertical-align:middle;background:var(--c)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#bench{display:grid;gap:0 32px}@media(min-width:800px){#bench{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+figure{margin:14px 0 0;background:var(--deep);border-radius:14px;padding:12px;position:relative}#plot{display:block;width:100%;height:270px;touch-action:pan-y}
+#plot text{fill:var(--soft);font:14px 'Alegreya Sans',system-ui,sans-serif}#plot .name{fill:var(--ink)}figcaption{color:var(--soft);font-size:15px}
+#key{display:flex;gap:4px 18px;flex-wrap:wrap;margin-bottom:4px;color:var(--ink)}#key span::before{content:'';display:inline-block;width:18px;height:3px;margin-right:7px;vertical-align:middle;background:var(--c)}
+#tip{position:absolute;top:44px;padding:6px 10px;border-radius:8px;background:#1b4146;font-size:15px;pointer-events:none;white-space:pre-line;font-variant-numeric:tabular-nums}
+label{display:block;margin-top:12px}output{float:right;color:var(--soft);font-variant-numeric:tabular-nums}input{display:block;width:100%;height:44px;margin:0;accent-color:var(--sun)}
+#say,#note{color:var(--soft)}table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:4px 18px 4px 0;text-align:left;font-weight:400}th{color:var(--soft)}summary{min-height:44px;padding-top:10px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <h1>Listening bench</h1>
+  <div class="row" id="kinds"></div>
+  <div id="bench">
+    <section>
+      <h2 id="what"></h2><p id="note"></p>
+      <div class="row" id="play"><button id="made" style="--c:var(--made)" aria-pressed="false">Play new</button><button id="old" style="--c:var(--old)" aria-pressed="false">Play old</button></div>
+      <figure><div id="key"><span style="--c:var(--made)">New</span><span style="--c:var(--old)">Old</span></div><svg id="plot" role="img" aria-label="How loud each version is at every pitch"></svg><div id="tip" hidden></div><figcaption>How loud it is at each pitch, low to high</figcaption></figure>
+      <details><summary>The same as numbers</summary><table id="table"></table></details>
+    </section>
+    <section id="tune">
+      <h2>Shape the sound</h2>
+      <label for="rain">Rain, mm an hour <output id="rainsays"></output><input id="rain" type="range" min="1" max="50" step="1" value="10"></label>
+      <label for="bright">Spray and hiss <output id="brightsays"></output><input id="bright" type="range" min="0" max="2" step="0.1" value="1"></label>
+      <label for="ring">Ring <output id="ringsays"></output><input id="ring" type="range" min="0" max="2" step="0.1" value="1"></label>
+      <div id="single"><h2>One drop</h2>
+      <label for="size">Drop, mm across <output id="sizesays"></output><input id="size" type="range" min="1" max="6" step="0.2" value="4.4"></label>
+      <div class="row"><button id="one">Let one fall</button></div></div>
+      <h2>Keep it</h2><div class="row"><button id="copy">Copy these settings</button><button id="back">Back to the start</button></div><p id="say" aria-live="polite">Paste them to Claude, and they become the sound in the room.</p>
+    </section>
+  </div>
+</main>
+<script type="module">
+import { GRAINS, RAIN, drop, standIn, wash } from './sounds.js';
+{
+const $ = id => document.getElementById(id), START = { rain: 10, bright: 1, ring: 1, size: 4.4 }, now = { of: 'stone', ...START }, NS = 'http://www.w3.org/2000/svg';
+const ALL = { stone: ['Rain on stone', 'A hard tick and a burst of spray to every drop.'], leaves: ['Rain on leaves', 'A soft slap that hardly rings. I found no measurements of this one, so your ear decides.'], sand: ['Rain on sand', 'Short dull thuds.'], water: ['Rain on water', 'Drops trap bubbles, and the bubbles ring.'], roof: ['Under the roof', 'The slab’s own low notes, heard from beneath.'], air: ['Far rain', 'Everything beyond the nearby surfaces, mixed together.'], surf: ['Surf', ''], fire: ['Fire', ''], chime: ['Chimes', ''], frog: ['Frog', ''], bird: ['Bird', ''] };
+const RATE = 48000, BANDS = Array.from({ length: 49 }, (_, k) => 50 * 2 ** (k / 6)).filter(f => f < 16500), olds = {}; let ctx = null, playing = null, on = null, curves = {}, sounds = {}, redo = 0, turn = 0;
+const settings = () => ({ rain: now.rain, bright: now.bright, ring: now.ring });
+
+/* How loud a loop is at each pitch, a sixth of an octave at a time, in decibels */
+function spectrum(d) {
+  const N = 4096, power = new Float64Array(N / 2), a = new Float64Array(N), b = new Float64Array(N), slices = 40;
+  for (let q = 0; q < slices; q++) {
+    const from = Math.floor(q * (d.length - N) / slices); for (let k = 0, j = 0; k < N; k++) { a[j] = d[from + k] * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / N)); b[j] = 0; let m = N >> 1; while (m && j & m) { j ^= m; m >>= 1; } j |= m; }
+    for (let s = 2; s <= N; s *= 2) for (let i = 0, h = s / 2; i < h; i++) { const x = Math.cos(2 * Math.PI * i / s), y = -Math.sin(2 * Math.PI * i / s); for (let p = i; p < N; p += s) { const r = a[p + h] * x - b[p + h] * y, t = a[p + h] * y + b[p + h] * x; a[p + h] = a[p] - r; b[p + h] = b[p] - t; a[p] += r; b[p] += t; } }
+    for (let k = 0; k < N / 2; k++) power[k] += a[k] ** 2 + b[k] ** 2;
+  }
+  return BANDS.map(f => { const low = f / 2 ** (1 / 12) * N / RATE, high = f * 2 ** (1 / 12) * N / RATE; let sum = 0; for (let k = Math.floor(low); k <= Math.ceil(high); k++) sum += power[k] * Math.max(Math.min(high, k + 0.5) - Math.max(low, k - 0.5), 0); return 10 * Math.log10(sum / slices + 1e-9); });
+}
+async function plain(kind) { // the old noise, through its filter, brought back to the same loudness
+  if (olds[kind]) return olds[kind]; let { data, filter } = standIn(kind, RATE);
+  if (filter) { const off = new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(1, data.length * 2, RATE), s = off.createBufferSource(), f = off.createBiquadFilter(), b = off.createBuffer(1, data.length, RATE); b.getChannelData(0).set(data); f.type = filter[0]; f.frequency.value = filter[1]; f.Q.value = filter[2]; s.buffer = b; s.loop = true; s.connect(f).connect(off.destination); s.start(); data = (await off.startRendering()).getChannelData(0).slice(data.length); let sum = 0; for (const v of data) sum += v * v; const by = 0.12 / Math.sqrt(sum / data.length); data = data.map(v => v * by); }
+  return olds[kind] = data;
+}
+
+/* ---- playing: the two trade places without a gap, so only the sound itself differs ---- */
+function play(which) {
+  const at = ctx.currentTime; playing?.fade.gain.setTargetAtTime(0, at, 0.03); playing?.runs.forEach(s => s.stop(at + 0.3)); playing = null; on = which;
+  if (which) {
+    const d = sounds[which], b = ctx.createBuffer(1, d.length, RATE), fade = ctx.createGain(), wide = RAIN.includes(now.of), runs = []; b.getChannelData(0).set(d); fade.gain.value = 0; fade.gain.setTargetAtTime(0.6, at, 0.03); fade.connect(ctx.destination);
+    const both = ctx.createChannelMerger(2); both.connect(fade); for (const ear of [0, 1]) { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(both, 0, ear); s.start(at, wide ? ear * b.duration * 0.43 : 0); runs.push(s); } // rain comes from all round, so each ear hears another stretch of it
+    playing = { fade, runs };
+  }
+  for (const k of ['made', 'old']) { $(k).setAttribute('aria-pressed', on === k); $(k).textContent = (on === k ? 'Stop ' : 'Play ') + (k === 'made' ? 'new' : RAIN.includes(now.of) ? 'old' : 'stand-in'); }
+}
+async function wake() { if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); } await ctx.resume(); }
+
+/* ---- the chart ---- */
+const HIGH = 0, LOW = -48; let box = null;
+function draw() {
+  const svg = $('plot'), w = svg.clientWidth, h = svg.clientHeight, x = f => 34 + Math.log2(f / 50) / Math.log2(16000 / 50) * (w - 44), top = Math.max(...Object.values(curves).flat()), y = v => 10 + (HIGH - Math.max(v - top, LOW)) / (HIGH - LOW) * (h - 38);
+  if (!w) return; const el = (n, o, t) => { const e = document.createElementNS(NS, n); for (const k in o) e.setAttribute(k, o[k]); if (t) e.textContent = t; return e; }; svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.replaceChildren();
+  for (const v of [0, -12, -24, -36, -48]) svg.append(el('line', { x1: 34, x2: w - 10, y1: y(v + top), y2: y(v + top), stroke: '#ffffff1a' }), el('text', { x: 28, y: y(v + top) + 5, 'text-anchor': 'end' }, v));
+  for (const f of [100, 300, 1000, 3000, 10000]) svg.append(el('text', { x: x(f), y: h - 6, 'text-anchor': 'middle' }, f < 1000 ? f + ' Hz' : f / 1000 + ' kHz'));
+  for (const k of ['old', 'made']) if (curves[k]) svg.append(el('path', { d: curves[k].map((v, i) => (i ? 'L' : 'M') + x(BANDS[i]).toFixed(1) + ' ' + y(v).toFixed(1)).join(''), fill: 'none', stroke: `var(--${k})`, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  const hair = el('line', { y1: 8, y2: h - 26, stroke: '#ffffff66', visibility: 'hidden' }); svg.append(hair); box = { x, w, hair, top };
+  const rows = [100, 200, 400, 800, 1600, 3200, 6400, 12800].map(f => { const i = BANDS.reduce((a, b, k) => Math.abs(b - f) < Math.abs(BANDS[a] - f) ? k : a, 0); return `<tr><td>${f} Hz</td>${['made', 'old'].filter(k => curves[k]).map(k => `<td>${(curves[k][i] - top).toFixed(0)} dB</td>`).join('')}</tr>`; });
+  $('table').innerHTML = `<tr><th>Pitch</th>${curves.made ? '<th>New</th>' : ''}<th>${curves.made ? 'Old' : 'Stand-in'}</th></tr>${rows.join('')}`;
+}
+$('plot').onpointermove = $('plot').onpointerdown = e => { if (!box) return; const px = e.clientX - $('plot').getBoundingClientRect().left, i = BANDS.reduce((a, f, k) => Math.abs(box.x(f) - px) < Math.abs(box.x(BANDS[a]) - px) ? k : a, 0), at = box.x(BANDS[i]), t = $('tip'); box.hair.setAttribute('x1', at); box.hair.setAttribute('x2', at); box.hair.setAttribute('visibility', 'visible'); t.textContent = `${Math.round(BANDS[i])} Hz` + ['made', 'old'].filter(k => curves[k]).map(k => `\n${k === 'made' ? 'New' : curves.made ? 'Old' : 'Stand-in'} ${(curves[k][i] - box.top).toFixed(0)} dB`).join(''); t.hidden = false; t.style.left = Math.min(at + 20, box.w - t.offsetWidth) + 'px'; };
+$('plot').onpointerleave = () => { $('tip').hidden = true; box?.hair.setAttribute('visibility', 'hidden'); };
+
+/* ---- choosing and changing ---- */
+async function make() {
+  const mine = ++turn, of = now.of, old = await plain(of); if (mine !== turn) return; const made = RAIN.includes(of) ? wash(of, RATE, settings()) : null;
+  sounds = { old, ...(made && { made }) }; curves = { old: spectrum(old), ...(made && { made: spectrum(made) }) }; draw(); if (on) play(sounds[on] ? on : 'old'); else if (ctx) play(null);
+}
+async function choose(of) {
+  now.of = of; const rain = RAIN.includes(of); for (const b of $('kinds').children) b.setAttribute('aria-pressed', b.dataset.of === of);
+  $('what').textContent = ALL[of][0]; $('note').textContent = rain ? ALL[of][1] : 'Still the stand-in. Its turn comes later.'; $('made').hidden = $('tune').hidden = $('key').hidden = !rain; $('single').hidden = !GRAINS.includes(of); if (!on) $('old').textContent = rain ? 'Play old' : 'Play stand-in'; await make();
+}
+function says() { $('rainsays').textContent = now.rain; for (const k of ['bright', 'ring']) $(k + 'says').textContent = now[k].toFixed(1) + '×'; $('sizesays').textContent = now.size.toFixed(1); }
+for (const of in ALL) { const b = document.createElement('button'); b.textContent = ALL[of][0]; b.dataset.of = of; b.onclick = () => choose(of); $('kinds').append(b); }
+for (const k in START) $(k).oninput = e => { now[k] = +e.target.value; says(); if (k !== 'size') { clearTimeout(redo); redo = setTimeout(make, 120); } };
+for (const k of ['made', 'old']) $(k).onclick = async () => { await wake(); play(on === k ? null : k); };
+$('one').onclick = async () => { await wake(); const d = drop(now.of, now.size, RATE, settings()), b = ctx.createBuffer(1, d.length, RATE), s = ctx.createBufferSource(), g = ctx.createGain(); b.getChannelData(0).set(d); g.gain.value = 0.7 / d.reduce((m, v) => Math.max(m, Math.abs(v)), 0); s.buffer = b; s.connect(g).connect(ctx.destination); s.start(); };
+$('copy').onclick = async () => { const t = `${ALL[now.of][0]}: rain ${now.rain} mm an hour, spray ${now.bright.toFixed(1)}, ring ${now.ring.toFixed(1)}`; try { await navigator.clipboard.writeText(t); $('say').textContent = 'Copied: ' + t; } catch { $('say').textContent = t; } };
+$('back').onclick = () => { Object.assign(now, START); for (const k in START) $(k).value = START[k]; says(); make(); };
+const size = new ResizeObserver(() => curves.old && draw()); size.observe($('plot')); says(); choose('stone');
+}
+</script>
+</body>
+</html>

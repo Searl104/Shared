@@ -7,6 +7,7 @@ They open `island/index.html` in headless Chromium. They need Node and Playwrigh
 | `node whole-site.js island/ 20` | One page of the site (any path) works with every outside address blocked |
 | `node loads-alone.js` | The page loads by itself, and the ring and rising columns are there |
 | `node aural-room.js PART` | What is heard at each spot in the aural test room, and that its page runs |
+| `node aural-bench.js` | The listening bench: every sound plays, and the sliders change it |
 | `node orrery-follows.js` | The orrery keeps the island's time when both are served from one address |
 | `node walking.js` | Walks set routes: arrivals, how even the ground feels, what a step costs. The high shelves are meant to stop it |
 | `node headset.js picture.png` | The headset view, with a make-believe Valve Index (branch `xr`) |

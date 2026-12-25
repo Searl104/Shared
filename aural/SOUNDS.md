@@ -16,11 +16,11 @@ What each sound is made of, the numbers to build from, and the order to build in
 
 | Landing on | What to build | State |
 |---|---|---|
-| Wet basalt | Hard tick, a spray of hiss above 2 kHz, now and then a tiny bubble | Drops made, wash is a stand-in |
-| Puddles and sea | Soft tick, then the plink of a bubble | Drops made, wash is a stand-in |
-| Leaves and grass | Soft slap, low and quickly damped. No measured spectrum in air found, so tune by ear or from a recording | Drops made (judged), wash is a stand-in |
-| Sand | Dull thud under 1 kHz | Drops made (judged), wash is a stand-in |
-| Roof, from beneath | The slab's own low notes | Drops made (judged), wash is a stand-in |
+| Wet basalt | Hard tick, a spray of hiss above 2 kHz, now and then a tiny bubble | Made; tune by ear |
+| Puddles and sea | Soft tick, then the plink of a bubble | Made; tune by ear |
+| Leaves and grass | Soft slap, low and quickly damped. No measured spectrum in air found, so tune by ear or from a recording | Made, judged; tune by ear |
+| Sand | Dull thud under 1 kHz | Made, judged; tune by ear |
+| Roof, from beneath | The slab's own low notes | Made, judged; tune by ear |
 
 **Bubbles**
 - A bubble `d` mm across rings at about `6.5 / d` kHz (Minnaert). *Found* [3]
@@ -28,7 +28,7 @@ What each sound is made of, the numbers to build from, and the order to build in
 - The pitch rises slightly as it nears the surface. A listening study settled on a rise of about 0.1. *Found* [3]
 - It dies away at `0.13 / r + 0.0072 × r^−1.5` a second, `r` in metres. *From memory of van den Doel's 2005 paper; check it there before leaning on it.*
 
-**The wash:** add up thousands of drops from `drop()` with sizes drawn from the law above, into loops of 8 to 10 seconds, several to each surface so the twelve directions never share one. The same drops then make both the wash and the close-up ones, so they match.
+**The wash** is `wash()`: about 34,000 drops from `drop()` added into a 9 second loop with no seam, sizes drawn from the law above. The smallest are far too many to add one by one, so each stands for several. It is made when the sound is turned on. The probes' speakers share two takes of each surface, begun at different moments. The same drops make both the wash and the close-up ones, so they match.
 
 ## Surf
 
@@ -55,8 +55,8 @@ What each sound is made of, the numbers to build from, and the order to build in
 
 ## Order
 
-1. **A listening bench**: a page that plays each sound alone, beside its stand-in, with its spectrum and a few sliders.
-2. **The rain wash** on basalt, leaves and water, from the same drops as the close-up ones.
+1. *Done.* **A listening bench**, `bench.html`: a page that plays each sound alone, beside its stand-in, with its spectrum and a few sliders.
+2. *Made, waiting for ears.* **The rain wash** on basalt, leaves and water, from the same drops as the close-up ones.
 3. **Surf**, timed to the foam.
 4. **Fire and chimes**, then the creatures.
 5. **Roof drips**: big drops at the eaves, where the island already draws them.

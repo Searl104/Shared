@@ -1,10 +1,10 @@
-  /* Hands: choose something that was placed, and move, turn, resize, raise or take it away. Click or tap it, or aim the laser and press A.
+  /* Hands: choose something that was placed, and move, turn, resize, raise or take it away. Click or tap it, or aim the laser and press A. Shift, or Add in the toolbar, chooses several.
      Nothing here rewrites a recipe's plan. Each stone keeps its own `shift` from where the plan put it, so one of a ring can go its own way. */
   const hands = (() => {
     const NAMES = { plinth: 'Lectern', book: 'Lectern', shelter: 'Shelter', basket: 'Basket', seat: 'Sitting stone', column: 'Column', cap: 'Platform stone', stick: 'Measuring stick', boulder: 'Stone', menhir: 'Standing stone', slab: 'Slab', block: 'Block' };
     const RAD = Math.PI / 180, centre = new THREE.Vector3(), look = new THREE.Vector3(), still = () => ({ x: 0, y: 0, z: 0, fall: 0, turn: 0, size: 1 }), r = v => +v.toFixed(3);
-    let on = false, chosen = null, change = null, pivot = null, base = null, carry = null, hold = null, seen = null, over = '', note = '', mouse = null, press = null, was = 0;
-    // chosen: { mark: id } or { lead: { id, n }, refs: [{ id, n }], whole }.   carry: what the thing hangs from: { by: 'laser' | 'mouse' | a finger's id, x, y, from }
+    let on = false, chosen = null, change = null, pivot = null, base = null, carry = null, hold = null, seen = null, over = '', note = '', mouse = null, press = null, was = 0, adding = false, pull = null, hot = 0;
+    // chosen: { mark: id } or { leads: [{ id, n }], refs: [{ id, n }], whole }: what was clicked, and all that goes with it.   carry: what the thing hangs from: { by: 'laser' | 'mouse' | a finger's id, x, y, from }
 
     /* A line drawn round a shape: the same shape a little larger, seen from inside. Its corners move out as one, so the line never splits. */
     const soft = new Map(), rims = [];
@@ -34,7 +34,7 @@
     const trim = () => { for (const mesh of rims) { mesh.of.forEach((s, k) => mesh.setMatrixAt(k, s.place)); mesh.instanceMatrix.needsUpdate = true; } };
 
     /* Choosing. */
-    const stones = () => !chosen || chosen.mark ? [] : builds.stones.filter(s => chosen.refs.some(({ id, n }) => s.id === id && s.item === n));
+    const stones = () => !chosen || chosen.mark ? [] : builds.stones.filter(s => chosen.keys.has(s.id + '/' + s.item));
     const partsOf = (lead, whole) => {
       const s = builds.stones.find(s => s.id === lead.id && s.item === lead.n); if (!s) return [];
       const list = whole ? builds.stones.filter(o => o.id === s.id) : [s]; // the book, its casing and the lectern go together
@@ -44,21 +44,26 @@
     const words = () => {
       if (!chosen) return null;
       if (chosen.mark) return `Mark “${chosen.mark}”`;
-      const lead = builds.stones.find(s => s.id === chosen.lead.id && s.item === chosen.lead.n), name = NAMES[lead?.shape] ?? (lead ? lead.shape[0].toUpperCase() + lead.shape.slice(1) : 'Gone'), kin = builds.stones.filter(s => s.id === chosen.lead.id && s.shape === lead?.shape);
-      return chosen.whole ? `Whole set “${chosen.lead.id}”, ${chosen.refs.length} pieces` : kin.length > 1 ? `${name} ${kin.indexOf(lead) + 1} of ${kin.length}` : name;
+      const [first] = chosen.leads, sets = [...new Set(chosen.leads.map(q => q.id))]; if (chosen.leads.length > 1) return chosen.whole ? `${sets.length > 1 ? sets.length + ' whole sets' : `Whole set “${first.id}”`}, ${chosen.refs.length} pieces` : `${chosen.leads.length} chosen`;
+      const lead = builds.stones.find(s => s.id === first.id && s.item === first.n), name = NAMES[lead?.shape] ?? (lead ? lead.shape[0].toUpperCase() + lead.shape.slice(1) : 'Gone'), kin = builds.stones.filter(s => s.id === first.id && s.shape === lead?.shape);
+      return chosen.whole ? `Whole set “${first.id}”, ${chosen.refs.length} pieces` : kin.length > 1 ? `${name} ${kin.indexOf(lead) + 1} of ${kin.length}` : name;
     };
-    const hint = () => pad.id ? 'Aim the laser at something and press A.' : mouse ? 'Click something you have placed.' : 'Tap something you have placed.';
+    const hint = () => pad.id ? 'Aim the laser at something and press A.' : mouse ? 'Click something you have placed. Shift-click adds more.' : 'Tap something you have placed.';
     const tellBar = text => { if (text) note = text; $('shapesays').textContent = note || (chosen ? words() + (carry ? '. ' + (carry.by === 'laser' ? 'It follows the laser.' : 'It follows the pointer.') : '') : hint()); };
     function bar() {
-      const none = !chosen, set = chosen && !chosen.mark && builds.stones.filter(s => s.id === chosen.lead.id).length > 1;
+      const none = !chosen, set = chosen && !chosen.mark && builds.stones.filter(s => s.id === chosen.leads[0].id).length > 1;
       for (const b of $('shaper').querySelectorAll('[data-do]')) b.disabled = none;
       $('shapemove').disabled = none; $('shapemove').setAttribute('aria-pressed', String(Boolean(carry))); $('shapemove').lastElementChild.textContent = carry ? 'Drop' : 'Move';
-      $('shapeset').disabled = !set; $('shapeset').setAttribute('aria-pressed', String(Boolean(chosen?.whole))); $('shapedelete').disabled = none; tellBar();
+      $('shapeset').disabled = !set; $('shapeset').setAttribute('aria-pressed', String(Boolean(chosen?.whole))); $('shapedelete').disabled = none; $('shapeadd').setAttribute('aria-pressed', String(adding)); tellBar();
     }
     function choose(next) {
       if (next) note = '';
       if (change) settle();
-      chosen = next; if (chosen && !chosen.mark) chosen.refs = partsOf(chosen.lead, chosen.whole);
+      chosen = next; if (chosen && !chosen.mark) {
+        const all = new Map(); chosen.leads = chosen.leads.filter(({ id, n }) => builds.stones.some(s => s.id === id && s.item === n));
+        for (const lead of chosen.leads) if (!chosen.whole || !all.has(lead.id + '/' + lead.n)) for (const q of partsOf(lead, chosen.whole)) all.set(q.id + '/' + q.n, q);
+        chosen.refs = [...all.values()]; chosen.keys = new Set(all.keys());
+      }
       if (chosen && !chosen.mark && !chosen.refs.length) chosen = null;
       over = ''; rim(stones(), GOLD); trim(); bar(); draw();
     }
@@ -68,14 +73,19 @@
       return { ...met, mark: marks.under(met.away ?? Infinity, look) };
     };
     const view = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; };
-    function take(met) { // choose what was met. False if it can't be
-      note = '';
+    function take(met, more = adding) { // choose what was met, alone or with the rest. False if it can't be
+      note = ''; more &&= Boolean(chosen?.leads);
+      if (more && (met.mark || met.on !== 'build' || met.id === 'risers')) return false; // a stray click loses nothing
       if (met.mark) { choose({ mark: met.mark }); return true; }
       if (met.on !== 'build') { choose(null); if (met.on === 'basalt') tellBar('That stone grew here. For now only what you have placed can be moved.'); return false; }
       if (met.id === 'risers') { choose(null); tellBar('That column rises with the sky, so it stays where it is.'); return false; }
-      choose({ lead: { id: met.id, n: met.item }, whole: false }); return true;
+      const it = { id: met.id, n: met.item }; choose(more ? { leads: [...chosen.leads, it], whole: chosen.whole } : { leads: [it], whole: false }); return true;
     }
-    const isChosen = met => Boolean(chosen) && (chosen.mark ? met.mark === chosen.mark : !met.mark && chosen.refs.some(q => q.id === met.id && q.n === met.item));
+    function leave(met) { // one of several, let go
+      const gone = new Set(chosen.whole ? builds.stones.filter(s => s.id === met.id).map(s => s.id + '/' + s.item) : partsOf({ id: met.id, n: met.item }, false).map(q => q.id + '/' + q.n)), leads = chosen.leads.filter(q => !gone.has(q.id + '/' + q.n));
+      choose(leads.length ? { leads, whole: chosen.whole } : null);
+    }
+    const isChosen = met => Boolean(chosen) && (chosen.mark ? met.mark === chosen.mark : !met.mark && chosen.keys.has(met.id + '/' + met.item));
 
     /* Changing. `change` is how far it has come since it was last put down: seen at once, saved when let go. */
     function begin() {
@@ -84,7 +94,7 @@
       if (chosen.mark) {
         const recipe = JSON.parse(JSON.stringify(builds.recipes.get(chosen.mark))), at = recipe.points ? recipe.points.map(readPoint) : [[...readPoint(recipe.at ?? [0, 0])]], mean = k => at.reduce((sum, p) => sum + (p[k] ?? 0), 0) / at.length;
         base = recipe; pivot = { x: mean(0), z: mean(2), y: at.some(p => p[1] === null) ? Math.max(island.height(mean(0), mean(2)), 0) : mean(1) };
-      } else { const list = [...base.values()], lead = !chosen.whole && list.length > 1 ? [...base].find(([s]) => s.shape === 'plinth')?.[1] : null, mean = k => list.reduce((sum, s) => sum + s[k], 0) / list.length; pivot = { x: lead?.x ?? mean('x'), z: lead?.z ?? mean('z'), y: Math.min(...list.map(s => s.y)) }; }
+      } else { const list = [...base.values()], lead = !chosen.whole && chosen.leads.length === 1 && list.length > 1 ? [...base].find(([s]) => s.shape === 'plinth')?.[1] : null, mean = k => list.reduce((sum, s) => sum + s[k], 0) / list.length; pivot = { x: lead?.x ?? mean('x'), z: lead?.z ?? mean('z'), y: Math.min(...list.map(s => s.y)) }; }
     }
     const turned = (x, z) => { const { turn, size } = change, c = Math.cos(turn), s = Math.sin(turn), dx = (x - pivot.x) * size, dz = (z - pivot.z) * size; return [pivot.x + dx * c + dz * s + change.x, pivot.z - dx * s + dz * c + change.z]; };
     function changed(s) { // where one stone now stands
@@ -143,14 +153,68 @@
     }
     const grip = () => { if (carry) settle(); else grab(mouse && !pad.id ? 'mouse' : 'laser', mouse); };
 
+    /* The handles: an arrow for each direction, a square to slide it level, a ring to turn it, and a cube to size it. They keep one size on the screen and show through everything. */
+    const PARTS = [null, 'x', 'y', 'z', 'flat', 'turn', 'size'], ARROWS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }, heart = new THREE.Vector3(), hitAt = new THREE.Vector3(), beam = new THREE.Vector3();
+    const handles = (() => {
+      const at = [], normal = [], tint = [], put = (g, part, color, place) => { g = g.toNonIndexed(); if (place) g.applyMatrix4(place); at.push(...g.attributes.position.array); normal.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) tint.push(...color, part); g.dispose(); }, m = () => new THREE.Matrix4();
+      const RED = [0.98, 0.30, 0.26], GREEN = [0.45, 0.85, 0.25], BLUE = [0.28, 0.55, 1.0];
+      put(new THREE.TorusGeometry(0.66, 0.013, 8, 72), 5, [1.0, 0.80, 0.28], m().makeRotationX(Math.PI / 2));
+      for (const side of [1, -1]) put(new THREE.PlaneGeometry(0.17, 0.17), 4, [0.85, 0.55, 0.95], m().makeTranslation(0.30, 0, 0.30).multiply(m().makeRotationX(side * Math.PI / 2)));
+      for (const [part, color, turn] of [[1, RED, m().makeRotationZ(-Math.PI / 2)], [3, BLUE, m().makeRotationX(Math.PI / 2)], [2, GREEN, m()]]) { put(new THREE.CylinderGeometry(0.015, 0.015, 0.72, 10), part, color, turn.clone().multiply(m().makeTranslation(0, 0.50, 0))); put(new THREE.ConeGeometry(0.052, 0.17, 16), part, color, turn.clone().multiply(m().makeTranslation(0, 0.93, 0))); }
+      put(new THREE.BoxGeometry(0.12, 0.12, 0.12), 6, [0.95, 0.96, 1.0]);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); g.setAttribute('aTint', new THREE.Float32BufferAttribute(tint, 4));
+      const mesh = add(scene, new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uHot: { value: 0 } },
+        vertexShader: 'attribute vec4 aTint; uniform float uHot; varying vec4 vTint; void main() { bool hot = abs(aTint.w - uHot) < 0.5; vec3 n = normalize(mat3(modelMatrix) * normal); vTint = vec4(hot ? mix(aTint.rgb, vec3(1.0), 0.6) : aTint.rgb * (0.80 + 0.20 * n.y), aTint.w > 3.5 && aTint.w < 4.5 ? 0.75 : uHot > 0.5 && !hot ? 0.6 : 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position + (hot ? normal * 0.012 : vec3(0.0)), 1.0); }',
+        fragmentShader: 'precision highp float; varying vec4 vTint; void main() { gl_FragColor = vTint; }' })), 6);
+      mesh.visible = false; return mesh;
+    })();
+    function seat() { // stand the handles on what is chosen
+      handles.visible = Boolean(chosen) && !carry && !hold; if (!handles.visible) return;
+      if (chosen.mark) { const recipe = builds.recipes.get(chosen.mark), at = recipe?.points ? recipe.points.map(readPoint) : [readPoint(recipe?.at ?? [0, 0])], mean = k => at.reduce((sum, p) => sum + (p[k] ?? Math.max(island.height(p[0], p[2]), 0)), 0) / at.length; heart.set(mean(0), mean(1) + (recipe?.lift ?? 0) + (recipe?.mark === 'orb' ? (recipe.size ?? 3) / 2 : 0.5), mean(2)); }
+      else { const list = stones(); heart.set(0, -Infinity, 0); for (const s of list) { heart.x += s.m.x / list.length; heart.z += s.m.z / list.length; heart.y = Math.max(heart.y, s.box.max.y); } }
+      handles.position.copy(heart); handles.scale.setScalar(Math.max(camera.position.distanceTo(heart), 1) * Math.tan(camera.fov * RAD / 2) / camera.zoom * 0.34); handles.updateMatrixWorld(); handles.material.uniforms.uHot.value = pull ? PARTS.indexOf(pull.what) : hot;
+    }
+    const spotOn = (x, y, z) => { hitAt.set(x, y, z).multiplyScalar(handles.scale.x).add(heart); const deep = beam.copy(hitAt).sub(camera.position).dot(camera.getWorldDirection(look)); hitAt.project(camera); return deep > 0.1 ? [hitAt.x * canvas.clientWidth / 2, hitAt.y * canvas.clientHeight / 2] : null; };
+    function handleAt(at, reach) { // which handle lies within `reach` pixels
+      if (!handles.visible) return 0; camera.updateMatrixWorld(); seat();
+      const p = [at[0] * canvas.clientWidth / 2, at[1] * canvas.clientHeight / 2], off = q => q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 1e9, along = (a, b) => { if (!a || !b) return 1e9; const dx = b[0] - a[0], dy = b[1] - a[1], long = dx * dx + dy * dy; if (long < 400) return 1e9; const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / long, 0, 1); return Math.hypot(a[0] + dx * t - p[0], a[1] + dy * t - p[1]); };
+      if (off(spotOn(0, 0, 0)) < reach * 0.8) return 6; let best = 0, least = reach;
+      const see = (part, d) => { if (d < least) { least = d; best = part; } };
+      see(1, along(spotOn(0.2, 0, 0), spotOn(1.02, 0, 0))); see(2, along(spotOn(0, 0.2, 0), spotOn(0, 1.02, 0))); see(3, along(spotOn(0, 0, 0.2), spotOn(0, 0, 1.02))); see(4, off(spotOn(0.30, 0, 0.30)) * 0.8);
+      for (let k = 0, last = spotOn(0.66, 0, 0); k < 36; k++) { const a = (k + 1) / 18 * Math.PI, next = spotOn(Math.cos(a) * 0.66, 0, Math.sin(a) * 0.66); if (last && next) { const dx = next[0] - last[0], dy = next[1] - last[1], t = clamp(((p[0] - last[0]) * dx + (p[1] - last[1]) * dy) / Math.max(dx * dx + dy * dy, 1e-3), 0, 1); see(5, Math.hypot(last[0] + dx * t - p[0], last[1] + dy * t - p[1]) * 1.1); } last = next; }
+      return best;
+    }
+    const aimed = at => { camera.updateMatrixWorld(); return beam.set(at[0], at[1], 0.5).unproject(camera).sub(camera.position).normalize(); };
+    function along(axis, at, from) { // how far along an arrow the pointer has come
+      const d = aimed(at), w = hitAt.copy(camera.position).sub(from), b = d.dot(axis), den = 1 - b * b; return den < 0.002 ? null : (axis.dot(w) - b * d.dot(w)) / den;
+    }
+    const level = (at, y) => { const d = aimed(at), t = (y - camera.position.y) / d.y; return t > 0 && t < 2000 ? [camera.position.x + d.x * t, camera.position.z + d.z * t] : null; };
+    function pullOn(part, id, at) {
+      begin(); const what = PARTS[part], from = heart.clone(); pull = { what, id, at, from, turned: 0 };
+      if (ARROWS[what]) pull.start = along(ARROWS[what], at, from); else if (what === 'flat' || what === 'turn') { pull.start = level(at, from.y); if (pull.start && what === 'turn') pull.last = Math.atan2(from.z - pull.start[1], pull.start[0] - from.x); }
+      draw();
+    }
+    function pulled(at, neat) { // `neat`, with Shift: whole steps
+      const { what, from } = pull, even = (v, by) => neat ? Math.round(v / by) * by : v;
+      if (ARROWS[what]) { const t = along(ARROWS[what], at, from); if (t === null) return; pull.start ??= t; const far = clamp(t - pull.start, -400, 400); change[what] = even(far, 0.5); }
+      else if (what === 'size') { const far = (at[0] - pull.at[0]) * canvas.clientWidth / 2 + (at[1] - pull.at[1]) * canvas.clientHeight / 2; change.size = 1; sizeBy(even(far * 0.005, 0.1)); }
+      else {
+        const p = level(at, from.y); if (!p) return;
+        if (what === 'flat') { pull.start ??= p; change.x = even(clamp(p[0] - pull.start[0], -400, 400), 0.5); change.z = even(clamp(p[1] - pull.start[1], -400, 400), 0.5); }
+        else { const a = Math.atan2(from.z - p[1], p[0] - from.x); pull.last ??= a; pull.turned += Math.atan2(Math.sin(a - pull.last), Math.cos(a - pull.last)); pull.last = a; change.turn = even(pull.turned, 15 * RAD); }
+      }
+      show();
+    }
+    const sizeBy = power => { const sizes = chosen.mark ? [base.size ?? base.radius ?? 3] : [...base.values()].map(s => s.size); change.size = clamp(change.size * Math.exp(power), 0.3 / Math.min(...sizes), Math.max(60 / Math.max(...sizes), 1)); };
+
     /* The turning, sizing and raising keys: a tap is a small step, holding runs on. */
     function step(what, way, much) {
       if (!chosen) return; begin();
       if (what === 'turn') change.turn -= way * much * 5 * RAD; else if (what === 'lift') change.y += way * much * 0.25;
-      else { const sizes = chosen.mark ? [base.size ?? base.radius ?? 3] : [...base.values()].map(s => s.size), to = change.size * Math.exp(way * much * 0.05); change.size = clamp(to, 0.3 / Math.min(...sizes), Math.max(60 / Math.max(...sizes), 1)); }
+      else sizeBy(way * much * 0.05);
       show();
     }
-    function held(what, way) { if (!chosen || hold) return; hold = { what, way, since: performance.now() }; step(what, way, 1); draw(); }
+    function held(what, way) { if (!chosen || hold || pull) return; hold = { what, way, since: performance.now() }; step(what, way, 1); draw(); }
     function rest() { if (!hold) return; hold = null; if (!carry) settle(); }
 
     async function remove() {
@@ -168,8 +232,8 @@
     }
     function open(want) {
       if (want === on) return; if (want && $('shape').hidden) return;
-      if (!want) { hold = null; if (change) settle(); choose(null); rim([], GOLD); }
-      on = want; note = ''; mouse = matchMedia('(pointer: fine)').matches ? mouse ?? [0, 0] : null; seen = builds.stones; over = '';
+      if (!want) { hold = pull = null; adding = false; if (change) settle(); choose(null); rim([], GOLD); }
+      canvas.style.cursor = ''; hot = 0; on = want; note = ''; mouse = matchMedia('(pointer: fine)').matches ? mouse ?? [0, 0] : null; seen = builds.stones; over = '';
       if (want) { if ($('laser').getAttribute('aria-pressed') === 'false') $('laser').click(); markBar(false); }
       $('shaper').open = want; $('shape').setAttribute('aria-pressed', String(want)); if (want) bar(); else if ($('shaper').contains(document.activeElement)) document.activeElement.blur(); draw();
     }
@@ -179,21 +243,26 @@
     canvas.addEventListener('pointerdown', e => {
       if (!on || e.button) return; const at = view(e), byMouse = e.pointerType === 'mouse'; if (byMouse) { mouse = at; busy = performance.now(); }
       if (carry) { if (carry.by === 'mouse') { e.stopImmediatePropagation(); settle(); } return; }
-      const met = sight(at); press = { id: e.pointerId, x: e.clientX, y: e.clientY, met, at, holds: false };
+      const part = pull || press ? 0 : handleAt(at, byMouse ? 11 : 24);
+      if (part) { e.stopImmediatePropagation(); window.focus(); try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } pullOn(part, e.pointerId, at); return; }
+      const met = sight(at); press = { id: e.pointerId, x: e.clientX, y: e.clientY, met, at, holds: false, more: e.shiftKey || adding };
       if (isChosen(met) || (byMouse && met.on === 'build' && !met.mark && met.id !== 'risers') || (byMouse && met.mark)) { press.holds = true; e.stopImmediatePropagation(); window.focus(); try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } }
     }, true);
     canvas.addEventListener('pointermove', e => {
       if (!on) return; if (e.pointerType === 'mouse') { mouse = view(e); busy = performance.now(); if (carry?.by === 'mouse') carry.at = mouse; draw(); }
+      if (pull?.id === e.pointerId) { e.stopImmediatePropagation(); pulled(view(e), e.shiftKey); return; }
+      if (e.pointerType === 'mouse' && !e.buttons) { hot = handleAt(mouse, 11); canvas.style.cursor = hot ? 'grab' : ''; }
       if (press?.id !== e.pointerId || !press.holds) return; e.stopImmediatePropagation();
       if (carry?.by === press.id) { carry.at = view(e); draw(); return; }
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
-      if (!isChosen(press.met) && !take(press.met)) return;
+      if (!isChosen(press.met) && !take(press.met, press.more)) return;
       grab(press.id, press.at, press.met.mark ? 'middle' : press.met.point); if (carry) carry.at = view(e);
     }, true);
     for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
+      if (pull?.id === e.pointerId) { e.stopImmediatePropagation(); pull = null; if (type === 'pointerup') settle(); else drop(); draw(); return; }
       if (!on || press?.id !== e.pointerId) return; const p = press; press = null;
       if (carry?.by === p.id) { e.stopImmediatePropagation(); if (type === 'pointerup') settle(); else drop(); bar(); return; }
-      if (type === 'pointerup' && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 8 && !isChosen(p.met)) take(p.met);
+      if (type === 'pointerup' && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 8) { if (!isChosen(p.met)) take(p.met, p.more); else if (p.more && chosen.leads) leave(p.met); else if (chosen.leads?.length > 1 && !chosen.whole) take(p.met, false); }
     }, true);
 
     /* The toolbar and the keys. */
@@ -205,7 +274,26 @@
       b.addEventListener('contextmenu', e => e.preventDefault());
     }
     $('shape').onclick = () => open(!on); $('shapeshut').onclick = () => open(false); $('shapemove').onclick = grip; $('shapedelete').onclick = remove; $('shapeundo').onclick = undo;
-    $('shapeset').onclick = () => { if (chosen?.lead) choose({ ...chosen, whole: !chosen.whole }); };
+    $('shapeset').onclick = () => { if (chosen?.leads) choose({ leads: chosen.leads, whole: !chosen.whole }); };
+    $('shapeadd').onclick = () => { adding = !adding; bar(); };
+    /* Export: ask Claude Code to write the saved positions into the source files. The recipes are already in the database, so only a short comment is sent, always in the same thread.
+       It is there only inside Claude, where that can be done. */
+    (async () => {
+      const post = await window.claude?.use?.('comments').catch(() => null); if (!post?.sendToClaude) return;
+      const b = $('shapeexport'); b.hidden = false; let busy = false;
+      b.onclick = async () => {
+        if (busy) return; busy = b.disabled = true;
+        try {
+          if (carry || change) { pull = null; await settle(); } tellBar('Asking Claude to save this to the source files…');
+          const text = 'Export: save the shaped positions to the source files.', mark = log.db?.doc('laser/export'), last = await mark?.get().catch(() => null), thread = last?.exists ? last.data().thread : null; let sent = null;
+          if (thread) try { sent = await post.sendToClaude({ threadId: thread, text }); } catch (error) { if (!['not_found', 'reply_limit', 'invalid'].includes(error?.code)) throw error; }
+          sent ??= await post.sendToClaude({ anchor: await post.anchorFor($('shape').parentElement), text });
+          await mark?.set({ thread: sent.threadId, time: new Date().toISOString() }).catch(() => {});
+          tellBar('Sent. Claude is saving it to the source files.');
+        } catch (error) { console.warn('The export was not sent.', error); tellBar(error?.code === 'consent_required' ? 'Not sent: this page needs your leave to comment.' : 'Claude could not be reached from here. Say “export” in the chat instead.'); }
+        finally { busy = b.disabled = false; }
+      };
+    })();
     $('shaper').addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }); // so the keys go on steering
     const KEYS = { KeyQ: ['turn', -1], KeyE: ['turn', 1], Minus: ['size', -1], Equal: ['size', 1], NumpadSubtract: ['size', -1], NumpadAdd: ['size', 1], PageDown: ['lift', -1], PageUp: ['lift', 1] };
     addEventListener('keydown', e => {
@@ -220,21 +308,21 @@
       else if (e.code === 'Escape' && !e.target.closest?.('#controls')) back();
     });
     addEventListener('keyup', e => { if (KEYS[e.code]) rest(); });
-    addEventListener('blur', () => { rest(); if (carry && carry.by !== 'laser') settle(); });
-    const back = () => { if (carry) drop(); else if (chosen) choose(null); else open(false); };
+    addEventListener('blur', () => { rest(); if (pull || carry && carry.by !== 'laser') { pull = null; settle(); } });
+    const back = () => { if (pull) { pull = null; drop(); } else if (carry) drop(); else if (chosen) choose(null); else open(false); };
     return {
       get on() { return on; }, toggle() { open(!on); }, close() { open(false); }, back, held, rest,
-      press() { if (carry) return settle(); const met = sight(null); if (isChosen(met)) grab('laser'); else take(met); },
+      press() { if (carry) return settle(); const met = sight(null); if (!isChosen(met)) take(met); else if (adding && chosen.leads) leave(met); else grab('laser'); },
       frame() { // before each drawing
-        if (!on) return; const now = performance.now(), dt = Math.min(now - was, 100) / 1000; was = now;
-        if (builds.stones !== seen) { if (change) { change = null; carry = null; hold = null; } renew(); } // someone else has changed the island meanwhile
+        if (!on) { handles.visible = false; return; } const now = performance.now(), dt = Math.min(now - was, 100) / 1000; was = now;
+        if (builds.stones !== seen) { if (change) { change = null; carry = null; hold = null; pull = null; } renew(); } // someone else has changed the island meanwhile
         if (hold && now - hold.since > 350) step(hold.what, hold.way, dt * 10);
         if (carry) follow();
         if (!chosen) { // what a click would choose
           const met = sight(mouse && now - busy < 4000 && !pad.id ? mouse : null), name = met.on === 'build' && !met.mark && met.id !== 'risers' ? met.id + '/' + met.item : '';
           if (name !== over) { over = name; const refs = name ? partsOf({ id: met.id, n: met.item }, false) : []; rim(builds.stones.filter(s => refs.some(q => q.id === s.id && q.n === s.item)), PALE); }
         }
-        trim(); if (hold || carry) draw();
+        trim(); seat(); if (hold || carry || pull) draw();
       } };
   })();
 

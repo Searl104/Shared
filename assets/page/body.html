@@ -55,6 +55,7 @@
       <tr><th scope="row">On foot: jump</th><td>Jump</td><td>Space</td><td>A</td></tr>
       <tr><th scope="row">Shape things</th><td>Button above</td><td>G</td><td>View</td></tr>
       <tr><th scope="row">Shaping: choose, move</th><td>Tap, drag</td><td>Click, drag</td><td>A</td></tr>
+      <tr><th scope="row">Shaping: choose several</th><td>Add, then tap</td><td>Shift-click</td><td>Add, then A</td></tr>
       <tr><th scope="row">Shaping: turn, size</th><td>Toolbar</td><td>Q E, − +</td><td>D-pad</td></tr>
       <tr><th scope="row">Shaping: height</th><td>Toolbar</td><td>Page up, down</td><td>X Y</td></tr>
       <tr><th scope="row">Collisions</th><td>Button above</td><td>X</td><td>–</td></tr>
@@ -70,16 +71,17 @@
   <div id="balancerows"></div>
 </dialog>
 <dialog id="shaper" aria-label="Shape things">
-  <p id="shapesays" role="status"></p>
+  <div id="shapetop"><p id="shapesays" role="status"></p><button id="shapeexport" hidden title="Ask Claude to write what you have shaped into the source files">Export</button></div>
   <div id="shapekeys" role="toolbar" aria-label="Actions">
     <button id="shapemove" aria-pressed="false"><b>✥</b><small>Move</small></button>
     <button data-do="turn -1" aria-label="Turn left"><b>↺</b><small>Turn</small></button>
     <button data-do="turn 1" aria-label="Turn right"><b>↻</b><small>Turn</small></button>
     <button data-do="size -1" aria-label="Smaller"><b>−</b><small>Size</small></button>
     <button data-do="size 1" aria-label="Larger"><b>+</b><small>Size</small></button>
-    <button id="shapeset" aria-pressed="false" aria-label="Whole set"><b>⁂</b><small>Set</small></button>
+    <button id="shapeadd" aria-pressed="false" aria-label="Choose several" title="Choose several. With a mouse, Shift-click does the same"><b>⊕</b><small>Add</small></button>
     <button data-do="lift -1" aria-label="Lower"><b>↓</b><small>Height</small></button>
     <button data-do="lift 1" aria-label="Raise"><b>↑</b><small>Height</small></button>
+    <button id="shapeset" aria-pressed="false" aria-label="Whole set"><b>⁂</b><small>Set</small></button>
     <button id="shapedelete"><b>✕</b><small>Delete</small></button>
     <button id="shapeundo"><b>↶</b><small>Undo</small></button>
     <button id="shapeshut" class="go"><b>✓</b><small>Done</small></button>

@@ -39,7 +39,8 @@ export function makeVoices() {
       if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.connect(ctx.destination); for (const k in LOOK) loops[k] = loop(k); for (const k in TUNES) loops[k] = tune(k); seats = Array.from({ length: SEATS }, seat); }
       await ctx.resume();
     }, stop: () => ctx?.suspend(),
-    /* The sources and their reflections come as late as they have far to come; stretch: how many times over, to make a small room sound large (0 for no delay). */
+    /* A source's reflections come later than its straight sound by as much farther as they have come; stretch: how many times over, to make a small room sound large (0 for no delay).
+       A delay never slides, as that would bend the pitch, and the paths are averages that waver. It is held until it is plainly out of date, and then the sound fades over to a second copy at the new one. */
     get lines() { return seats.filter(s => s.id).map(s => ({ of: s.of, via: s.via, late: s.late, gain: s.gain.gain.value })); },
     play(volumes, head, yaw, stretch = 1) { // yaw: which way we face, 0 toward -z
       if (!api.on) return;
@@ -48,10 +49,11 @@ export function makeVoices() {
       const best = choose(volumes);
       for (const s of seats) if (s.id && !best.some(b => b.v.id === s.id)) { set(s.gain.gain, 0); s.id = 0; s.quiet = now + 0.35; }
       for (const { v, loud } of best) {
-        let s = seats.find(s => s.id === v.id); const late = v.from ? Math.min(v.path * stretch / SOUND, 1.9) : 0;
-        if (s && Math.abs(late - s.late) > 0.012) { set(s.gain.gain, 0); s.id = 0; s.quiet = now + 0.35; s = null; } // a leap, not a walk: fade over to another seat, as sliding there would bend the pitch
-        if (!s) { s = seats.find(s => !s.id && s.quiet < now); if (!s) continue; s.id = v.id; s.source?.stop(); const [type, pitch, q] = LOOK[v.of] ?? ['lowpass', 18000, 0.3]; s.filter.type = type; s.filter.frequency.value = pitch; s.filter.Q.value = q; s.dull.frequency.value = v.via ? BOUNCE[v.via].above : 20000; s.source = ctx.createBufferSource(); s.source.buffer = loops[v.of]; s.source.loop = true; s.line?.disconnect(); s.line = ctx.createDelay(2); s.line.delayTime.value = late; s.source.connect(s.line).connect(s.filter); s.of = v.of; s.via = v.via; const at = now + 0.05; s.source.start(at, (v.from ? at : v.id * 0.77) % loops[v.of].duration); s.fresh = true; } // a source and its reflections keep time with one another
-        s.late = late; if (!s.fresh) s.line.delayTime.setTargetAtTime(late, now, 0.1);
+        let s = seats.find(s => s.id === v.id); const late = v.from && v.via ? Math.min(Math.max(v.path - Math.hypot(...v.from.at.map((x, k) => x - head[k])), 0) * stretch / SOUND, 1.9) : 0;
+        if (!s) { s = seats.find(s => !s.id && s.quiet < now); if (!s) continue; s.id = v.id; s.source?.stop(); const [type, pitch, q] = LOOK[v.of] ?? ['lowpass', 18000, 0.3]; s.filter.type = type; s.filter.frequency.value = pitch; s.filter.Q.value = q; s.dull.frequency.value = v.via ? BOUNCE[v.via].above : 20000; s.source = ctx.createBufferSource(); s.source.buffer = loops[v.of]; s.source.loop = true; s.taps?.forEach(t => t.fade.disconnect()); s.taps = [1, 0].map(open => { const line = ctx.createDelay(2), fade = ctx.createGain(); line.delayTime.value = late; fade.gain.value = open; s.source.connect(line).connect(fade).connect(s.filter); return { line, fade }; }); s.late = late; s.held = now; s.of = v.of; s.via = v.via; const at = now + 0.05; s.source.start(at, (v.from ? at : v.id * 0.77) % loops[v.of].duration); s.fresh = true; } // a source and its reflections keep time with one another
+        if (Math.abs(late - s.late) > 0.003 + s.late * 0.1 && now - s.held > 0.35) { // the silent copy takes the new delay, and they trade places
+          s.late = late; s.held = now; s.taps.reverse(); s.taps[0].line.delayTime.setValueAtTime(late, now); s.taps[0].fade.gain.setTargetAtTime(1, now + 0.01, 0.04); s.taps[1].fade.gain.setTargetAtTime(0, now + 0.01, 0.04);
+        }
         const d = v.at.map((x, k) => x - head[k]), far = Math.hypot(...d), round = Math.min(Math.hypot(...v.wide) / Math.max(far, 0.1), 1) * 0.7; // one that is all about us comes from no one side
         [s.pan.positionX, s.pan.positionY, s.pan.positionZ].forEach((p, k) => s.fresh ? p.value = v.at[k] : set(p, v.at[k])); s.fresh = false;
         set(s.gain.gain, Math.min(Math.sqrt(loud) * 2.4, 2)); set(s.wide.gain, round * 0.7); set(s.aimed.gain, 1 - round);

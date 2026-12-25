@@ -1,5 +1,5 @@
 const PLANTS = [
-  { id: 'thorn', build({ dice, V, ball, leaf, tube }) {
+  { id: 'thorn', skins: { ball: LEAF }, build({ dice, V, ball, leaf, tube }) {
     const bark = [0.135, 0.105, 0.085], pads = [];
     const limb = (a, b, thick, deep) => {
       const mid = a.clone().lerp(b, 0.5).add(V(dice(-0.2, 0.2), dice(0.1, 0.4), dice(-0.2, 0.2)));
@@ -17,7 +17,7 @@ const PLANTS = [
       }
     }
   } },
-  { id: 'bracken', understudies: true, build({ dice, V, mix, around, blade, leaf, LEE }) {
+  { id: 'bracken', understudies: true, skins: { blade: (long, wide, rank) => rank < 0 ? LEAF : STALK }, build({ dice, V, mix, around, blade, leaf, LEE }) {
     const N = 18, HALVES = [0, 8, 4, 10, 2, 12, 6, 13, 1, 9, 5, 11, 3, 7]; // every other leaflet goes first, then every other of those
     for (let f = 0; f < N; f++) {
       const turn = around(f, N, 0.35), inner = f % 3 === 0, long = dice(3.2, 4.8), lean = inner ? dice(0.08, 0.25) : dice(0.4, 0.75), bow = dice(1.1, 1.6), rust = dice() ** 5, PAIRS = 13, p = V(Math.cos(turn) * 0.25, 0, Math.sin(turn) * 0.25);
@@ -36,7 +36,7 @@ const PLANTS = [
       }
     }
   } },
-  { id: 'reed', understudies: true, build({ dice, V, blade, LEE }) {
+  { id: 'reed', understudies: true, skins: { blade: long => long > 5.5 ? STALK : BLADE }, build({ dice, V, blade, LEE }) {
     for (let k = 0; k < 17; k++) {
       const a = k * 2.4, r = 0.32 * Math.sqrt(k) * 1.15, from = V(Math.cos(a) * r, 0, Math.sin(a) * r), long = dice(6.2, 9.0), turn = dice(0, 6.283), lean = dice(0.02, 0.10), bow = dice(0.10, 0.24);
       const straw = [0.30, 0.25, 0.115], green = [0.165, 0.235, 0.080], out = V(Math.cos(turn), 0, Math.sin(turn)).addScaledVector(LEE, 0.6), p = from.clone();
@@ -50,7 +50,7 @@ const PLANTS = [
       for (let j = 0; j < 13; j++) blade({ from: p.clone().add(V(0, -1.3 + j * 0.11, 0)), turn: -0.45 + dice(-1.5, 1.5), lean: 0.12 + j * 0.02, bow: dice(0.7, 1.3), long: dice(0.8, 1.35), wide: 0.10, steps: 3, low: [0.25, 0.155, 0.125], high: [0.50, 0.38, 0.30], dark: 0.9, base: long * 0.09 });
     }
   } },
-  { id: 'rush', understudies: true, build({ last, dice, V, blade, ball }) {
+  { id: 'rush', understudies: true, skins: { blade: () => STALK }, build({ last, dice, V, blade, ball }) {
     for (let k = 0; k < 92; k++) {
       const a = k * 2.4, r = 0.085 * Math.sqrt(k), t = k / 92, from = V(Math.cos(a) * r, 0, Math.sin(a) * r), dry = dice() < 0.14, long = dice(3.0, 4.7) * (1 - t * 0.15);
       const p = blade({ from, turn: a + dice(-0.4, 0.4), lean: 0.03 + t * 0.42, bow: dice(0.10, 0.38), long, wide: 0.062, steps: 4, low: [0.075, 0.115, 0.035], high: dry ? [0.42, 0.33, 0.14] : [0.150, 0.275, 0.075], face: dice(0, 3.14), shape: u => 1 - u * 0.55 });
@@ -58,7 +58,7 @@ const PLANTS = [
     }
     for (let k = 0; k < 16; k++) blade({ from: V(0, 0, 0), turn: k * 2.4, lean: 0.05 + k * 0.026, bow: 0.25, long: 4.0 - k * 0.05, wide: 0.17, steps: 2, low: [0.075, 0.115, 0.035], high: k % 6 ? [0.150, 0.265, 0.075] : [0.32, 0.22, 0.09], face: k * 1.3, rank: -0.02 - (k * 7 % 16) / 16, shape: u => 1 - u * 0.4 });
   } },
-  { id: 'marram', understudies: true, build({ last, dice, V, blade, LEE }) {
+  { id: 'marram', understudies: true, skins: { blade: (long, wide) => wide < 0.06 ? STALK : BLADE }, build({ last, dice, V, blade, LEE }) {
     for (let k = 0; k < 110; k++) {
       const a = k * 2.4, r = 0.10 * Math.sqrt(k), t = k / 110, dry = dice() < 0.3;
       blade({ from: V(Math.cos(a) * r, 0, Math.sin(a) * r), turn: a + dice(-0.5, 0.5), lean: 0.05 + t * 0.5, bow: dice(0.5, 1.35), long: dice(2.6, 4.4), wide: 0.075, steps: 5, low: [0.135, 0.150, 0.060], high: dry ? [0.56, 0.45, 0.21] : [0.275, 0.345, 0.135], lee: 0.75 });

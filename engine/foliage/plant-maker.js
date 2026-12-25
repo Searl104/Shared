@@ -5,6 +5,9 @@
    recedes, leaves of ever lower rank narrow away into their spines, and those that stay broaden to fill their places; coming
    back, they unfurl again. The triangles are sorted by rank, so the ones that have closed need not be drawn at all.
    Rank 0 always stands. A rank below 0 is an understudy: a plain broad shape that opens as the fine leaves around it withdraw. */
+/* aSkin: which way round a piece (0 to 1, as whole numbers to 120) and which skin it wears. The skins come from the plant models in
+   assets/sources/plants, laid as they are there: across each piece and along it from root to tip. */
+const BARK = 0, STALK = 1, BLADE = 2, LEAF = 3, HEAD = 4;
 const STAY = 0.17, OPEN = 0.36; // understudies are shut above OPEN and fully out below STAY
 /* The shade a plant throws on itself, found once from its shape. Its leaves are gathered into a coarse block of cells, and from every point we look
    through them toward a low sun on eight sides, and up at the sky. What is kept per point: how much sun on average, how that leans east and south, and how much sky. */
@@ -27,13 +30,14 @@ function shadePlant(THREE, shape, solid) {
   }
   shape.setAttribute('aShade', new THREE.BufferAttribute(out, 4, true));
 }
-function makePlant(THREE, { build, understudies }, seed = 7) {
+function makePlant(THREE, { build, understudies, skins = {} }, seed = 7) {
   let s = seed * 7919 + 13;
   const dice = (a = 0, b = 1) => a + (b - a) * ((s = s * 48271 % 2147483647) / 2147483647);
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), places = [], normals = [], leaves = [], tints = [], spines = [], parts = [];
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), places = [], normals = [], leaves = [], tints = [], spines = [], parts = [], skinned = [];
+  let skin = LEAF;
   let index = [], count = 0, last = 0;
   const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
-  const put = (p, n, leaf, tint, spine = p) => { spines.push(spine.x, spine.y, spine.z); places.push(p.x, p.y, p.z); normals.push(n.x, n.y, n.z); leaves.push(...leaf); tints.push(...tint); return places.length / 3 - 1; };
+  const put = (p, n, leaf, tint, spine = p, round = leaf[1] * 0.5 + 0.5) => { skinned.push(Math.round(round * 120), skin, 0, 0); spines.push(spine.x, spine.y, spine.z); places.push(p.x, p.y, p.z); normals.push(n.x, n.y, n.z); leaves.push(...leaf); tints.push(...tint); return places.length / 3 - 1; };
   // Ranks are dealt out evenly, so what is left at any distance is spread through the whole plant.
   const enter = rank => { if (rank === undefined) { const low = understudies ? STAY : 0.01; rank = low + (0.76 - low) * (++count * 0.7548777 % 1); } last = rank; parts.push({ rank, index: index = [] }); };
   let own = seed + 91; const grit = () => (own = own * 48271 % 2147483647) / 2147483647 * 2 - 1;
@@ -43,7 +47,7 @@ function makePlant(THREE, { build, understudies }, seed = 7) {
     around: (k, n, wobble = 0.5) => (k + dice(-wobble, wobble)) / n * Math.PI * 2,
     /* A blade: a ribbon that rises, leans and bows over. */
     blade({ from, turn = dice(0, 6.283), lean = 0.2, bow = 0.6, long, wide, steps = 5, low, high, face = null, lee = 0.25, sway = 1, shape = t => Math.pow(1 - t, 0.7), dark = 0.45, twist = 0, base = 0, rank }) {
-      enter(rank);
+      enter(rank); skin = skins.blade?.(long, wide, last) ?? BLADE;
       const out = V(Math.cos(turn), 0, Math.sin(turn)).addScaledVector(kit.LEE, lee), p = from.clone(), tone = dice(), rows = [], bend = face ?? turn + Math.PI / 2;
       for (let k = 0; k <= steps; k++) {
         const t = k / steps, tilt = lean + bow * t * t, way = V(out.x * Math.sin(tilt), Math.cos(tilt), out.z * Math.sin(tilt)).normalize();
@@ -61,7 +65,7 @@ function makePlant(THREE, { build, understudies }, seed = 7) {
     /* A leaf: a kite with a crease. */
     leaf({ at, way, size, wide = 0.4, tint, sway = 0.15, up = V(0, 1, 0), tip = 1.25, rank }) {
       const tone = dice();
-      enter(rank);
+      enter(rank); skin = LEAF;
       const side = way.clone().cross(up).normalize(), n = side.clone().cross(way).normalize();
       if (side.lengthSq() < 0.1) side.set(1, 0, 0);
       const soft = n.clone().lerp(up, 0.4).normalize(), mid = at.clone().addScaledVector(way, size * 0.45);
@@ -72,7 +76,7 @@ function makePlant(THREE, { build, understudies }, seed = 7) {
     },
     /* A rounded thing: heart of a bush, seed head, flower. */
     ball({ at, size, detail = 0, tint, sway = 0, rough = 0, shade = 0.4, rank = 0 }) {
-      enter(rank);
+      enter(rank); skin = skins.ball ?? HEAD;
       const g = new THREE.IcosahedronGeometry(1, detail), q = g.attributes.position, from = places.length / 3, known = new Map();
       for (let k = 0; k < q.count; k++) {
         const v = V(q.getX(k), q.getY(k), q.getZ(k)), key = v.toArray().map(x => x.toFixed(2)).join();
@@ -81,12 +85,16 @@ function makePlant(THREE, { build, understudies }, seed = 7) {
         put(V(at.x + v.x * size.x, at.y + v.y * size.y, at.z + v.z * size.z), n, [0.5 + n.y * 0.5, 0, sway, 0.5 + grit() * 0.5], tint.map(c => c * (1 - shade + shade * (n.y * 0.5 + 0.5))), at);
         index.push(from + k);
       }
+      for (let k = from; k < from + q.count; k += 3) { // how far round each corner is, with no triangle astride the join
+        const round = [0, 1, 2].map(j => Math.atan2(places[(k + j) * 3 + 2] - at.z, places[(k + j) * 3] - at.x) / 6.2832 + 0.5), split = Math.max(...round) - Math.min(...round) > 0.5;
+        round.forEach((r, j) => { skinned[(k + j) * 4] = Math.round((split && r < 0.5 ? r + 1 : r) * 120); });
+      }
     },
     tube({ a, b, thick, thin = thick, sides = 5, tint, swayA = 0, swayB = 0, rank = 0 }) {
-      enter(rank);
+      enter(rank); skin = BARK;
       const way = b.clone().sub(a).normalize(), u = way.clone().cross(Math.abs(way.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).normalize(), w = way.clone().cross(u), from = places.length / 3;
-      for (let k = 0; k < sides; k++) { const t = k / sides * 6.283, n = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)); put(a.clone().addScaledVector(n, thick), n, [0, 0, swayA, 0.5], tint.map(v => v * 0.7), a); put(b.clone().addScaledVector(n, thin), n, [1, 0, swayB, 0.5], tint, b); }
-      for (let k = 0; k < sides; k++) { const p = from + k * 2, q = from + (k + 1) % sides * 2; index.push(p, q, p + 1, q, q + 1, p + 1); }
+      for (let k = 0; k <= sides; k++) { const t = k / sides * 6.283, n = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)); put(a.clone().addScaledVector(n, thick), n, [0, 0, swayA, 0.5], tint.map(v => v * 0.7), a, k / sides); put(b.clone().addScaledVector(n, thin), n, [1, 0, swayB, 0.5], tint, b, k / sides); }
+      for (let k = 0; k < sides; k++) { const p = from + k * 2, q = p + 2; index.push(p, q, p + 1, q, q + 1, p + 1); }
     },
     /* A spot on a dome, and which way it faces. */
     dome(k, n, w, h, low = 0.02) { const y = low + (1 - low) * (k + 0.5) / n, a = k * 2.39996 + dice(-0.3, 0.3), r = Math.sqrt(1 - y * y); return { at: V(Math.cos(a) * r * w, y * h, Math.sin(a) * r * w), way: V(Math.cos(a) * r / w, y / h, Math.sin(a) * r / w).normalize() }; },
@@ -94,6 +102,7 @@ function makePlant(THREE, { build, understudies }, seed = 7) {
   build(kit);
   const shape = new THREE.BufferGeometry(), set = (name, list, n) => shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), n));
   set('position', places, 3); set('normal', normals, 3); set('aLeaf', leaves, 4); set('aTint', tints, 3);
+  shape.setAttribute('aSkin', new THREE.BufferAttribute(new Uint8Array(skinned), 4));
   const order = new Float32Array(places.length / 3 * 4);
   for (let k = 0; k < order.length / 4; k++) order.set([spines[k * 3], spines[k * 3 + 1], spines[k * 3 + 2]], k * 4);
   parts.sort((a, b) => a.rank - b.rank); // understudies first, the longest lasting nearest the middle; then what always stands; then the rest

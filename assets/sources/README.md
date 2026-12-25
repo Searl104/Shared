@@ -12,6 +12,9 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 | `WRAP` | `stones/dais/plinth.glb` | `dais.py` | `wrap.py` |
 | `GRAIN` | `textures/maps/` | hypbr | `grain.py` |
 | `BUMP` | `textures/maps/` | hypbr | `bump.py`, then move `bump.js` to `assets/data/` |
+| `SKINS` | the textures inside `plants/*.glb` | hypbr, `texture.py` | `pack-skins.py`, then move `skins.js` to `assets/data/` |
+
+The plants' shapes go the other way: `assets/plants/plants.js` grows them on the island, and `plants/make.js` writes the same shapes out as models. The page takes only the skins, because its own plants sway and furl with distance.
 
 - `.sculta` files are the editable models; `.glb` files are the same shapes, exported.
 - Run each script from its own folder. Packing needs Python with numpy and Pillow, and writes a `.js` file to copy into `assets/data/`. Then run `python3 dev-tools/build.py`.

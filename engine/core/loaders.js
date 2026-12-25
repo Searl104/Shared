@@ -89,6 +89,22 @@ async function loadCaps(THREE) {
   map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 4; map.needsUpdate = true;
   return map;
 }
+async function loadSkins(THREE) { // the plants' skins, five deep: tone, and the bump's slope across and along
+  const N = 256, KINDS = 5, image = new Image(), data = new Uint8Array(N * N * 4 * KINDS).fill(128), map = new THREE.DataArrayTexture(data, N, N, KINDS);
+  try {
+    image.src = SKINS;
+    await image.decode();
+    const flat = document.createElement('canvas');
+    flat.width = N; flat.height = N * KINDS * 3;
+    const pen = flat.getContext('2d', { willReadFrequently: true });
+    pen.drawImage(image, 0, 0);
+    const seen = pen.getImageData(0, 0, N, flat.height).data;
+    for (let kind = 0; kind < KINDS; kind++) for (let k = 0; k < N * N; k++) for (let c = 0; c < 3; c++) data[(kind * N * N + k) * 4 + c] = seen[((kind * 3 + c) * N * N + k) * 4];
+  } catch { /* the painted strokes alone, then */ }
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 2; map.needsUpdate = true;
+  return map;
+}
 async function loadGrain(THREE, from = GRAIN, rows = 3) { // grey sheets one above another, each into a channel of its own
   const N = 512, image = new Image(), data = new Uint8Array(N * N * 4).fill(128);
   const map = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);

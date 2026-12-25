@@ -19,11 +19,11 @@ const UNFURL = /* glsl */`
 const plantVertex = /* glsl */`
   ${UNFURL}
   attribute vec3 aTint;
+  attribute vec4 aSkin;
   attribute vec4 aShade; // sun let through on average, how that leans, sky let through: see shadePlant
   uniform float uTime;
   varying vec3 vWorld, vN, vTint;
-  varying vec4 vLeaf;
-  varying vec2 vShade;
+  varying vec4 vLeaf, vShade;
   ${LIGHT}
   void main() {
     vec3 root = instanceMatrix[3].xyz;
@@ -38,17 +38,18 @@ const plantVertex = /* glsl */`
     #endif
     vWorld = w.xyz; vN = normalize(mat3(instanceMatrix) * normal); vLeaf = aLeaf;
     vec3 from = normalize(transpose(mat3(instanceMatrix)) * vec3(SUN.x, 0.0, SUN.z)); // the sun, as this plant is turned
-    vShade = vec2(aShade.x + aShade.y * from.x + aShade.z * from.z, aShade.w);
+    vShade = vec4(aShade.x + aShade.y * from.x + aShade.z * from.z, aShade.w, aSkin.x / 120.0, aSkin.y);
     vTint = aTint * (0.82 + 0.36 * fract(root.x * 0.37 + root.z * 0.73));
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
 const plantFragment = /* glsl */`
   precision highp float;
+  precision mediump sampler2DArray;
   uniform sampler2D uDetail;
+  uniform sampler2DArray uSkins;
   varying vec3 vWorld, vN, vTint;
-  varying vec4 vLeaf;
-  varying vec2 vShade;
+  varying vec4 vLeaf, vShade;
   ${LIGHT}
   ${SOLID}
   ${SHADOWS}
@@ -60,6 +61,15 @@ const plantFragment = /* glsl */`
     // Long strokes down each leaf, a pale rib, broad dabs of colour across the plant.
     float stroke = texture2D(uDetail, vec2(vLeaf.y * 0.10 + vLeaf.w * 5.0, vLeaf.x * 0.35 + vLeaf.w)).g, dab = texture2D(uDetail, vWorld.xz / 9.0 + vWorld.y / 7.0).b;
     vec3 c = vTint * (0.55 + 0.90 * stroke) * (0.80 + 0.40 * dab);
+    #ifndef MIRROR
+      // The skin: bark, stalk, blade, leaf or seed head. Its bumps lean the surface across the piece and along it; far off it evens out by itself.
+      vec2 lie = vec2(vShade.z, vLeaf.x + vLeaf.w * 3.0); // each piece starts elsewhere on it, so no two match
+      vec3 skin = texture(uSkins, vec3(lie, floor(vShade.w + 0.5))).rgb - 0.5;
+      vec3 px = dFdx(vWorld), py = dFdy(vWorld), ax = cross(py, N), ay = cross(N, px); vec2 lx = dFdx(lie), ly = dFdy(lie);
+      vec3 across = ax * lx.x + ay * ly.x, along = ax * lx.y + ay * ly.y;
+      N = normalize(N + (across * inversesqrt(dot(across, across) + 1e-12) * skin.g - along * inversesqrt(dot(along, along) + 1e-12) * skin.b) * 2.6);
+      c *= 1.0 + skin.r * 1.15;
+    #endif
     c *= 1.0 + 0.22 * (1.0 - smoothstep(0.0, 0.35, abs(vLeaf.y))) * step(0.001, abs(vLeaf.y));
     float sun = sunAt(vWorld, SUN * 0.7 + vec3(0.0, 0.1, 0.0)), face = dot(N, SUN), wrap = max(face * 0.75 + 0.25, 0.0);
     // Shade from the plant's own leaves. Where only some sun comes through it falls in flecks, not as an even dimness.

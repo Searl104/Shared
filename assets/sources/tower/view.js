@@ -9,7 +9,7 @@ file.scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; 
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(10, 30, 28); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = .03; Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 120 });
 s.add(sun, new THREE.HemisphereLight(0xdde8ff, 0x8a7a60, 2.2));
 const d = [S.trail[0][0] - C[0], S.trail[0][1] - C[1]], L = Math.hypot(...d), f = [d[0] / L, d[1] / L], side = [-f[1], f[0]], p = (ahead, over, y) => [f[0] * ahead + side[0] * over, y, f[1] * ahead + side[1] * over];
-[[p(32, 24, 18), p(2, 0, 0.5), 38], [p(-6, 34, 8), p(0, 0, 0.8), 34], [p(0.01, 0, 52), p(0, 0, 0), 34], [p(-27, 18, 13), p(0, 0, 0.6), 38]].forEach(([from, to, fov], i) => {
+[[p(42, 32, 24), p(-2, 0, 0.5), 38], [p(-2, 56, 9), p(-3, 0, 0.3), 36], [p(0.01, 0, 68), p(0, 0, 0), 34], [p(-40, 24, 18), p(-2, 0, 0.3), 38]].forEach(([from, to, fov], i) => {
   const c = new THREE.PerspectiveCamera(fov, 1, .1, 300); c.position.set(...from); c.lookAt(...to); const x = (i % 2) * 900, y = (1 - Math.floor(i / 2)) * 900; r.setViewport(x, y, 900, 900); r.setScissor(x, y, 900, 900); r.render(s, c); });
 document.title = 'done';
 </script>`;

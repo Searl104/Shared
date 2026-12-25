@@ -84,6 +84,17 @@
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'x' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; bumps.turn(); });
   $('lock').onclick = () => { if (walking) say('Lock view works while flying.'); else lockOn(); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'l' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; lockOn(); });
+  $('casing').onclick = () => { // from afar, first to the lectern
+    const s = builds.stones.find(s => s.id === 'book'), c = builds.casing; if (!s) return;
+    const m = s.m, p = camera.position, far = Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) > 30 && !headset.on;
+    if (far) {
+      onFoot(false); freed(); takeOff(); speed.set(0, 0, 0);
+      const x = 4, z = 10.5, cos = Math.cos(m.turn), sin = Math.sin(m.turn); p.set(m.x + x * cos + z * sin, m.y + 5.5, m.z - x * sin + z * cos);
+      const dx = m.x - p.x, dz = m.z - p.z; facing.set(0, Math.atan2(-dx, -dz), 0); gimbal.spin = 0; gimbal.toPitch = gimbal.pitch = Math.atan2(m.y + 0.6 - p.y, Math.hypot(dx, dz)); gimbal.busy = true;
+    }
+    const open = !(c.asked ?? c.day); $('casing').setAttribute('aria-pressed', String(open)); setTimeout(() => { c.asked = open; draw(); }, far ? 1500 : 0); draw();
+  };
+  setInterval(() => { if ($('controls').open && builds.casing.asked == null) $('casing').setAttribute('aria-pressed', String(Boolean(builds.casing.day))); }, 500);
   $('walk').onclick = () => { onFoot(!walking); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'f' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; onFoot(!walking); });
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'c' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input') || $('capture').hidden) return; captureNow(); });

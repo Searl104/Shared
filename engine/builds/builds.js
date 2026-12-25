@@ -222,8 +222,8 @@
        they turn the hinges, and the halves swing up and out. At sunset the book shuts first, then the stone. When time is hurried, so is this. */
     const CASE = { sink: 0.1675, pinion: 0.08, wheel: 0.2, seconds: 8, t: null, down: 0, on: new THREE.Matrix4(), one: new THREE.Matrix4(), drawn: '' }; api.casing = CASE;
     function encase(dt, still) {
-      const s = api.stones.find(s => s.id === 'book'), sun = uniforms.uSunNow.value.y; CASE.day = sun > (CASE.day ? -0.01 : 0.01); if (!s) return false;
-      const goal = CASE.day || opened.get(s.id + '/' + s.item)?.t > 0 ? 1 : 0; if (CASE.t === null || still) CASE.t = goal; else if (CASE.t !== goal) CASE.t = Math.min(Math.max(CASE.t + Math.sign(goal - CASE.t) * dt / (heaven.fast ? 1.6 : CASE.seconds), 0), 1);
+      const s = api.stones.find(s => s.id === 'book'), sun = uniforms.uSunNow.value.y; const day = sun > (CASE.day ? -0.01 : 0.01); if (day !== CASE.day) { CASE.day = day; CASE.asked = null; } CASE.awake = CASE.asked ?? day; if (!s) return false; // what the button asked for lasts until the sun next rises or sets
+      const goal = CASE.awake || opened.get(s.id + '/' + s.item)?.t > 0 ? 1 : 0; if (CASE.t === null || still) CASE.t = goal; else if (CASE.t !== goal) CASE.t = Math.min(Math.max(CASE.t + Math.sign(goal - CASE.t) * dt / (heaven.fast ? 1.6 : CASE.seconds), 0), 1);
       const mark = CASE.t + '/' + api.version; if (mark === CASE.drawn) return false; CASE.drawn = mark;
       const t = CASE.t, down = CASE.down = CASE.sink * (0.03 * smooth(0, 0.09, t) + 0.97 * smooth(0.2, 1, t)), used = {}; CASE.on.makeRotationY(s.m.turn).scale(v.setScalar(METER * s.m.wide)).setPosition(s.m.x, s.m.y, s.m.z);
       for (const [name, shape, x, y, z] of CASING.pieces) {
@@ -237,7 +237,7 @@
       const books = api.stones.filter(s => s.shape === 'book'); let moving = encase(dt, still);
       books.forEach((s, k) => {
         const key = s.id + '/' + s.item, state = opened.get(key) ?? opened.set(key, { t: 0, wants: false, drawn: '' }).get(key); s.rest ??= s.place.clone();
-        const off = told.set(s.m.x, s.m.y, s.m.z).distanceTo(eye); state.wants = off < (state.wants ? BOOK.far : BOOK.near) * s.m.wide && (s.id !== 'book' || CASE.day && CASE.t > 0.92);
+        const off = told.set(s.m.x, s.m.y, s.m.z).distanceTo(eye); state.wants = off < (state.wants ? BOOK.far : BOOK.near) * s.m.wide && (s.id !== 'book' || CASE.awake && CASE.t > 0.92);
         const goal = state.wants ? 1 : 0; if (state.t !== goal) state.t = still ? goal : Math.min(Math.max(state.t + Math.sign(goal - state.t) * dt / BOOK.seconds, 0), 1);
         const mark = state.t + '/' + k + '/' + api.version; if (mark === state.drawn) return;
         state.drawn = mark; moving = true;

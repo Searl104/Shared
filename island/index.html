@@ -194,6 +194,7 @@
     <button id="lock" aria-pressed="false" title="Hold the view on the point the laser is on, and fly around it">Lock view</button>
     <button id="sound" aria-pressed="false" title="Hear the island">Sound</button>
     <button id="bumps" aria-pressed="false" title="Show what stops you: first the way you are moving now, then the other, then off">Collisions</button>
+    <button id="casing" aria-pressed="false" title="Go to the book, and open or shut the stone round it">Book casing</button>
     <button id="capture" hidden title="Save the middle of the view, 512 by 512, where Claude can look at it">Capture</button>
   </div>
   <label class="plantrow" for="fov"><span>Field of view</span><output id="fovsays"></output></label>
@@ -3195,8 +3196,8 @@ async function start(saved) {
        they turn the hinges, and the halves swing up and out. At sunset the book shuts first, then the stone. When time is hurried, so is this. */
     const CASE = { sink: 0.1675, pinion: 0.08, wheel: 0.2, seconds: 8, t: null, down: 0, on: new THREE.Matrix4(), one: new THREE.Matrix4(), drawn: '' }; api.casing = CASE;
     function encase(dt, still) {
-      const s = api.stones.find(s => s.id === 'book'), sun = uniforms.uSunNow.value.y; CASE.day = sun > (CASE.day ? -0.01 : 0.01); if (!s) return false;
-      const goal = CASE.day || opened.get(s.id + '/' + s.item)?.t > 0 ? 1 : 0; if (CASE.t === null || still) CASE.t = goal; else if (CASE.t !== goal) CASE.t = Math.min(Math.max(CASE.t + Math.sign(goal - CASE.t) * dt / (heaven.fast ? 1.6 : CASE.seconds), 0), 1);
+      const s = api.stones.find(s => s.id === 'book'), sun = uniforms.uSunNow.value.y; const day = sun > (CASE.day ? -0.01 : 0.01); if (day !== CASE.day) { CASE.day = day; CASE.asked = null; } CASE.awake = CASE.asked ?? day; if (!s) return false; // what the button asked for lasts until the sun next rises or sets
+      const goal = CASE.awake || opened.get(s.id + '/' + s.item)?.t > 0 ? 1 : 0; if (CASE.t === null || still) CASE.t = goal; else if (CASE.t !== goal) CASE.t = Math.min(Math.max(CASE.t + Math.sign(goal - CASE.t) * dt / (heaven.fast ? 1.6 : CASE.seconds), 0), 1);
       const mark = CASE.t + '/' + api.version; if (mark === CASE.drawn) return false; CASE.drawn = mark;
       const t = CASE.t, down = CASE.down = CASE.sink * (0.03 * smooth(0, 0.09, t) + 0.97 * smooth(0.2, 1, t)), used = {}; CASE.on.makeRotationY(s.m.turn).scale(v.setScalar(METER * s.m.wide)).setPosition(s.m.x, s.m.y, s.m.z);
       for (const [name, shape, x, y, z] of CASING.pieces) {
@@ -3210,7 +3211,7 @@ async function start(saved) {
       const books = api.stones.filter(s => s.shape === 'book'); let moving = encase(dt, still);
       books.forEach((s, k) => {
         const key = s.id + '/' + s.item, state = opened.get(key) ?? opened.set(key, { t: 0, wants: false, drawn: '' }).get(key); s.rest ??= s.place.clone();
-        const off = told.set(s.m.x, s.m.y, s.m.z).distanceTo(eye); state.wants = off < (state.wants ? BOOK.far : BOOK.near) * s.m.wide && (s.id !== 'book' || CASE.day && CASE.t > 0.92);
+        const off = told.set(s.m.x, s.m.y, s.m.z).distanceTo(eye); state.wants = off < (state.wants ? BOOK.far : BOOK.near) * s.m.wide && (s.id !== 'book' || CASE.awake && CASE.t > 0.92);
         const goal = state.wants ? 1 : 0; if (state.t !== goal) state.t = still ? goal : Math.min(Math.max(state.t + Math.sign(goal - state.t) * dt / BOOK.seconds, 0), 1);
         const mark = state.t + '/' + k + '/' + api.version; if (mark === state.drawn) return;
         state.drawn = mark; moving = true;
@@ -5447,6 +5448,17 @@ function islandPhysics(rate) {
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'x' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; bumps.turn(); });
   $('lock').onclick = () => { if (walking) say('Lock view works while flying.'); else lockOn(); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'l' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; lockOn(); });
+  $('casing').onclick = () => { // from afar, first to the lectern
+    const s = builds.stones.find(s => s.id === 'book'), c = builds.casing; if (!s) return;
+    const m = s.m, p = camera.position, far = Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) > 30 && !headset.on;
+    if (far) {
+      onFoot(false); freed(); takeOff(); speed.set(0, 0, 0);
+      const x = 4, z = 10.5, cos = Math.cos(m.turn), sin = Math.sin(m.turn); p.set(m.x + x * cos + z * sin, m.y + 5.5, m.z - x * sin + z * cos);
+      const dx = m.x - p.x, dz = m.z - p.z; facing.set(0, Math.atan2(-dx, -dz), 0); gimbal.spin = 0; gimbal.toPitch = gimbal.pitch = Math.atan2(m.y + 0.6 - p.y, Math.hypot(dx, dz)); gimbal.busy = true;
+    }
+    const open = !(c.asked ?? c.day); $('casing').setAttribute('aria-pressed', String(open)); setTimeout(() => { c.asked = open; draw(); }, far ? 1500 : 0); draw();
+  };
+  setInterval(() => { if ($('controls').open && builds.casing.asked == null) $('casing').setAttribute('aria-pressed', String(Boolean(builds.casing.day))); }, 500);
   $('walk').onclick = () => { onFoot(!walking); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'f' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; onFoot(!walking); });
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'c' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input') || $('capture').hidden) return; captureNow(); });

@@ -8,7 +8,7 @@
     function show() { for (const s of LIST) { s.slide.value = s.set; s.says.textContent = s.set + '%'; s.key.setAttribute('aria-pressed', String(!s.off)); s.one.setAttribute('aria-pressed', String(alone === s)); s.row.classList.toggle('quiet', !gain(s)); } }
     function keep() {
       const row = Object.fromEntries(LIST.map(s => [s.id, s.off ? 0 : s.set])); try { localStorage.setItem('balance', JSON.stringify(LIST.map(s => [s.id, s.set, s.off]))); } catch { /* only for this visit */ }
-      clearTimeout(saving); saving = setTimeout(async () => { try { if (log.db) await log.db.doc('laser/mix').set({ percent: row, volume: +$('loud').value, time: new Date().toISOString() }); } catch { /* not its owner: it stays in this browser */ } }, 1200);
+      clearTimeout(saving); saving = setTimeout(async () => { try { if (log.db) await log.db.doc('laser/mix').set({ percent: row, volume: +$('loud').value, runs: { how: sound.how, gaps: sound.gaps ?? 0, load: +(sound.load?.load ?? 0).toFixed(3), rate: sound.ctx?.sampleRate ?? 0 }, time: new Date().toISOString() }); } catch { /* not its owner: it stays in this browser */ } }, 1200);
     }
     const moved = () => { apply(); show(); keep(); };
     for (const s of LIST) {
@@ -38,5 +38,6 @@
     box.addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }); box.addEventListener('pointerup', e => { if (e.target.type === 'range') e.target.blur(); }); // so the keys go on steering
     box.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
     try { for (const [id, set, off] of JSON.parse(localStorage.getItem('balance') ?? '[]')) { const s = LIST.find(s => s.id === id); if (s && set >= 0 && set <= 200) { s.set = +set; s.off = !!off; } } } catch { /* as it was made */ }
+    setTimeout(function look() { if (sound.ready && log.db) keep(); else setTimeout(look, 30000); }, 60000); // once a visit: how the sound is running here, whether or not a slider moved
     apply(); show(); return { open, list: LIST };
   })();

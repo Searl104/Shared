@@ -42,10 +42,10 @@ function islandPhysics(rate) {
       else for (let i = 0; i < n; i++) { const x = noise[i] * b0, y = x + s1; s1 = s2 - a1 * y; s2 = -x - a2 * y; g += up; out[i] += y * g; }
       was = level;
     };
-    tune(f); return { tune, add(noise, angle, level, n) { const t = ((angle / TAU * WAYS) % WAYS + WAYS) % WAYS, a = floor(t) % WAYS; heat[who * ROW + a] += level * level * n / rate; pour(noise, ways[a], level, n, ways[(a + 1) % WAYS], t - floor(t)); },
+    tune(f); return { tune, put: (noise, out, level, n) => pour(noise, out, level, n), add(noise, angle, level, n) { const t = ((angle / TAU * WAYS) % WAYS + WAYS) % WAYS, a = floor(t) % WAYS; heat[who * ROW + a] += level * level * n / rate; pour(noise, ways[a], level, n, ways[(a + 1) % WAYS], t - floor(t)); },
       into(noise, out, level, n) { heat[who * ROW + WAYS] += level * level * n / rate; pour(noise, out, level, n); } }; // straight into one ear
   }
-  const SHEETS = 18, hiss = Array.from({ length: SHEETS }, () => new Float32Array(BLOCK)), atEar = [new Float32Array(BLOCK), new Float32Array(BLOCK)], spare = new Float32Array(BLOCK);
+  const spare = new Float32Array(BLOCK), atEar = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
   const stir = b => { let s = seed; for (let i = 0; i < b.length; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; b[i] = s / 2147483648; } seed = s; };
   function wander(slow) { let v = 0, to = 0; return dt => { to += -to * dt / slow + bell() * sqrt(2 * dt / slow); v += (to - v) * min(dt * 3 / slow, 1); return v; }; } // drifts about nought, by about one
 
@@ -61,26 +61,39 @@ function islandPhysics(rate) {
     }
   }
 
+  /* ---- the bed: everything wide ----
+     Surf along a shore, rain on a hillside and wind in a meadow have no edges, so they are not voices. Each only says how much power it gives to each octave, and round which way, over a soft spread.
+     Eighteen overlapping stretches of the horizon, each with its own noise, carry the sum. Nothing here begins, ends or changes hands, so there is no seam to hear. */
+  const NOTES = [70, 140, 280, 560, 1120, 2240, 4480, 9000], BED = 18, bed = Array.from({ length: BED }, (_, k) => ({ at: k / BED * TAU, noise: new Float32Array(BLOCK), bands: NOTES.map(f => band(f, 1.1)), now: new Float64Array(8), goal: new Float64Array(8) })), part = new Float64Array(BED);
+  function spread(at, wide, power, scale = 1) { // power: how much in each octave; wide: how far it reaches to either side, in radians
+    if (!asks) return;     let sum = 0, all = 0; for (let k = 0; k < BED; k++) { let d = at - bed[k].at; d -= Math.round(d / TAU) * TAU; sum += part[k] = exp(-d * d / (2 * wide * wide)); } for (let j = 0; j < 8; j++) all += power[j];
+    for (let k = 0; k < BED; k++) { const u = part[k] / sum * scale; if (u < 1e-9) continue; for (let j = 0; j < 8; j++) bed[k].goal[j] += power[j] * u; if (watching) for (let w = -2; w <= 2; w++) heat[who * ROW + (k * 5 + w + WAYS) % WAYS] += all * u * now * EVERY / 5; }
+  }
+  const EVERY = 6; let now = 0, beat = 0, asks = true; // the bed is asked again every sixth block, about sixty times a second, and glides between
+  const octaves = new Float64Array(8);
+  const hump = (f, wide, power) => { let sum = 0; for (let j = 0; j < 8; j++) { const d = Math.log2(NOTES[j] / f) / wide; sum += octaves[j] = exp(-d * d); } for (let j = 0; j < 8; j++) octaves[j] *= power / sum; return octaves; };
+  function pourBed(n, dt) { const u = min(dt / 0.03, 1); bed.forEach((b, k) => { stir(b.noise); for (let j = 0; j < 8; j++) { b.now[j] += (b.goal[j] - b.now[j]) * u; b.bands[j].put(b.noise, ways[k * WAYS / BED], sqrt(b.now[j]), n); } }); }
+
   /* ---- surf ----
      A wave falls over and drives air under. Large bubbles sound low and leave the water at once; small ones hang in the foam and hiss on. So a breaker booms, roars, then fizzes,
      and nobody has to draw that curve. As the water draws back it drags the pebbles with it. */
-  const SPLAY = [0, 0.2, -0.3, 0.45, -0.6, 0.75, -0.85, 0.3], NOTES = [70, 140, 280, 560, 1120, 2240, 4480, 9000], SHARE = [-9, -6, -3, 0, -2, -5, -8, -12].map(d => 10 ** (d / 20)), STAY = [0.22, 0.3, 0.45, 0.7, 1.0, 1.5, 2.1, 2.6]; // the spectrum of a gentle breaker; seconds that each size stays under
-  const swell = wander(38), shores = Array.from({ length: 5 }, (_, k) => voice({ hold: 1, leap: null, p: k * 0.2, big: 0.7, soon: 0.7, foam: new Float64Array(8), bands: NOTES.map(f => band(f, 1.1)), shingle: band(4200, 0.7), hush: new Float32Array(BLOCK), at: 0, owed: 0 }));
+  const SHARE = [-9, -6, -3, 0, -2, -5, -8, -12].map(d => 10 ** (d / 20)), STAY = [0.22, 0.3, 0.45, 0.7, 1.0, 1.5, 2.1, 2.6]; // the spectrum of a gentle breaker; seconds that each size stays under
+  const swell = wander(38), shores = Array.from({ length: 5 }, (_, k) => voice({ hold: 1, leap: null, p: k * 0.2, big: 0.7, soon: 0.7, foam: new Float64Array(8), gives: new Float64Array(8) }));
   function surf(n, dt) {
     const set = swell(dt), all = here.shore.length ? mix.surf : 0;
     who = 0; follow(shores, here.shore, dt, 0.5);
     shores.forEach(s => {
-      const h = s.is; if (!h) return; stir(s.hush);
+      const h = s.is; if (!h) return;
       if (s.leap !== null) { s.hold = max(s.hold - dt / 0.2, 0); if (!s.hold) { s.p = s.leap; s.leap = null; } } else s.hold = min(s.hold + dt / 0.4, 1); // another stretch of shore, in another part of its wave: hush, then take it up
       s.p += dt / h.lasts; if (s.p >= 1) { s.p -= 1; s.big = s.soon; s.soon = clamp(0.72 + 0.2 * set + 0.24 * bell(), 0.28, 1.35); } // seas come in sets, no two waves alike
-      const p = s.p, off = s.far, near = all * s.gate * s.hold * h.share / (1 + off / 3) ** 0.6, big = s.big ** 1.6, wide = 0.7 * Math.atan(4 / (off + 0.5)), about = () => wayOf(s.at + wide * (chance() + chance() - 1) * 1.5); // a near wave is broad, a far one a point
+      const p = s.p, off = s.far, near = all * s.gate * s.hold * h.share / (1 + off / 3) ** 0.6, big = s.big ** 1.6, wide = 0.22 + 0.6 * Math.atan(4 / (off + 0.5)), about = () => wayOf(s.at + wide * (chance() + chance() - 1) * 1.5); // a near wave is broad, a far one a point
       // How fast air goes under: the fall itself, then the torn front running up the beach.
       const fall = soft(0, 0.035, p) * (1 - soft(0.05, 0.16, p)), front = soft(0.06, 0.14, p) * (1 - soft(0.24, 0.46, p)) * 0.42, drain = soft(0.46, 0.62, p) * (1 - soft(0.78, 0.99, p)), roll = soft(0.86, 1, p) * 0.10;
       for (let j = 0; j < 8; j++) {
         const enter = (fall * (j < 3 ? 1.5 : 1) + front * (j < 2 ? 0.25 : 1) + roll * (j < 4 ? 1 : 0.2)) * big; s.foam[j] += (enter * 1.5 / STAY[j] ** 0.4 - s.foam[j] / STAY[j]) * dt * 2.2;
-        s.bands[j].add(s.hush, s.at + wide * SPLAY[j], 0.060 * near * SHARE[j] * sqrt(max(s.foam[j], 0)) * thin(NOTES[j], off * 1.6), n);
+        s.gives[j] = (0.060 * near * SHARE[j] * thin(NOTES[j], off * 1.6)) ** 2 * max(s.foam[j], 0);
       }
-      const quick = drain * (0.5 + 0.7 * s.soon), stones = 0.022 * near * quick ** 1.5 * thin(4200, off * 1.6); s.shingle.add(s.hush, s.at, stones, n);
+      const quick = drain * (0.5 + 0.7 * s.soon), stones = 0.022 * near * quick ** 1.5 * thin(4200, off * 1.6); s.gives[5] += stones * stones * 0.3; s.gives[6] += stones * stones * 0.5; s.gives[7] += stones * stones * 0.2; spread(s.at, wide, s.gives);
       if (off > 45) return;
       // Close by, bubbles and pebbles are heard one at a time.
       const lone = clamp(1.3 - off / 40, 0, 1) * all;
@@ -89,14 +102,15 @@ function islandPhysics(rate) {
       for (let m = some(dt * lone * h.share * 900 * quick ** 3); m > 0; m--) pebble(about(), 0.009 * exp(0.45 * bell()), 0.010 * near * quick * chance() ** 2);
     });
     // Rocks out in the water: a slap, then the sea gulping in the hollows of the stone.
-    follow(lapping, here.rocks, dt, 0.1); lapping.forEach(s => { if (!s.is) return; s.p += dt / s.lasts; if (s.p > 1) { s.p = 0; s.lasts = 3.4 + 4 * chance(); s.big = 0.3 + 0.7 * chance(); } const slap = exp(-s.p * s.lasts * 5) * s.big, gulp = soft(0.08, 0.2, s.p) * (1 - soft(0.3, 0.7, s.p)) * s.big, near = mix.surf * s.gate / max(s.far, 2), way = wayOf(s.at); stir(spare); s.band.add(spare, s.at, 0.05 * near * slap, n);
+    follow(lapping, here.rocks, dt, 0.1); lapping.forEach(s => { if (!s.is) return; s.p += dt / s.lasts; if (s.p > 1) { s.p = 0; s.lasts = 3.4 + 4 * chance(); s.big = 0.3 + 0.7 * chance(); } const slap = exp(-s.p * s.lasts * 5) * s.big, gulp = soft(0.08, 0.2, s.p) * (1 - soft(0.3, 0.7, s.p)) * s.big, near = mix.surf * s.gate * s.is.edge / max(s.far, 2), way = wayOf(s.at); stir(spare); s.band.add(spare, s.at, 0.05 * near * slap, n);
       for (let m = some(dt * (slap * 260 + gulp * 26) * clamp(1.5 - s.far / 30, 0, 1)); m > 0; m--) bubble(way, m & 1 ? 0.0008 + 0.0015 * chance() : 0.002 + 0.007 * chance() ** 2, 0.016 * near * (0.3 + chance())); });
   }
   const lapping = Array.from({ length: 3 }, (_, k) => voice({ p: k / 3, lasts: 4 + k, big: 0.5, band: band(480, 0.8) }));
 
   /* ---- rain ----
      Drops of every size, fast ones large. The page says what lies under ninety spots, one to each way, around us. The near ones land one by one, the rest are the even hush behind. */
-  const SURE = { stone: 0, leaves: 1, sand: 2, water: 3 }, sheets = Array.from({ length: SHEETS }, () => [band(620, 0.7), band(2500, 0.6), band(6500, 0.7)]), curtains = Array.from({ length: SHEETS }, (_, k) => wander(6 + k % 4 * 2.3)), HUSH = [[0.35, 1, 0.55], [0.9, 0.42, 0.10], [0.55, 0.16, 0.04], [0.16, 0.55, 1]], shower = wander(27), falls = Array.from({ length: SHEETS }, () => new Float64Array(6)); let sum = 0; // three as they are, three as they should be
+  const SURE = { stone: 0, leaves: 1, sand: 2, water: 3 }, curtains = Array.from({ length: BED }, (_, k) => wander(6 + k % 4 * 2.3)),
+    HUSH = [[0, 0, 0.06, 0.25, 0.55, 0.95, 0.85, 0.45], [0, 0.05, 0.30, 0.80, 0.75, 0.42, 0.20, 0.08], [0, 0.05, 0.30, 0.50, 0.35, 0.16, 0.07, 0.03], [0, 0, 0.03, 0.10, 0.22, 0.50, 0.90, 0.80]].map(h => h.map(v => v * v)), shower = wander(27), heard = Array.from({ length: 90 }, () => new Float64Array(4)), sways = new Float64Array(BED); let sum = 0; // three as they are, three as they should be
   function drop(kind, way, far, D, loud = 1, late = 0) { // D millimetres across
     const U = 9.65 - 10.3 * exp(-0.6 * D), T = D / 1000 / U, hit = loud * D * U * U * U * 1.0e-6 / max(far, 0.7), v = 0.5 + chance();
     if (kind === 0) { const f = 0.95 / T * (0.8 + 0.4 * chance()); ring(way, f, f * 3.4, hit * 2.2 * v, late); if (chance() < 0.4) bubble(way, 0.00035 + 0.0007 * chance() ** 1.5, hit * 0.5, late + T); } // wet stone: a tick, and often a bubble in the film of water on it
@@ -105,9 +119,8 @@ function islandPhysics(rate) {
     else { ring(way, 1.1 / T, 5 / T, hit * 0.6, late); if (D < 1.15 ? D > 0.8 : chance() < 0.55) bubble(way, D < 1.15 ? 0.00021 + 0.00004 * chance() : 0.0004 + 0.0016 * chance() ** 1.6, hit * (D < 1.15 ? 3 : 1.5), late + 0.012); } // water closes over it and keeps some air
   }
   function rain(n, dt) {
-    const wet = 1.35 * here.wet * mix.rain * (1 + 0.16 * clamp(shower(dt), -2, 2) + 0.35 * (gust - 0.5)); for (const f of falls) f[3] = f[4] = f[5] = 0; sum = 0; who = 1;
-    for (const s of here.spots) { const h = HUSH[s.kind], f = falls[s.way * SHEETS / WAYS | 0]; for (let b = 0; b < 3; b++) f[b + 3] += s.loud * s.loud * h[b] * h[b]; sum += s.loud; }
-    for (let k = 0; k < SHEETS; k++) { stir(hiss[k]); const f = falls[k], sway = 1 + 0.22 * clamp(curtains[k](dt), -2, 2); for (let b = 0; b < 3; b++) { f[b] += (f[b + 3] - f[b]) * min(dt / 0.25, 1); sheets[k][b].add(hiss[k], (k + 0.4) / SHEETS * TAU, 0.0026 * wet * sway * sqrt(f[b]), n); } }
+    const wet = 1.35 * here.wet * mix.rain * (1 + 0.16 * clamp(shower(dt), -2, 2) + 0.35 * (gust - 0.5)); who = 1; if (asks) { sum = 0; for (let k = 0; k < BED; k++) sways[k] = (1 + 0.16 * clamp(curtains[k](dt * EVERY), -2, 2)) ** 2;
+    here.spots.forEach((s, i) => { const h = heard[i]; sum += s.loud; for (let k = 0; k < 4; k++) { h[k] += ((k === s.kind ? s.loud * s.loud : 0) - h[k]) * min(dt * EVERY / 0.6, 1); if (h[k] > 1e-5) spread(s.way / WAYS * TAU, 0.24, HUSH[k], h[k] * (0.0018 * wet) ** 2 * sways[s.way * BED / WAYS | 0]); } }); } // ground changes under a spot over half a second
     for (let m = some(dt * 4200 * wet * min(sum, 10.7) / 10.7); m > 0 && here.spots.length; m--) {
       const s = here.spots[chance() * here.spots.length | 0]; if (chance() > s.loud * 2.7) continue; const D = 0.9 - log(chance() + 1e-4) / 1.9; if (D < 5.5) drop(s.kind, s.way, sqrt(s.r * s.r + s.high * s.high) * 0.8, D, 2);
     }
@@ -115,23 +128,25 @@ function islandPhysics(rate) {
 
   /* ---- wind ----
      Air sheds whirls from whatever stands in it, a note of 0.2 × speed ÷ width: a grass blade whistles faintly, a twig lower. A thousand of them, each its own width, is the sigh of a field.
-     Loudness goes with the cube of the speed, which is why wind breathes so deeply. */
-  const eddy = wander(1.7), slow = wander(17), quick = wander(0.35), FROM = -2.02, ear = [0, 1].map(() => [band(95, 0.6), band(260, 0.6), band(330, 0.5), band(1400, 0.5)]);
-  const fields = Array.from({ length: 12 }, () => voice({ low: band(300, 1.3), high: band(900, 1.1), many: 0 })), cracks = Array.from({ length: 3 }, () => voice({ one: band(150, 26), three: band(450, 20), open: 0 })); let gust = 0.5, U = 3;
+     It is a steady sea wind. Everything it touches takes its loudness and its note from the one speed, so they swell and ease together. */
+  const eddy = wander(1.3), slow = wander(23), local = Array.from({ length: 12 }, () => wander(3.5)), FROM = -2.02, ear = [0, 1].map(() => [band(95, 0.6), band(260, 0.6), band(330, 0.5), band(1400, 0.5)]);
+  const fields = Array.from({ length: 12 }, () => voice({ many: 0 })), cracks = Array.from({ length: 4 }, () => voice({ breath: band(150, 7), waver: wander(0.6), turn: 0, was: 0, open: 0 })); let gust = 0.5, U = 3;
   function wind(n, dt) {
     gust += (here.wind - gust) * min(dt * 3, 1); const lift = clamp(log(max(here.high, 0.3) / 0.03) / log(1.7 / 0.03), 0.6, 1.5); // wind is slower near the ground
-    U = max(3.6 * lift * (0.55 + 0.75 * gust + 0.13 * eddy(dt) + 0.17 * slow(dt) + 0.05 * quick(dt)), 0.4) * (1 - 0.45 * here.under);
+    U = max(3.7 * lift * (1 + 0.16 * (gust - 0.5) + 0.05 * clamp(slow(dt), -2, 2) + 0.03 * clamp(eddy(dt), -2, 2)), 0.4) * (1 - 0.45 * here.under);
     who = 2; const W = mix.wind, k = U / 5, V = here.air / 10; // Round our own ears, each its own turmoil, the ear to windward the louder. Flying or falling, we make more.
     ear.forEach((e, i) => { stir(spare); atEar[i].fill(0); const lean = 1 + 0.35 * sin(FROM - yaw) * (i ? 1 : -1); e[0].tune(60 + 14 * U); e[1].tune(150 + 45 * U); e[2].tune(170 + 22 * here.air); e[3].tune(500 + 75 * here.air);
       e[0].into(spare, atEar[i], 0.0125 * W * lean * k ** 2, n); e[1].into(spare, atEar[i], 0.006 * W * lean * k ** 2.6, n); e[2].into(spare, atEar[i], 0.006 * W * min(V * V, 4), n); e[3].into(spare, atEar[i], 0.0022 * W * min(V * V * V, 5), n); });
-    who = 3; follow(fields, here.plants, dt, 0.25); const stirred = quick(0);
-    fields.forEach(f => { const p = f.is; if (!p) return; const u = U * 0.8, loud = mix.plants * f.gate * (f.many += (p.many - f.many) * min(dt / 0.25, 1)) * (u / 4) ** 2.4, a = wayOf(f.at); stir(spare);
-      f.low.tune(clamp(0.2 * u / p.stem, 90, 2500)); f.high.tune(clamp(0.2 * u / p.leaf, 200, 7000)); f.low.add(spare, f.at + 0.1, 0.026 * loud, n); f.high.add(spare, f.at - 0.1, 0.017 * loud, n);
+    who = 3; follow(fields, here.plants, dt, 0.25); if (asks) { hump(0.2 * U / 0.0017, 1.1, 1); for (const s of here.spots) if (s.kind === 1) spread(s.way / WAYS * TAU, 0.3, octaves, (0.0042 * mix.plants * s.loud * (U / 4) ** 2.2) ** 2); } // the turf itself, all round
+    fields.forEach((f, i) => { const p = f.is; if (!p) return; const u = U * 0.8 * (1 + 0.05 * clamp(local[i](dt), -2, 2)), loud = mix.plants * f.gate * (f.many += (p.many - f.many) * min(dt / 0.25, 1)) * (u / 4) ** 2.2, a = wayOf(f.at);
+      spread(f.at, 0.3, hump(clamp(0.2 * u / p.stem, 90, 2500), 0.8, (0.028 * loud) ** 2)); spread(f.at, 0.3, hump(clamp(0.2 * u / p.leaf, 200, 7000), 0.9, (0.018 * loud) ** 2));
       // Blades touch. Reeds are dry canes, and knock.
-      for (let m = some(dt * 240 * loud * (0.4 + max(stirred, 0))); m > 0; m--) { const g = 1800 + 5200 * chance(); ring(wayOf(f.at + 0.3 * (chance() - 0.5)), g, g * 1.6, 0.009 * mix.plants * min(p.many, 1) * chance() ** 2); }
+      for (let m = some(dt * 160 * loud); m > 0; m--) { const g = 1800 + 5200 * chance(); ring(wayOf(f.at + 0.3 * (chance() - 0.5)), g, g * 1.6, 0.009 * mix.plants * min(p.many, 1) * chance() ** 2); }
       if (p.reeds && chance() < dt * 5 * loud * p.reeds) { const g = 420 + 900 * chance(); ring(a, g, g * 0.28, 0.02 * mix.plants * min(p.many, 1) * chance()); ring(a, g * 2.7, g * 0.9, 0.01 * mix.plants * min(p.many, 1) * chance()); } });
-    // Cracks between the columns are stopped pipes. Each speaks only while the wind across it sheds at the note its own depth gives.
-    who = 4; follow(cracks, here.gaps, dt, 0.1); cracks.forEach(c => { const g = c.is; if (!g) return; const f = AIR / 4 / (g.deep + 0.02), shed = 0.42 * U / g.wide, fit = exp(-((log(shed / f) / 0.35) ** 2)), fit3 = exp(-((log(shed / f / 3) / 0.3) ** 2)); c.open += (fit - c.open) * min(dt * 2.5, 1); const near = mix.gaps * c.gate / max(c.far, 2.5) * k ** 2; stir(spare); c.one.tune(f); c.three.tune(f * 3.03); c.one.add(spare, c.at, 0.20 * near * c.open, n); c.three.add(spare, c.at, 0.09 * near * fit3, n); });
+    // Cracks between the columns are stopped pipes. Wind across the mouth feeds one note, set by the depth, and holds it as long as it blows: louder with the wind, and pulled a hair sharp.
+    who = 4; follow(cracks, here.gaps, dt, 0.1); cracks.forEach((c, i) => { const g = c.is; if (!g) return; const f = AIR / 4 / (g.deep + 0.02), shed = 0.42 * U / g.wide, fit = exp(-((log(shed / f) / 1.1) ** 2)); c.open += (fit - c.open) * min(dt * 2, 1);
+      const loud = mix.gaps * c.gate * g.edge / max(c.far, 2.5) * k ** 2 * c.open, note = f * (1 + 0.03 * (U / 3.7 - 1) + 0.004 * c.waver(dt)); stir(spare); c.breath.tune(f); c.breath.add(spare, c.at, 0.16 * loud, n); const out = ways[wayOf(c.at)], w = TAU * note / rate, up = (loud - c.was) / n;
+      for (let q = 0; q < n; q++) { c.turn += w; c.was += up; out[q] += c.was * (0.13 * sin(c.turn) + 0.030 * sin(3.02 * c.turn)); } if (c.turn > 1e4 * TAU) c.turn -= 1e4 * TAU; heat[who * ROW + wayOf(c.at)] += loud * loud * 0.009 * dt; });
   }
 
   /* ---- stone on stone ----
@@ -156,12 +171,15 @@ function islandPhysics(rate) {
       const D = 4.4 + 1.4 * chance(), U = sqrt(19.6 * what.fell), late = what.late ?? 0, loud = mix.drips * D * U * U * U * 1.3e-5 / max(far, 1.2), f = 700 + 500 * chance(); ring(way, f, f * 2.6, loud * 1.3, late);
       if (kind === 0 && what.pool > 0.45) { const r = 0.0011 + 0.0016 * what.pool * chance(); bubble(way, r, loud * 0.9, late + 0.02 + 0.01 * chance()); } for (let k = 0; k < 4; k++) drop(kind, way, far, 1 + chance(), 4 * mix.drips, late + 0.03 + 0.07 * chance()); // the crown it throws up comes down again
     } else if (of === 'step') {
-      const g = mix.feet * hard, foot = here.yaw + (what.left ? -0.3 : 0.3), under = () => wayOf(foot + 0.7 * bell()), dull = [92, 74, 66, 80][kind]; for (const side of [-1.5, 0, 1.5]) ring(wayOf(here.yaw + side), dull * (0.9 + 0.2 * chance()), dull * (kind ? 3.4 : 2.6), 0.065 * g * (kind === 0 ? 1 : 0.75)); // the weight of us, through a soft sole
-      const grain = (many, over, f, wide, loud, damp = 1.5) => { for (let k = some(many * (0.5 + hard)); k > 0; k--) { const q = f * exp(wide * bell()); ring(under(), q, q * damp, 15 * loud * g * chance() ** 2, over * (chance() + chance()) / 2); } };
-      if (kind === 0) { ring(wayOf(foot), 1150 + 300 * chance(), 3600, 0.3 * g, 0.004); grain(30, 0.09, 4600, 0.4, 0.030); for (let k = some(5); k > 0; k--) bubble(under(), 0.0004 + 0.0008 * chance(), 0.03 * g, 0.05 + 0.05 * chance()); } // grit, and the wet between
-      else if (kind === 1) { grain(60, 0.24, 2600, 0.55, 0.013); grain(12, 0.2, 700, 0.4, 0.014, 1.2); } // blades bent and let go
-      else if (kind === 2) grain(130, 0.21, 3300, 0.45, 0.013, 2.4); // grain over grain
-      else { grain(20, 0.12, 900, 0.5, 0.012); for (let k = some(46 * (0.5 + hard)); k > 0; k--) bubble(under(), 0.0007 + 0.005 * chance() ** 2.2, 0.007 * g, 0.03 + 0.32 * chance() * chance()); }
+      /* A foot is a weight set down, rolled and pushed off: the heel's thud, the sole meeting the ground, then the toe, all within `roll` seconds. The faster we go the shorter and heavier it is. */
+      const roll = what.roll ?? 0.45, g = mix.feet * hard * (0.85 + 0.3 * chance()), foot = here.yaw + (what.left ? -0.3 : 0.3), under = () => wayOf(foot + 0.7 * bell()), soft = [1, 0.75, 0.8, 0.7][kind];
+      for (const [f, loud, late] of [[52, 0.10, 0], [88, 0.065, 0.004], [150, 0.026, 0.006], [64, 0.040, roll * 0.55]]) for (const side of [-1.5, 1.5]) { const q = f * (0.92 + 0.16 * chance()); ring(wayOf(here.yaw + side), q, q * 1.9, loud * g * soft, late); }
+      // Grains let go as the weight comes on, and again under the toe.
+      const grain = (many, f, wide, loud, damp = 1.6) => { for (let k = some(many * (0.5 + hard)); k > 0; k--) { const q = f * exp(wide * bell()), toe = chance() < 0.4; ring(under(), q, q * damp, loud * g * chance() ** 2, toe ? roll * (0.55 + 0.35 * chance()) : roll * 0.32 * chance() ** 1.4); } };
+      if (kind === 0) { grain(22, 420, 0.45, 0.10, 2.6); grain(26, 2300, 0.55, 0.12, 2); for (let k = some(4); k > 0; k--) bubble(under(), 0.0006 + 0.0012 * chance(), 0.02 * g, 0.03 + roll * chance()); } // a sole on wet stone, and its grit
+      else if (kind === 1) { grain(70, 1700, 0.6, 0.12); grain(24, 480, 0.4, 0.13, 1.9); } // blades bent down and let go
+      else if (kind === 2) { grain(120, 1900, 0.55, 0.13, 2.4); grain(26, 380, 0.4, 0.12, 2.4); } // sand giving way
+      else { grain(26, 520, 0.5, 0.13, 2); for (let k = some(46 * (0.5 + hard)); k > 0; k--) bubble(under(), 0.0009 + 0.006 * chance() ** 2, 0.007 * g, 0.02 + roll * 0.9 * chance()); }
     }
   }
   function arrange(s) {
@@ -188,7 +206,7 @@ for (const h of s.shore ?? []) { const q = shores.find(q => q.who === h.who); if
     }
     at = at + n & LONG - 1;
     // Under the stone roof the sound comes back off it and the pillars for a moment.
-    under += (here.under - under) * 0.02; const sunk = here.deep > 0 ? 0.045 : 1;
+    under += (here.under - under) * 0.006; const sunk = here.deep > 0 ? 0.045 : 1;
     for (let i = 0; i < n; i++) {
       const v = four.map(f => f.b[f.i]), h = (v[0] + v[1] + v[2] + v[3]) / 2; four.forEach((f, j) => { f.z += ((v[j] - h) * 0.74 - f.z) * 0.42; f.b[f.i] = f.z + room[i] * 0.16; f.i = (f.i + 1) % f.b.length; });
       let l = (dry[0][i] + (v[0] - v[2]) * under * 0.8) * 1.5, r = (dry[1][i] + (v[1] - v[3]) * under * 0.8) * 1.5; if (sunk < 1 || water > 0.001) { water += ((sunk < 1 ? 1 : 0) - water) * 0.0004; lo += (l - lo) * 0.045; ro += (r - ro) * 0.045; l += (lo * 1.4 - l) * water; r += (ro * 1.4 - r) * water; }
@@ -198,6 +216,6 @@ for (const h of s.shore ?? []) { const q = shores.find(q => q.who === h.who); if
   return { hear, mix, here, get live() { return live; }, get lost() { return lost; }, get most() { return cap; }, set most(n) { cap = clamp(n | 0, 60, MOST); }, get speed() { return U; },
     heard() { if (!watching || heatFor < 0.06) return null; const out = heat.map(v => v / heatFor); heat.fill(0); heatFor = 0; return out; }, // power, a row to each source
     run(L, R, n = L.length) {
-    for (let from = 0; from < n; from += BLOCK) { const m = min(BLOCK, n - from), dt = m / rate; for (const w of ways) w.fill(0); for (const k of NAMES) mix[k] += (want[k] - mix[k]) * min(dt / 0.05, 1); heatFor += dt; if (heatFor > 1) { heat.fill(0); heatFor = dt; } wind(m, dt); rain(m, dt); surf(m, dt); stone(m); ringing(m); head(L.subarray(from, from + m), R.subarray(from, from + m), m); }
+    for (let from = 0; from < n; from += BLOCK) { const m = min(BLOCK, n - from), dt = m / rate; for (const w of ways) w.fill(0); for (const k of NAMES) mix[k] += (want[k] - mix[k]) * min(dt / 0.05, 1); heatFor += dt; now = dt; asks = beat++ % EVERY === 0; if (asks) for (const b of bed) b.goal.fill(0); if (heatFor > 1) { heat.fill(0); heatFor = dt; } wind(m, dt); rain(m, dt); surf(m, dt); pourBed(m, dt); stone(m); ringing(m); head(L.subarray(from, from + m), R.subarray(from, from + m), m); }
   } };
 }

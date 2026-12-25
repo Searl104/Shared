@@ -51,7 +51,7 @@
     const grip = ease(foot.landed ? 9 : 2, dt); speed.x += (wish.x - speed.x) * grip; speed.z += (wish.z - speed.z) * grip; speed.y = 0;
     const quick = Math.hypot(speed.x, speed.z);
     if (!foot.drop && quick > 0.05) { // in the air too: a fall carries us on
-      const x = p.x, z = p.z; footing.go(p, foot.y, speed.x * dt, speed.z * dt); foot.stride += Math.hypot(p.x - x, p.z - z);
+      const x = p.x, z = p.z; footing.go(p, foot.y, speed.x * dt, speed.z * dt); { const v = Math.hypot(p.x - x, p.z - z) / METER / dt; if (v > 0.15) foot.stride += Math.min(1.5 + 0.31 * v, 3.9) * dt; } // counted in steps: two a second at a walk, not quite four at a run, each one longer
       const k = ease(12, dt); speed.x += ((p.x - x) / dt - speed.x) * k; speed.z += ((p.z - z) / dt - speed.z) * k; // what a wall takes, we lose
     }
     if (foot.drop) {
@@ -80,7 +80,7 @@
     }
     for (let k = 0, n = Math.ceil(dt / 0.008), h = dt / n; k < n; k++) { foot.sinking += (-foot.sink * (210 - 145 * foot.heavy) - foot.sinking * (19 - 5 * foot.heavy)) * h; foot.sink += foot.sinking * h; } // knees: a stiff spring for a hop; after a fall they fold right down and push back up slowly
     foot.sink = Math.max(foot.sink, -1.05 * METER);
-    foot.bob += ((calm.matches ? 0 : Math.sin(foot.stride / METER * 4.4) * 0.09 * Math.min(quick / 10, 1)) - foot.bob) * ease(9, dt); // the sway of a step
+    foot.bob += ((calm.matches ? 0 : Math.sin(foot.stride * Math.PI) * 0.06 * Math.min(quick / 10, 1)) - foot.bob) * ease(9, dt); // the sway of a step
     p.y = foot.y + eyes() + (headset.on ? foot.sink * 0.3 : foot.bob + foot.sink); // a headset does its own swaying
   }
 

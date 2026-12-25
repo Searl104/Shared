@@ -36,7 +36,7 @@
             if (this.done > sampleRate * 2) { const load = this.took / this.done * sampleRate / 1000; this.sea.most = this.sea.most * (load > 0.45 ? 0.7 : load < 0.25 ? 1.15 : 1); this.port.postMessage({ load, live: this.sea.live, most: this.sea.most }); this.took = this.done = 0; }
             return true; } });`], { type: 'text/javascript' }));
         await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-        node = new AudioWorkletNode(ctx, 'island', { numberOfInputs: 0, outputChannelCount: [2] }); node.port.onmessage = e => { if (e.data.heat) api.shown?.(e.data.heat); else api.load = e.data; }; tell_ = m => node.port.postMessage(m);
+        node = new AudioWorkletNode(ctx, 'island', { numberOfInputs: 0, outputChannelCount: [2] }); node.port.onmessage = e => { if (e.data.heat) api.shown?.(e.data.heat); else api.load = e.data; }; tell_ = m => node.port.postMessage(m); api.how = 'audio thread';
       } catch (e) { // The page around us may not allow the audio thread. Then the same physics runs in a worker, an eighth of a second ahead, and never holds up the picture.
         // Each slice is booked on the audio clock the moment it is made, so a slow frame can't break it.
         console.info('The sound runs in a worker here.', e?.message); const many = 2048, long = many / ctx.sampleRate; let next = 0, asked = 0, lead = 0.14; node = ctx.createGain();
@@ -47,7 +47,7 @@
           if (next < now) { if (next) { api.gaps = (api.gaps ?? 0) + 1; lead = Math.min(lead * 1.3, 0.9); } next = now + 0.02; } // it ran dry: keep further ahead from now on
           play.buffer = slice; play.connect(node); play.onended = () => { play.disconnect(); fill(); }; play.start(next); next += long; fill();
         };
-        worker.onerror = () => console.warn('No sound here.'); tell_ = m => { worker.postMessage(m); fill(); }; fill();
+        worker.onerror = () => console.warn('No sound here.'); tell_ = m => { worker.postMessage(m); fill(); }; fill(); api.how = 'worker';
       }
       node.connect(out); api.node = node; ready = true; tell_({ mix: api.mix }); tell_({ watch: !!api.shown });
     }
@@ -56,7 +56,7 @@
 
     const under = (x, z) => { const y = island.height(x, z), top = y < -0.3 ? Math.max(footing.floor(x, z, 1e9), 0) : footing.floor(x, z, 1e9); let of = 'water'; if (y > -0.3 || top > 0.3) { const t = island.turf?.(x, z) ?? 1; of = top > y + 0.5 || t < 0.25 ? 'stone' : t < 0.6 ? 'sand' : 'leaves'; } return { of, top }; };
     function look(s) { const { of, top } = under((head[0] + s.x * s.r) * METER, (head[2] + s.z * s.r) * METER); s.of = of; s.high = Math.max(head[1] - top / METER, 0.8); }
-    const closest = (list, n, reach) => { const near = []; for (const m of list) { const x = m.x - head[0], z = m.z - head[2], d = Math.hypot(x, z); if (d < reach) near.push({ m, at: compass(x, z), far: Math.hypot(Math.max(d - 1.2, 0.5), Math.max(head[1] - 4, 0)) }); } return near.sort((a, b) => a.far - b.far).slice(0, n); };
+    const closest = (list, n, reach) => { const near = []; for (const m of list) { const x = m.x - head[0], z = m.z - head[2], d = Math.hypot(x, z); if (d < reach) near.push({ m, at: compass(x, z), far: Math.hypot(Math.max(d - 1.2, 0.5), Math.max(head[1] - 4, 0)) }); } near.sort((a, b) => a.far - b.far); const end = Math.min(near[n]?.far ?? reach, reach); return near.slice(0, n).map(m => ({ ...m, edge: clamp((1 - m.far / end) * 4, 0, 1) })); }; // each has faded to nothing by the time another takes its place
     function greenery() { // the plants in each of twelve ways, near ones counting most, so that passing one moves the sound smoothly
       const x = head[0] * METER, z = head[2] * METER, reach = 14 * METER, ways = Array.from({ length: 12 }, (_, i) => ({ who: 'p' + i, sum: 0, x: 0, z: 0, stem: 0, leaf: 0, reeds: 0 })); eye.set(x, head[1] * METER, z);
       for (const bed of beds.values()) if (bed.box.distanceToPoint(eye) < reach) for (const p of bed.plants) {
@@ -69,13 +69,13 @@
     function listen(dt) {
       for (let n = 0; n < 14; n++) look(spots[turn = (turn + 1) % spots.length]);
       const x = head[0] * METER, y = head[1] * METER, z = head[2] * METER; let cover = 0, roof = null;
-      for (const s of builds.stones) if (s.shape === 'shelter') { const m = s.m, wide = m.size * 0.9, d = Math.hypot(m.x - x, m.z - z), high = m.y + m.tall; if (y > m.y - 2 && y < high) { const u = clamp((wide - d) / (METER * 0.8) + 0.5, 0, 1); if (u > cover) { cover = u; roof = { x: m.x / METER, z: m.z / METER, r: wide / METER }; } } }
+      for (const s of builds.stones) if (s.shape === 'shelter') { const m = s.m, wide = m.size * 0.9, d = Math.hypot(m.x - x, m.z - z), high = m.y + m.tall; if (y > m.y - 2 && y < high) { const u = clamp((wide - d) / (METER * 2.4) + 0.5, 0, 1); if (u > cover) { cover = u; roof = { x: m.x / METER, z: m.z / METER, r: wide / METER }; } } }
       const said = { yaw: facing(), high: Math.max(head[1] - Math.max(island.height(x, z), 0) / METER, 0.3), under: cover, deep: y < -1 ? 1 : 0, air,
         wind: Math.sin(time * Math.PI * 2 / LOOP * 17 + x * 0.11 + z * 0.07) * 0.5 + 0.5, // the gust that is bending the grass here
-        spots: spots.map(s => ({ kind: KIND[s.of], way: s.way, r: s.r, high: s.high, loud: 0.335 * LOUD[KIND[s.of]] * s.r / Math.hypot(s.r, s.high) * (roof && Math.hypot(head[0] + s.x * s.r - roof.x, head[2] + s.z * s.r - roof.z) < roof.r ? 1 - cover : 1) })) };
+        spots: spots.map(s => ({ kind: KIND[s.of], way: s.way, r: s.r, high: s.high, loud: 0.335 * LOUD[KIND[s.of]] * s.r / Math.hypot(s.r, s.high) * (roof ? 1 - cover * clamp((roof.r - Math.hypot(head[0] + s.x * s.r - roof.x, head[2] + s.z * s.r - roof.z)) / 1.2 + 0.5, 0, 1) : 1) })) };
       let best = 0, near = 1e9; edge.forEach((p, k) => { const q = edge[(k + 1) % edge.length], ax = q[0] - p[0], az = q[1] - p[1], u = clamp(((head[0] - p[0]) * ax + (head[2] - p[1]) * az) / (ax * ax + az * az || 1), 0, 1), d = Math.hypot(p[0] + ax * u - head[0], p[1] + az * u - head[2]); if (d < near) { near = d; best = k + u; } }); // the nearest place on the edge, and not only the nearest corner of it
       said.shore = edge.length ? [0, -3, 3, -9, 9].map((k, n) => { const f = (best + k + edge.length) % edge.length, i = Math.floor(f), u = f - i, a = edge[i % edge.length], b = edge[(i + 1) % edge.length], p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], dx = p[0] - head[0], dz = p[1] - head[2]; return { who: 's' + n, at: compass(dx, dz), far: Math.hypot(dx, dz, Math.max(head[1] - 1.6, 0)), p: beat(p) % 1, lasts: LOOP / 16, share: [1, 0.8, 0.8, 0.6, 0.6][n] }; }) : [];
-      said.rocks = closest(rocks, 3, 34).map(({ m, at, far }) => ({ who: m.who, at, far })); said.gaps = closest(nooks, 3, 38).map(({ m, at, far }) => ({ who: m.who, at, far, deep: m.deep, wide: m.wide }));
+      said.rocks = closest(rocks, 3, 34).map(({ m, at, far, edge }) => ({ who: m.who, at, far, edge })); said.gaps = closest(nooks, 4, 38).map(({ m, at, far, edge }) => ({ who: m.who, at, far, edge, deep: m.deep, wide: m.wide }));
       said.columns = builds.stones.filter(s => s.id === 'risers' && s.deep).map(s => { const up = s.up * s.deep / METER, fast = Math.abs(up - (s.wasUp ?? up)) / dt; s.wasUp = up; s.fast = (s.fast ?? 0) + (fast - (s.fast ?? 0)) * 0.25; return { who: s.m.x + ' ' + s.m.z, at: compass(s.m.x - x, s.m.z - z), far: Math.hypot(s.m.x - x, s.m.z - z, s.m.y - y) / METER, fast: s.fast > 5e-4 ? s.fast : 0, tall: clamp(s.deep / METER, 2.5, 8) }; }).filter(c => c.fast && c.far < 80).sort((a, b) => a.far - b.far).slice(0, 2);
       if ((greenAt -= dt) < 0) { greenAt = 0.2; green = greenery(); } said.plants = green;
       return said;
@@ -84,8 +84,8 @@
       for (const d of builds.falls ?? []) { const x = d.x / METER - head[0], z = d.z / METER - head[2], far = Math.hypot(x, z, head[1] - d.floor / METER); if (far > 16) continue; const a = (from / LOOP * d.trips + d.start) % 1, b = (to / LOOP * d.trips + d.start) % 1; if (a <= b ? a < d.lands && b >= d.lands : a < d.lands || b >= d.lands) tell_({ of: 'drip', at: compass(x, z), far, fell: Math.max(d.fell, 0.3), pool: d.pool, on: 'stone' }); }
     }
     function feet() {
-      const now = Math.floor(foot.stride / METER * 4.4 / Math.PI), hit = hard => tell_({ of: 'step', on: walking && foot.y < -0.3 ? 'water' : under(camera.position.x, camera.position.z).of, hard, left: steps & 1 });
-      if (walking) { if (!foot.landed) { aloft = true; sinkFast = Math.max(sinkFast, foot.drop ? 9.8 * foot.drop.t : foot.fall / METER); } else { if (aloft) hit(clamp(sinkFast / 6, 0.35, 1.8)); else if (now !== steps) hit(0.26 + 0.34 * clamp(Math.hypot(speed.x, speed.z) / METER / 7.5, 0, 1)); aloft = false; sinkFast = 0; } } else { aloft = false; sinkFast = 0; }
+      const now = Math.floor(foot.stride), pace = Math.hypot(speed.x, speed.z) / METER, hit = hard => tell_({ roll: clamp(0.62 - 0.075 * pace, 0.16, 0.55), of: 'step', on: walking && foot.y < -0.3 ? 'water' : under(camera.position.x, camera.position.z).of, hard, left: steps & 1 });
+      if (walking) { if (!foot.landed) { aloft = true; sinkFast = Math.max(sinkFast, foot.drop ? 9.8 * foot.drop.t : foot.fall / METER); } else { if (aloft) hit(clamp(sinkFast / 6, 0.35, 1.8)); else if (now !== steps) hit(0.30 + 0.45 * clamp(pace / 7.5, 0, 1)); aloft = false; sinkFast = 0; } } else { aloft = false; sinkFast = 0; }
       steps = now;
     }
     // Every frame, from where the head is; what is around us is told twenty times a second.

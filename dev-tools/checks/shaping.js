@@ -76,7 +76,7 @@ const fs = require('fs'), path = require('path'), { chromium } = require('playwr
   }
   if (part === 'outline') {
     const rows = () => p.evaluate(() => document.getElementById('treebody').innerText.replace(/\s+/g, ' ').slice(0, 700)); console.log(await rows()); await shot('outline');
-    await p.keyboard.press('n'); await wait(400); console.log('palette open:', await p.evaluate(() => [document.getElementById('palette').open, document.getElementById('inspector').open])); await shot('palette'); await p.keyboard.press('n'); await wait(300);
+    await p.keyboard.press('n'); await wait(400); console.log('palette open:', await p.evaluate(() => [!document.getElementById('ed-assets').hidden, document.getElementById('inspector').open])); await shot('palette'); await p.keyboard.press('n'); await wait(300);
     await p.evaluate(() => T.hands.flag([{ id: 'baskets' }], 'hide', true)); await wait(700); console.log('set hidden:', await p.evaluate(() => [T.builds.stones.filter(s => s.id === 'baskets').length, T.builds.hidden.length])); await p.evaluate(() => T.hands.flag([{ id: 'baskets' }], 'hide', false)); await p.evaluate(() => T.hands.rename({ id: 'baskets' }, 'Lost baskets')); await p.evaluate(() => T.hands.file(['baskets'], 'Test folder')); await wait(800); console.log(await rows());
     const find = p.locator('#tree input').first(); await find.fill('shelter'); await wait(700); console.log('search:', await rows()); await find.fill(''); await find.press('Escape'); await wait(500);
     await p.evaluate(() => T.hands.pick({ leads: [{ id: 'baskets', n: 2 }], whole: false })); await wait(700); console.log('lit:', await p.evaluate(() => document.querySelectorAll('#tree .lit').length)); if (pics) await shot('outline-chosen');

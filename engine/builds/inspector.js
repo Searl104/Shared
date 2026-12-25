@@ -1,7 +1,7 @@
   /* The inspector: the numbers of what is chosen, to read, type over or drag, on the left while Shape is open. And the palette, from which new things are added.
      Both only ask `hands` to do things, so every change here can be undone like any other. */
   const inspector = (() => {
-    const panel = $('inspector'), box = $('palette'), wide = matchMedia('(min-width: 760px)');
+    const panel = $('inspector'), box = $('palette'), wide = matchMedia('(min-width: 900px) and (pointer: fine)');
     const FIELDS = { x: ['X', 0.05, 2], y: ['Height', 0.05, 2], z: ['Z', 0.05, 2], turn: ['Turn', 0.5, 1], size: ['Size', 0.01, 3] }; // its name, how much a pixel of dragging is worth, and its decimals
     const KINDS = { column: ['Column', 'A tall column of basalt'], menhir: ['Standing stone', 'A rough stone set upright'], boulder: ['Boulder', 'A rounded loose stone'], slab: ['Slab', 'A long flat stone'], block: ['Block', 'A squared stone'], cap: ['Platform stone', 'A six-sided stone to stand on'], seat: ['Sitting stone', 'A low slice of a column'], basket: ['Basket', 'A woven basket'] };
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -65,9 +65,13 @@
     { const head = el('div', 'head'), shut = el('button', '', 'Close'); shut.onclick = () => palette(false); head.append(el('b', '', 'Add an object'), shut); box.append(head, tiles); }
 
     const leave = d => { if (d.contains(document.activeElement)) document.activeElement.blur(); };
-    function toggle(want = !panel.open) { if (!want) leave(panel); scrub = null; panel.open = Boolean(want && hands.on); show(); }
-    function palette(want = !box.open) { if (!want) leave(box); box.open = Boolean(want && hands.on); }
-    function close() { toggle(false); palette(false); }
+    function toggle(want = !panel.open) { if (!want) leave(panel); scrub = null; panel.open = Boolean(want && hands.on); show(); editor.emit('details', panel.open); }
+    function shutBox() { leave(box); box.open = false; }
+    function palette(want) { // the asset browser, where there is one
+      const assets = editor.panels.get('assets'); if (assets) { shutBox(); assets.set(hands.on && (want ?? !assets.open)); return; }
+      want ??= !box.open; if (!want) leave(box); box.open = Boolean(want && hands.on);
+    }
+    function close() { toggle(false); shutBox(); }
     for (const d of [panel, box]) d.addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }); // so the keys go on steering
     hands.watch(() => { if (hands.on !== was) { was = hands.on; if (was) { if (wide.matches) toggle(true); } else close(); } show(); });
     return { toggle, palette, close };

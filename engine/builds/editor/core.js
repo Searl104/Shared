@@ -25,12 +25,12 @@
     };
 
     /* Commands. Keys are written like 'Ctrl+KeyK' or 'Shift+Digit1', in the order Ctrl, Alt, Shift. Ctrl is also a Mac's ⌘. */
-    const command = c => { commands.set(c.id, { group: 'Other', keys: [], enabled: () => true, ...c, keys: [c.keys ?? []].flat() }); emit('commands'); return c; };
+    const command = c => { commands.set(c.id, { group: 'Other', enabled: () => true, ...c, keys: [c.keys ?? []].flat() }); emit('commands'); return c; };
     const run = id => { const c = commands.get(id); if (!c || !hands.on || !c.enabled()) return false; try { Promise.resolve(c.run()).catch(error => { console.warn(error); hands.say(error.message); }); } catch (error) { console.warn(error); hands.say(error.message); } emit('ran', c); draw(); return true; };
     addEventListener('keydown', e => {
       if (!hands.on || e.target.matches?.('input, textarea, select') || document.querySelector('dialog[open]:not(#controls, #marker, #shaper, #tree, #inspector, #palette, .editor)')) return;
       const pressed = (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + e.code;
-      for (const c of commands.values()) if (c.keys.includes(pressed)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat || c.repeats) run(c.id); return; }
+      for (const c of commands.values()) if (c.keys.includes(pressed) && c.enabled()) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat || c.repeats) run(c.id); return; }
     }, true);
 
     /* Tools: while one is in use, presses on the view go to it before anything can be chosen. */

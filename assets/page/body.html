@@ -58,10 +58,11 @@
       <tr><th scope="row">Shaping: choose, move</th><td>Tap, drag</td><td>Click, drag</td><td>A</td></tr>
       <tr><th scope="row">Shaping: choose several</th><td>Several, then tap</td><td>Shift-click</td><td>Several, then A</td></tr>
       <tr><th scope="row">Shaping: new, copy</th><td>New, Copy</td><td>N, Ctrl D</td><td></td></tr>
+      <tr><th scope="row">Shaping: turn, size, height</th><td>Toolbar</td><td>Q E, − +, Page up, down</td><td>D-pad, X Y</td></tr>
       <tr><th scope="row">Shaping: focus, hide, to ground, snap</th><td>Details</td><td>F, H, End, B</td><td></td></tr>
       <tr><th scope="row">Shaping: undo, redo</th><td>Undo, Redo</td><td>Ctrl Z, Ctrl Y</td><td></td></tr>
-      <tr><th scope="row">Shaping: turn, size</th><td>Toolbar</td><td>Q E, − +</td><td>D-pad</td></tr>
-      <tr><th scope="row">Shaping: height</th><td>Toolbar</td><td>Page up, down</td><td>X Y</td></tr>
+      <tr><th scope="row">Shaping: commands, all keys</th><td>Search</td><td>Ctrl K or /, ?</td><td></td></tr>
+      <tr><th scope="row">Shaping: clear view</th><td></td><td>\</td><td></td></tr>
       <tr><th scope="row">Collisions</th><td>Button above</td><td>X</td><td>–</td></tr>
       <tr><th scope="row">Capture</th><td>Button above</td><td>C</td><td>–</td></tr>
       <tr><th scope="row">Pause</th><td>Button above</td><td>Button above</td><td>Menu</td></tr>
@@ -78,21 +79,21 @@
   <div id="shapetop"><p id="shapesays" role="status"></p><button id="shapeexport" hidden title="Ask Claude to write what you have shaped into the source files">Export</button></div>
   <div id="shapekeys" role="toolbar" aria-label="Actions">
     <button id="shapenew" title="Place something new where the laser points (N)"><b>＋</b><small>New</small></button>
-    <button id="shapemove" aria-pressed="false"><b>✥</b><small>Move</small></button>
-    <button data-do="turn -1" aria-label="Turn left"><b>↺</b><small>Turn</small></button>
-    <button data-do="turn 1" aria-label="Turn right"><b>↻</b><small>Turn</small></button>
-    <button data-do="size -1" aria-label="Smaller"><b>−</b><small>Size</small></button>
-    <button data-do="size 1" aria-label="Larger"><b>+</b><small>Size</small></button>
+    <button id="shapemove" title="Move (M)" aria-pressed="false"><b>✥</b><small>Move</small></button>
+    <button data-do="turn -1" title="Turn left (Q)" aria-label="Turn left"><b>↺</b><small>Turn</small></button>
+    <button data-do="turn 1" title="Turn right (E)" aria-label="Turn right"><b>↻</b><small>Turn</small></button>
+    <button data-do="size -1" title="Smaller (−)" aria-label="Smaller"><b>−</b><small>Size</small></button>
+    <button data-do="size 1" title="Larger (+)" aria-label="Larger"><b>+</b><small>Size</small></button>
     <button id="shapeadd" aria-pressed="false" aria-label="Choose several" title="Choose several. With a mouse, Shift-click does the same"><b>⊕</b><small>Several</small></button>
-    <button data-do="lift -1" aria-label="Lower"><b>↓</b><small>Height</small></button>
-    <button data-do="lift 1" aria-label="Raise"><b>↑</b><small>Height</small></button>
-    <button id="shapeset" aria-pressed="false" aria-label="Whole set"><b>⁂</b><small>Set</small></button>
+    <button data-do="lift -1" title="Lower (Page Down)" aria-label="Lower"><b>↓</b><small>Height</small></button>
+    <button data-do="lift 1" title="Raise (Page Up)" aria-label="Raise"><b>↑</b><small>Height</small></button>
+    <button id="shapeset" title="Whole set" aria-pressed="false" aria-label="Whole set"><b>⁂</b><small>Set</small></button>
     <button id="shapecopy" title="Duplicate (Ctrl+D)"><b>⧉</b><small>Copy</small></button>
-    <button id="shapedelete"><b>✕</b><small>Delete</small></button>
-    <button id="shapeundo"><b>↶</b><small>Undo</small></button>
+    <button id="shapedelete" title="Delete (Del)"><b>✕</b><small>Delete</small></button>
+    <button id="shapeundo" title="Undo (Ctrl+Z)"><b>↶</b><small>Undo</small></button>
     <button id="shaperedo" title="Redo (Ctrl+Y)"><b>↷</b><small>Redo</small></button>
     <button id="shapedetails" title="Exact position, turn and size"><b>≡</b><small>Details</small></button>
-    <button id="shapeshut" class="go"><b>✓</b><small>Done</small></button>
+    <button id="shapeshut" class="go" title="Done (G)"><b>✓</b><small>Done</small></button>
   </div>
 </dialog>
 <dialog id="inspector" aria-label="Details"></dialog>

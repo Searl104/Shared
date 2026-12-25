@@ -1,6 +1,6 @@
 # The level editor (Shape)
 
-Shape is a level editor inside the island. `engine/builds/hands.js` chooses and moves things, `tree.js` is the scene outliner, `inspector.js` the details. Everything else lives in `engine/builds/editor/`, one file for each job, and signs up with `core.js`.
+Shape is a level editor inside the island. `engine/builds/hands.js` chooses and moves things, with its parts in `engine/builds/hands/` (outline, gizmo, changes to recipes, keys, export). `tree.js` is the scene outliner, `inspector.js` the details. Everything else lives in `engine/builds/editor/`, one file for each job, and signs up with `core.js`.
 
 All files are slices of ONE script, joined in the order of `dev-tools/manifest.txt`: no import/export. `THREE, scene, camera, canvas, island, builds, marks, laser, facing, gimbal, clamp, draw, add, material, headset, walking, METER, HALF, $` (`$('id')`) are already in scope. Wrap each file in `const NAME = (() => { … })();`. Names inside a file are free; the outer name must be unique. Call `draw()` after changing anything visible. 5 units are 1 metre (`METER`). Turns are degrees clockwise in the editor.
 
@@ -20,3 +20,5 @@ Rules: every lasting change goes through `hands.edit` or `hands.transform`, so i
 ## Keys already taken
 
 W A S D, arrows, Space, Shift (flying); Q E − + PageUp PageDown (turn, size, height); Tab, Escape, Delete, Enter; G C L X (outside Shape); M, F, H, N, B, End, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Ctrl+D.
+
+The editor's own keys are listed in the page itself: press `?` while Shape is open, or `Ctrl+K` to search every command. A key may be shared if only one of its commands is `enabled` at a time.

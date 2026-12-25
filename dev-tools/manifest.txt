@@ -58,7 +58,12 @@ engine/scene/sky-clock.js
 engine/ui/controls.js
 engine/ui/marking-bar.js
 engine/ui/capture.js
+engine/builds/hands/outline.js
+engine/builds/hands/gizmo.js
 engine/builds/hands.js
+engine/builds/hands/changes.js
+engine/builds/hands/keys.js
+engine/builds/hands/export.js
 engine/builds/tree.js
 engine/builds/inspector.js
 engine/builds/editor/core.js

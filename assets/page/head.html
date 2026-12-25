@@ -106,7 +106,7 @@
   .plantrow { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .plantslide { display: block; width: 100%; height: 40px; margin: 0; accent-color: #6d95ff; touch-action: none; }
   #controls #plantnow { margin: 0 0 8px; font-variant-numeric: tabular-nums; }
-  .tracing :is(#controls, #marker, #shaper, #tree, #inspector, #palette, #balance), body:has(#balance[open]) :is(#controls, #marker, #shaper, #tree, #inspector, #palette) { visibility: hidden; }
+  .tracing :is(#controls, #marker, #shaper, #tree, #inspector, #palette, #balance, .editor), body:has(#balance[open]) :is(#controls, #marker, #shaper, #tree, #inspector, #palette, .editor) { visibility: hidden; }
   #balanceopen { width: 100%; margin-top: 2px; background: #2f3750; }
   #balance { z-index: 3; }
   #balance .top { display: flex; align-items: center; gap: 14px; margin: 10px 0 6px; }
@@ -128,8 +128,8 @@
   /* The marking bar: slim, so the laser stays in view while you fly and tap. */
   #marker { position: fixed; inset: calc(env(safe-area-inset-top) + 60px) auto auto calc(env(safe-area-inset-left) + 12px); z-index: 2; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); margin: 0; padding: 8px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
   .looking :is(.stick, .wheel, .leg) { visibility: hidden; pointer-events: none; } /* the mouse steers the view, so they would only be in its way */
-  /* The tree of objects, on the right while the shaping toolbar is open. */
-  #tree { position: fixed; color: #eef1f8; inset: var(--under, 222px) calc(env(safe-area-inset-right) + 12px) auto auto; z-index: 1; box-sizing: border-box; width: min(300px, calc(100vw - 24px)); max-height: max(calc(100vh - var(--under, 222px) - 200px), 120px); margin: 0; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
+  /* The tree of objects, at the top of the right dock. */
+  #tree { position: static; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: #eef1f8; }
   #tree[open] { display: flex; flex-direction: column; } #tree.small { width: auto; } #tree.small :is(#treebody, .seek, #treenew, #treeall) { display: none; }
   #tree .head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 4px 14px; font-size: 15px; }
   #tree button { min-width: 0; min-height: 0; margin: 0; background: none; color: inherit; border-radius: 8px; font-size: 13px; text-align: left; } #tree .head button { min-height: 34px; padding: 0 10px; color: #c3cbdd; }
@@ -146,10 +146,9 @@
   @media (hover: hover) and (pointer: fine) { #tree input { font-size: 13px; } #tree .sign:not([aria-pressed="true"]) { opacity: 0; } #tree .row:hover .sign, #tree .sign:focus-visible { opacity: 1; } }
   @media (hover: hover) { #tree .row:not(.lit):hover { background: #2f3750; } }
   @media (pointer: coarse) { #tree :is(.twist, .name, .sign) { height: 40px; line-height: 40px; } #tree .twist { width: 32px; } #tree .sign { width: 34px; } }
-  @media (min-width: 760px) { #tree { max-height: calc(100vh - var(--under, 118px) - 12px); } }
-  /* The details of what is chosen, on the left, and the palette of new things under the toolbar. */
-  :is(#inspector, #palette) { position: fixed; z-index: 1; box-sizing: border-box; margin: 0; padding: 10px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; font-size: 13px; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
-  #inspector { inset: var(--under, 222px) auto auto calc(env(safe-area-inset-left) + 12px); width: 236px; max-height: calc(100vh - var(--under, 222px) - 12px); overflow: auto; overscroll-behavior: contain; }
+  /* The details of what is chosen, under the tree, and the palette of new things under the toolbar. */
+  #palette { position: fixed; z-index: 3; box-sizing: border-box; margin: 0; padding: 10px; border: 0; border-radius: 12px; color: #eef1f8; font-size: 13px; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
+  #inspector { position: static; box-sizing: border-box; width: 100%; max-width: none; max-height: none; margin: 0; padding: 10px; border: 0; background: none; color: #eef1f8; font-size: 13px; }
   #inspector [hidden] { display: none; } #inspector p { margin: 0 2px 8px; color: #aab3c8; line-height: 1.35; }
   #inspector input { box-sizing: border-box; width: 100%; min-width: 0; height: 30px; margin: 0; padding: 0 8px; border: 1px solid #38415c; border-radius: 8px; background: #181d2c; color: inherit; font: inherit; -webkit-user-select: text; user-select: text; appearance: textfield; -moz-appearance: textfield; } #inspector input:disabled { opacity: .5; }
   #inspector input::-webkit-inner-spin-button { display: none; }
@@ -161,18 +160,16 @@
   #palette { z-index: 3; inset: var(--under, 222px) 0 auto 0; margin: 0 auto; width: min(420px, calc(100vw - 24px)); background: rgba(20, 24, 36, .96); }
   #palette .head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px 4px; font-size: 15px; } #palette .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; } #palette .tiles button { min-height: 44px; }
   @media (pointer: coarse) { #inspector :is(input, button) { min-height: 38px; } #inspector input { font-size: 16px; } }
-  /* The shaping toolbar: two rows on a phone, one where there is room. */
-  @media (min-width: 1400px) { #tree, #inspector { top: 60px; max-height: calc(100vh - 72px); } }
-  @media (max-width: 759px) { body:has(#inspector[open]) #tree, body:has(#palette[open]) :is(#tree, #inspector) { visibility: hidden; } } /* one at a time where there is little room */
-  #shaper { position: fixed; inset: calc(env(safe-area-inset-top) + 60px) auto auto calc(env(safe-area-inset-left) + 12px); z-index: 2; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); margin: 0; padding: 8px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
-  #shapetop { display: flex; align-items: center; gap: 8px; margin: 0 0 6px 4px; } #shaper #shapeexport { flex: none; min-height: 30px; padding: 0 12px; font-size: 13px; } #shaper #shapeexport[hidden] { display: none; }
-  #shapesays { flex: 1; margin: 0; min-height: 18px; font-size: 13px; line-height: 1.35; color: #c3cbdd; }
-  #shapekeys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-  #shaper button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 46px; padding: 2px 0; border-radius: 10px; background: #2f3750; touch-action: none; -webkit-user-select: none; user-select: none; }
-  #shaper button b { font-size: 18px; line-height: 1.1; font-weight: 500; } #shaper #shapeadd b { font-size: 13px; line-height: 20px; } #shaper button small { font-size: 11px; line-height: 1.2; color: #c3cbdd; }
+  /* The shaping toolbar: a slim bar across the top, one row that scrolls where it does not fit. */
+  #shaper { position: fixed; inset: env(safe-area-inset-top) 0 auto 0; z-index: 2; box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 4px calc(env(safe-area-inset-right) + 6px) 4px calc(env(safe-area-inset-left) + 6px); border: 0; background: rgba(20, 24, 36, .9); color: #eef1f8; font-size: 13px; box-shadow: 0 2px 12px rgba(8, 16, 44, .35); }
+  #edrow { display: flex; align-items: center; gap: 3px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; } #edtools, #shapekeys { display: flex; gap: 3px; flex: none; } #edtools { padding-right: 6px; border-right: 1px solid #38415c; margin-right: 3px; }
+  #shaper #shapeexport { flex: none; min-height: 32px; margin-left: auto; padding: 0 12px; font-size: 13px; }
+  #shapesays { margin: 3px 4px 0; min-height: 17px; font-size: 12px; line-height: 1.4; color: #c3cbdd; } #shaper #shapesays { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #shaper button { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 2px 5px; border-radius: 8px; background: #2f3750; font-size: 13px; touch-action: pan-x; -webkit-user-select: none; user-select: none; } #shaper button[data-do] { touch-action: none; }
+  #shaper button b { font-size: 17px; line-height: 1.15; font-weight: 500; } #shaper button b svg { width: 18px; height: 18px; } #shaper #shapeadd b { font-size: 14px; line-height: 20px; } #shaper button small { font-size: 10px; line-height: 1.2; color: #c3cbdd; white-space: nowrap; }
   #shaper button[aria-pressed="true"], #shaper button.go { background: #2a55c4; } #shaper button:disabled { opacity: .4; }
-  body:has(#shaper[open]) #controls { top: var(--under, 212px); max-height: calc(100vh - var(--under, 212px) - 12px); z-index: 4; }
-  @media (min-width: 760px) { #shaper { top: 8px; left: 0; right: 0; margin: 0 auto; width: min(760px, calc(100vw - 24px)); } #shapekeys { grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; } body:has(#shaper[open]) #controls { top: 104px; max-height: calc(100vh - 116px); } }
+  body:has(#shaper[open]) #controls { top: var(--under, 90px); left: calc(var(--ed-l, 0px) + 12px); right: auto; margin: 0; max-height: calc(100vh - var(--under, 90px) - 12px); z-index: 4; }
+  body:has(#shaper[open]) > nav { top: var(--under, 90px); left: calc(var(--ed-l, 0px) + 8px); } body:has(#shaper[open]) > header { visibility: hidden; }
   #markkeys, #markline { display: flex; gap: 6px; }
   #markline { margin-top: 6px; }
   #marker button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; border-radius: 10px; background: #2f3750; font-size: 14px; }
@@ -209,6 +206,62 @@
   #logs :is(th, td):first-child { text-align: left; }
   #note { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + min(300px, 100vh - 110px)); transform: translateX(-50%); box-sizing: border-box; width: min(340px, calc(100% - 32px)); margin: 0;
     padding: 10px 14px; border-radius: 14px; background: rgba(24, 30, 48, .9); font-size: 14px; text-align: center; pointer-events: none; }
+  /* The level editor's docks (editor/chrome.js). Panels are sections, so the sticks' rule is undone for them. */
+  .ed-dock, #edstatus, #edbar, #edgrip { position: fixed; z-index: 1; box-sizing: border-box; display: none; color: #eef1f8; font-size: 13px; }
+  .ed-dock, #edstatus, #edbar { background: rgba(20, 24, 36, .9); }
+  .ed-dock .ed-body { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
+  section.ed-panel { position: static; display: block; box-sizing: border-box; padding: 10px; pointer-events: auto; }
+  .editor button, #edtree button { min-width: 0; }
+  .ed-tabs { display: flex; flex: none; gap: 2px; padding: 3px; }
+  .ed-tabs button, .ed-lows button, #edbar button { display: flex; flex: none; align-items: center; justify-content: center; gap: 5px; margin: 0; border-radius: 8px; background: none; color: #c3cbdd; font-size: 13px; }
+  .editor button b { font-size: 17px; font-weight: 500; line-height: 1.15; } .editor button b svg { width: 18px; height: 18px; vertical-align: middle; }
+  .ed-tabs button[aria-pressed="true"], .ed-lows button[aria-pressed="true"], #edbar button[aria-pressed="true"] { background: #2a55c4; color: #fff; }
+  body.ed-on.ed-desk .ed-dock.ed-shown { display: flex; }
+  body.ed-desk .ed-dock { top: calc(var(--under, 58px) - 8px); bottom: 26px; }
+  body.ed-desk #edleft { left: 0; border-right: 1px solid #2b334a; }
+  body.ed-desk #edleft .ed-tabs { flex-direction: column; width: 45px; border-right: 1px solid #2b334a; overflow-y: auto; }
+  #edleft .ed-tabs button { width: 38px; min-height: 38px; padding: 0; } #edleft .ed-tabs small { display: none; } .ed-folded#edleft .ed-body { display: none; }
+  body.ed-desk #edright { right: 0; flex-direction: column; border-left: 1px solid #2b334a; }
+  #edtree { flex: none; min-height: 0; overflow: hidden; display: flex; flex-direction: column; } #edtree.ed-small { flex-basis: auto !important; }
+  #edsplit { flex: none; height: 6px; background: #2b334a; cursor: ns-resize; touch-action: none; }
+  #edright .ed-tabs { border-bottom: 1px solid #2b334a; } #edright .ed-tabs button { min-height: 30px; padding: 0 9px; } #edright .ed-tabs b { font-size: 14px; } #edright .ed-fold { margin-left: auto; } #edright .ed-fold small { display: none; }
+  body.ed-desk #edright.ed-folded > :not(.ed-tabs) { display: none; } body.ed-desk #edright.ed-folded .ed-tabs { border: 0; justify-content: center; } body.ed-desk #edright.ed-folded .ed-tabs button:not(.ed-fold) { display: none; } #edright.ed-folded .ed-fold { margin: 0; transform: scaleX(-1); }
+  .ed-edge { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; touch-action: none; } .ed-edge:hover { background: #2a55c4; } #edleft .ed-edge { right: -4px; } #edright .ed-edge { left: -4px; } .ed-folded .ed-edge, body.ed-phone .ed-edge { display: none; }
+  body.ed-desk #edbottom { top: auto; height: 220px; left: var(--ed-l); right: var(--ed-r); border-top: 1px solid #2b334a; }
+  body.ed-on.ed-desk #edstatus { display: flex; left: 0; right: 0; bottom: 0; height: 26px; align-items: center; gap: 16px; padding: 0 10px; white-space: nowrap; overflow: hidden; font-size: 12px; color: #c3cbdd; font-variant-numeric: tabular-nums; border-top: 1px solid #2b334a; }
+  #edstatus #shapesays { margin: 0; max-width: 42%; overflow: hidden; text-overflow: ellipsis; color: #eef1f8; } #edstatus .ed-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ed-lows { display: flex; gap: 2px; } .ed-lows:empty { display: none; } .ed-lows button { min-height: 22px; padding: 0 8px; font-size: 12px; } .ed-lows b { display: none; }
+  body.ed-desk #shaper #edrow button small { display: none; } body.ed-desk #shaper button { min-width: 34px; min-height: 32px; padding: 0 6px; } body.ed-desk #shapetop { display: none; }
+  body.ed-on > section { left: var(--ed-l, 0px); right: var(--ed-r, 0px); bottom: var(--ed-b, 0px); }
+  body.ed-on.ed-phone { --ed-tabs: calc(env(safe-area-inset-bottom) + 56px); --ed-b: var(--ed-tabs); }
+  body.ed-on.ed-phone[data-sheet] { --ed-b: calc(var(--ed-tabs) + 45vh); }
+  body.ed-on.ed-phone > section { bottom: var(--ed-b) !important; }
+  body.ed-on.ed-phone #edbar { display: flex; gap: 2px; left: 0; right: 0; bottom: 0; height: var(--ed-tabs); align-items: flex-start; overflow-x: auto; padding: 4px calc(env(safe-area-inset-right) + 6px) 0 calc(env(safe-area-inset-left) + 6px); touch-action: pan-x; }
+  #edbar button { flex: 1 0 auto; flex-direction: column; gap: 0; min-width: 52px; min-height: 48px; padding: 2px 4px; } #edbar small { font-size: 10px; white-space: nowrap; }
+  body.ed-on.ed-phone .ed-dock.ed-shown { display: flex; flex-direction: column; left: 0; right: 0; bottom: var(--ed-tabs); height: 45vh; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  body.ed-phone #edleft .ed-tabs, body.ed-phone #edsplit, body.ed-phone #edright .ed-tabs, body.ed-phone[data-sheet="scene"] #edright .ed-body, body.ed-phone:not([data-sheet="scene"]) #edtree { display: none; }
+  body.ed-phone #edtree { flex: 1; }
+  body.ed-on.ed-phone[data-sheet] #edgrip { display: block; left: 50%; bottom: calc(var(--ed-tabs) + 45vh); transform: translateX(-50%); width: 96px; min-height: 40px; padding: 0; border-radius: 12px 12px 0 0; background: rgba(20, 24, 36, .9); }
+  #edgrip::after { content: ""; display: block; width: 40px; height: 5px; margin: 0 auto; border-radius: 3px; background: #8f9ab4; }
+  body.ed-on.ed-clear :is(.ed-dock.ed-shown, #edstatus, #edbar, #edgrip) { display: none !important; }
+  /* What panels are made of (editor/core.js ui). */
+  .ed-group { margin: 0 0 14px; } .ed-title { display: block; margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #aab3c8; }
+  .ed-line { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0 0 4px; } .ed-line > span { flex: 0 0 84px; color: #c3cbdd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-line > :is(input, select) { flex: 1; min-width: 0; } .ed-line output { flex: 0 0 40px; text-align: right; color: #c3cbdd; font-variant-numeric: tabular-nums; }
+  .ed-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 6px; } .ed-row > .ed-button { flex: 1 1 auto; }
+  .ed-note { margin: 4px 0 8px; font-size: 12px; line-height: 1.4; color: #aab3c8; }
+  .ed-button { min-width: 0; min-height: 32px; margin: 0; padding: 0 10px; border-radius: 8px; background: #2f3750; color: inherit; font-size: 13px; font-weight: 500; } .ed-button[aria-pressed="true"] { background: #2a55c4; }
+  .editor :is(input:not([type="range"], [type="checkbox"], [type="color"]), select, textarea) { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 8px; border: 1px solid #38415c; border-radius: 8px; background: #181d2c; color: #eef1f8; font: inherit; font-size: 13px; -webkit-user-select: text; user-select: text; }
+  .editor input[type="range"] { min-height: 30px; margin: 0; accent-color: #2a55c4; touch-action: pan-y; }
+  @media (pointer: coarse) { .editor :is(input, select, textarea, .ed-button) { min-height: 40px; } .editor :is(input:not([type="range"]), select, textarea) { font-size: 16px; } }
+  /* The command search and the list of keys. */
+  dialog.edsheet { position: fixed; inset: 12vh 0 auto 0; z-index: 5; box-sizing: border-box; width: min(560px, calc(100vw - 24px)); max-height: 72vh; margin: 0 auto; padding: 8px; border: 1px solid #38415c; border-radius: 12px; background: rgba(20, 24, 36, .97); color: #eef1f8; font-size: 13px; box-shadow: 0 12px 50px rgba(0, 0, 0, .5); }
+  dialog.edsheet[open] { display: flex; flex-direction: column; } #edfind > input { width: 100%; height: 38px; font-size: 16px; }
+  .ed-list, .ed-cols { min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; } .ed-list .ed-title { margin: 10px 8px 4px; }
+  .ed-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 32px; padding: 0 8px; border-radius: 8px; font-size: 13px; font-weight: 500; text-align: left; } .ed-item.lit { background: #2a55c4; }
+  .edsheet kbd { font: 12px ui-monospace, monospace; color: #c3cbdd; text-align: right; }
+  dialog#edkeys { width: min(760px, calc(100vw - 24px)); top: 8vh; max-height: 84vh; } .ed-head { display: flex; justify-content: space-between; align-items: center; margin: 0 4px 6px; font-size: 15px; }
+  .ed-cols { columns: 2 260px; column-gap: 24px; padding: 0 6px; } .ed-cols > div { margin: 0 0 14px; break-inside: avoid-column; } .ed-key { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid #2b334a; }
 </style>
 <script type="importmap">
 {"imports":{

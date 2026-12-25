@@ -33,8 +33,23 @@ In build order (`dev-tools/manifest.txt`).
 | `engine/scene/heavens.js` | Sun and moons over time |
 | `engine/builds/builds.js` | Instanced builds |
 | `engine/builds/hands.js` | Shape: choose, move, turn, resize and remove placed things by hand |
+| `engine/builds/hands/outline.js` | The lines round what is chosen, and pale previews |
+| `engine/builds/hands/gizmo.js` | The gizmo’s handles, and which one the pointer is on |
+| `engine/builds/hands/changes.js` | Names, folders, hiding, locking, copies, new things |
+| `engine/builds/hands/keys.js` | Shape’s toolbar and keys |
+| `engine/builds/hands/export.js` | The Export button |
 | `engine/builds/tree.js` | The tree of everything on the island, shown while Shape is open |
 | `engine/builds/inspector.js` | The details panel (exact position, turn, size, snapping) and the palette of new objects |
+| `engine/builds/editor/core.js` | What every editor tool, panel and command signs up with |
+| `engine/builds/editor/chrome.js` | The editor’s look: bars, docks, command search, shortcuts |
+| `engine/builds/editor/select.js` | Box select, filters, saved selections, isolate |
+| `engine/builds/editor/transform.js` | Align, distribute, mirror, randomise, nudge |
+| `engine/builds/editor/assets.js` | The assets browser, placing with a preview, prefabs |
+| `engine/builds/editor/generate.js` | Rings, lines, grids and more, with live settings |
+| `engine/builds/editor/paint.js` | Brushes: scatter, erase, push, resize, clear plants |
+| `engine/builds/editor/environment.js` | Previewing time of day, weather and light |
+| `engine/builds/editor/history.js` | Undo steps, saved versions, clipboard, layout files |
+| `engine/builds/editor/viewport.js` | Camera views, map, measuring, grid and labels |
 | `engine/builds/marks.js` | Glowing orbs, lines, rings and previews |
 | `assets/world/sky-rain.js` | Sky dome, sea and rain |
 | `engine/scene/paint-draw.js` | One-time painting and reflection |

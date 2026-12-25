@@ -146,7 +146,7 @@ materials.append({'name': 'turf', 'pbrMetallicRoughness': {'metallicFactor': 0, 
 meshes.append({'name': 'ground', 'primitives': [{'attributes': {'POSITION': attribute(flatp, 'VEC3', True), 'NORMAL': attribute(vn, 'VEC3'), 'COLOR_0': attribute(colour.reshape(-1, 3), 'VEC3')}, 'indices': gi, 'material': len(materials) - 1}]})
 roots.append(len(nodes)); nodes.append({'mesh': len(meshes) - 1, 'name': 'ground'})
 for name, children in groups.items(): roots.append(len(nodes)); nodes.append({'name': name, 'children': children})
-extras = {'island_origin': [float(C[0]), DATUM, float(C[1])], 'units_per_metre': 5, 'floor_m': (FLOOR - DATUM) / 5, 'stair_steps': rows, 'ground_radius_m': OUTER / 5, 'step_rise_m': RISE / 5, 'step_run_m': round(float(MID * SWEEP / (rows + 1)) / 5, 2), 'stair_turn_degrees': 270}
+extras = {'island_origin': [float(C[0]), DATUM, float(C[1])], 'units_per_metre': 5, 'floor_m': (FLOOR - DATUM) / 5, 'stair_steps': rows, 'ground_radius_m': OUTER / 5, 'step_rise_m': round(float(rise) / 5, 2), 'step_run_m': round(float(MID * SWEEP / (rows + 1)) / 5, 2), 'stair_turn_degrees': 270}
 data.extend(bytes(-len(data) % 4))
 doc = {'asset': {'version': '2.0', 'generator': 'assets/sources/tower/build.py'}, 'scene': 0, 'scenes': [{'nodes': roots, 'extras': extras}], 'nodes': nodes, 'meshes': meshes, 'materials': materials, 'images': images, 'textures': textures,
        'samplers': [{'wrapS': 10497, 'wrapT': 10497}], 'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(data)}]}

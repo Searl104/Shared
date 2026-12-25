@@ -2,8 +2,9 @@
    One that reached us by a bounce goes through a second filter, set by what it bounced from.
    A volume already knows how loud it is where we stand, so distance is not counted again here. */
 import { BOUNCE, KINDS } from './listening.js';
-import { GRAINS, LOOK, RAIN, TUNES, drop, standIn, wash } from './sounds.js';
+import { GRAINS, LOOK, RAIN, TUNES, drop, standIn, wash, water } from './sounds.js';
 import { dulling } from './bending.js';
+import { makeAmbience, shore } from './ambience.js';
 import { DIRS, FIELD } from './probes.js';
 const SEATS = 24, SOUND = 343; // metres a second
 /* Who gets a voice, as [{ v, loud }]: each source seen straight, then its two loudest ways round a corner and its loudest reflections, three in all, then the loudest of each other kind straight and round a corner, and the loudest of the rest in what is left. The rain would otherwise drown out every faint reflection by taking all the seats.
@@ -15,7 +16,7 @@ export function choose(volumes, seats = SEATS) {
   for (const v of all.slice(seats)) { const kin = best.filter(b => b.v.of === v.of && b.v.from === v.from), to = kin.find(b => b.v.via === v.via) ?? kin[0]; if (to) to.loud += v.loud; }
   return best;
 }
-export function makeVoices() {
+export function makeVoices(world = null, area = null) { // these two only to find the water's edge
   let ctx = null, out = null, ready = false, seats = []; const loops = {}, again = {}; // again: a second take of each surface, so the speakers of a field do not all share one
   const buffer = d => { const b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.getChannelData(0).set(d); return b; }, filterOf = kind => RAIN.includes(kind) ? null : LOOK[kind]; // the rain is made whole; what is left of the stand-ins still wants its filter
   const breath = () => new Promise(r => setTimeout(r)); // lets the page draw between one sound and the next
@@ -27,9 +28,12 @@ export function makeVoices() {
   /* A baked field plays through twelve speakers standing about the head, fixed to the world, so a turn of the head is left to the browser's own ear model. Each has a loop of every kind, begun at its own moment. */
   let ring = null, halls = null; const sends = new Map();
   async function filtered(kind) { if (!filterOf(kind)) return loops[kind]; const b = loops[kind], [type, pitch, q] = LOOK[kind], off = new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(1, b.length * 2, b.sampleRate), s = off.createBufferSource(), f = off.createBiquadFilter(); f.type = type; f.frequency.value = pitch; f.Q.value = q; s.buffer = b; s.loop = true; s.connect(f).connect(off.destination); s.start(); const twice = (await off.startRendering()).getChannelData(0), out = ctx.createBuffer(1, b.length, b.sampleRate); out.getChannelData(0).set(twice.subarray(b.length)); return out; } // the second time round, so the ends meet
-  async function build() {
-    const ready = await Promise.all(FIELD.map(filtered)); ring = DIRS.map((d, n) => { const pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.rolloffFactor = 0; pan.connect(out); return { d, pan, gains: ready.map((one, k) => { const b = n % 2 && again[FIELD[k]] || one; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(pan); s.start(0, (n * 0.382 + k * 0.11) % 1 * b.duration); return g; }) }; });
+  function echoes() {
     halls = [0.15, 1.2].map(last => { const rate = ctx.sampleRate, b = ctx.createBuffer(2, Math.ceil(rate * last * 1.1), rate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let low = 0, sum = 0; for (let k = 0; k < d.length; k++) { const t = k / rate; low += (Math.random() * 2 - 1 - low) * (0.75 * Math.exp(-t / last * 1.5) + 0.12); d[k] = low * Math.exp(-6.9 * t / last) * Math.min(t / 0.015, 1); sum += d[k] * d[k]; } const even = 1 / Math.sqrt(sum); for (let k = 0; k < d.length; k++) d[k] *= even; } const hall = ctx.createConvolver(); hall.normalize = false; hall.buffer = b; const late = ctx.createDelay(0.1); late.delayTime.value = 0.02; late.connect(hall).connect(out); return { last, in: late }; }); // two echoing halls, one short and one long, each duller as it dies
+  }
+  let bed = null, building = false;
+  async function build() { building = true;
+    const ready = await Promise.all(FIELD.map(filtered)); ring = DIRS.map((d, n) => { const pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.rolloffFactor = 0; pan.connect(out); return { d, pan, gains: ready.map((one, k) => { const b = n % 2 && again[FIELD[k]] || one; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(pan); s.start(0, (n * 0.382 + k * 0.11) % 1 * b.duration); return g; }) }; });
   }
   function linger(tails, stretch) {
     for (const [s, o] of sends) if (!tails.some(t => t.from === s)) o.gains.forEach(g => set(g.gain, 0));
@@ -49,19 +53,21 @@ export function makeVoices() {
       if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.connect(ctx.destination); ctx.resume(); await make(); // begun within the tap, as phones insist
         seats = Array.from({ length: SEATS }, seat); ready = true;
         const beside = ctx.createGain(); beside.gain.value = 1.1; beside.connect(ctx.destination); // past the limiter, or every tick would make the rain duck
-        posts = Array.from({ length: 14 }, () => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; p.connect(beside); return p; }); build().catch(e => console.warn('No probes to hear.', e)); }
+        posts = Array.from({ length: 14 }, () => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; p.connect(beside); return p; }); echoes(); bed = makeAmbience(ctx, out, { ...Object.fromEntries(RAIN.map(k => [k, [loops[k], again[k]].filter(Boolean)])), roll: [buffer(water('roll', ctx.sampleRate))], foam: [buffer(water('foam', ctx.sampleRate))] }, world ? shore(world, area) : []); }
       await ctx.resume();
     }, stop: () => ctx?.suspend(),
     /* A source's reflections come later than its straight sound by as much farther as they have come; stretch: how many times over, to make a small room sound large (0 for no delay).
        A delay never slides, as that would bend the pitch, and the paths are averages that waver. It is held until it is plainly out of date, and then the sound fades over to a second copy at the new one. */
     get lines() { return seats.filter(s => s.id).map(s => ({ of: s.of, via: s.via, late: s.late, gain: s.gain.gain.value })); },
-    get field() { return ring ? ring.reduce((a, o) => a + o.gains.reduce((x, g) => x + g.gain.value ** 2, 0), 0) : 0; }, get tails() { return [...sends].map(([s, o]) => s.of + ' ' + o.gains.map(g => g.gain.value.toFixed(3)).join('+')); },
-    /* field, tails: a probe ear's, if there is one */
-    play(volumes, head, yaw, stretch = 1, field = null, tails = []) { // yaw: which way we face, 0 toward -z
+    get bed() { return bed; }, get field() { return ring ? ring.reduce((a, o) => a + o.gains.reduce((x, g) => x + g.gain.value ** 2, 0), 0) : 0; }, get tails() { return [...sends].map(([s, o]) => s.of + ' ' + o.gains.map(g => g.gain.value.toFixed(3)).join('+')); },
+    /* field, tails: a probe ear's, if there is one. ambient: how loud each kind of rain and surf is here, [{ of, loud, way }], to be played as one bed and not from its places. */
+    play(volumes, head, yaw, stretch = 1, field = null, tails = [], ambient = null, dt = 0) { // yaw: which way we face, 0 toward -z
       if (!api.on) return;
       const L = ctx.listener, now = ctx.currentTime, f = [-Math.sin(yaw), 0, -Math.cos(yaw)];
       if (L.positionX) { [L.positionX, L.positionY, L.positionZ].forEach((p, k) => set(p, head[k])); [L.forwardX, L.forwardY, L.forwardZ].forEach((p, k) => set(p, f[k])); } else { L.setPosition(...head); L.setOrientation(...f, 0, 1, 0); }
-      if (ring) { ring.forEach((o, n) => { [o.pan.positionX, o.pan.positionY, o.pan.positionZ].forEach((p, k) => set(p, head[k] + o.d[k] * 2)); o.gains.forEach((g, k) => set(g.gain, field ? Math.min(Math.sqrt(field[k * DIRS.length + n]) * 2.4, 2) : 0)); }); linger(tails, stretch); }
+      bed?.play(ambient, head, dt); if (field && !building) build().catch(e => console.warn('No probes to hear.', e)); // seventy loops, so only once asked for
+      if (ring) { ring.forEach((o, n) => { [o.pan.positionX, o.pan.positionY, o.pan.positionZ].forEach((p, k) => set(p, head[k] + o.d[k] * 2)); o.gains.forEach((g, k) => set(g.gain, field ? Math.min(Math.sqrt(field[k * DIRS.length + n]) * 2.4, 2) : 0)); }); }
+      linger(tails, stretch);
       const best = choose(volumes.filter(v => v.layer !== 'field'));
       for (const s of seats) if (s.id && !best.some(b => b.v.id === s.id)) { set(s.gain.gain, 0); s.id = 0; s.quiet = now + 0.35; }
       for (const { v, loud } of best) {

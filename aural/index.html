@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aural test room</title>
-<meta name="claude:search" content="A 3D test room for a raycast sound system. Walk through a rainy yard of stone, leaves, sand and water while rays leave the listener's head and bounce, and bend round corners, to gather sounding surfaces into glowing volumes, with a fire, chimes, a frog and a bird to drag about and a live list of what is loudest and from where. A second method plays baked volumes in four layers, and a third blends baked sound probes like light probes. A panorama for each ear paints every sound in the direction it comes from. Spatial audio sandbox, acoustic ray tracing demo.">
+<meta name="claude:search" content="A 3D test room for a raycast sound system. Walk through a rainy yard of stone, leaves, sand and water while rays leave the listener's head and bounce, and bend round corners, to gather sounding surfaces into glowing volumes, with a fire, chimes, a frog and a bird to drag about and a live list of what is loudest and from where. A second method plays baked volumes in four layers, a third blends baked sound probes like light probes, and a fourth plays rain and surf as one slow, breathing ambience. A panorama for each ear paints every sound in the direction it comes from. Spatial audio sandbox, acoustic ray tracing demo.">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <style>
 :root{color-scheme:dark;--bg:#0f2a2e;--deep:#0a1f22;--ink:#f1f5ee;--soft:#a9c2bd;--sun:#ffe08a}
@@ -36,7 +36,7 @@ button:hover{background:#24535a}button[aria-pressed=true]{background:#dcebe6;col
 <div id="side">
   <h1>Aural test room</h1>
   <div class="row"><button id="sound" aria-pressed="false">Turn sound on</button><button id="eyes" aria-pressed="false">First person</button></div>
-  <div class="row" id="methods"><button aria-pressed="true">1. Traced live</button><button aria-pressed="false">2. Baked layers</button><button aria-pressed="false">3. Probes</button></div>
+  <div class="row" id="methods"><button aria-pressed="false">1. Traced live</button><button aria-pressed="false">2. Baked layers</button><button aria-pressed="false">3. Probes</button><button aria-pressed="true">4. Ambient</button></div>
   <div id="layers" hidden></div>
   <h2>Loudest here</h2><ol id="heard"></ol><p id="reads"></p>
   <h2>Stand</h2><div class="row" id="places"></div>
@@ -58,8 +58,8 @@ import { makePanorama } from './panorama.js';
 import { makeVoices } from './voices.js';
 {
 const $ = id => document.getElementById(id), canvas = $('room'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, EARS = 1.6, clamp = (v, a, b) => Math.min(Math.max(v, a), b);
-const baked = bake(room, SIZE), probes = unpack(kept), ears = [makeEar(room), makeBakedEar(room, baked), makeProbeEar(room, probes)], pano = makePanorama([$('left'), $('right')]), voices = makeVoices(), splash = makeDrops(room, ears[0].tools, ears[0].cast), me = { x: PLACES[0][1], z: PLACES[0][2], y: 0, goal: null, stuck: 0 }, head = [me.x, EARS, me.z];
-const show = { close: true, bounces: true, bends: true, late: true, back: true, ears: true, rays: true, volumes: true, puffs: true, rain: true }; let ear = ears[0], deep = 2, stretch = 1, looked = 0, inside = false, many = 1400, owed = 0, time = 0, spent = 0;
+const baked = bake(room, SIZE), probes = unpack(kept), ears = [makeEar(room), makeBakedEar(room, baked), makeProbeEar(room, probes), Object.assign(makeProbeEar(room, probes), { ambient: true })], pano = makePanorama([$('left'), $('right')]), voices = makeVoices(room, SIZE), splash = makeDrops(room, ears[0].tools, ears[0].cast), me = { x: PLACES[0][1], z: PLACES[0][2], y: 0, goal: null, stuck: 0 }, head = [me.x, EARS, me.z];
+const show = { close: false, bounces: true, bends: true, late: true, back: true, ears: true, rays: true, volumes: true, puffs: true, rain: true }; let ear = ears[3], deep = 2, stretch = 1, looked = 0, inside = false, many = 1400, owed = 0, time = 0, spent = 0;
 
 /* ---- the room, drawn from the very shapes the rays meet ---- */
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 90); scene.background = new THREE.Color(0x24464c); scene.fog = new THREE.Fog(0x24464c, 24, 60);
@@ -205,7 +205,7 @@ function listen(dt) {
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; clock.value += dt;
   const w = canvas.clientWidth, h = canvas.clientHeight, sharp = Math.min(devicePixelRatio, 2); if (w && h && (canvas.width !== Math.floor(w * sharp) || canvas.height !== Math.floor(h * sharp))) { renderer.setPixelRatio(sharp); renderer.setSize(w, h, false); camera.aspect = w / h; }
-  step(dt); aim(dt); live(); listen(dt); voices.play(ear.volumes, head, yaw(), show.late ? stretch : 0, ear.field, ear.tails); if (show.ears) pano.draw(yaw(), dt); rain.visible = show.rain && !calm; if (rain.visible) fall(dt); drawVolumes();
+  step(dt); aim(dt); live(); listen(dt); voices.play(ear.volumes, head, yaw(), show.late ? stretch : 0, ear.ambient ? null : ear.field, ear.tails, ear.ambient ? ear.volumes.filter(v => v.layer === 'field') : null, dt); if (ear.ambient && show.puffs) for (const s of voices.bed?.spots ?? []) if (Math.random() < s.foam * 0.7) puffs.put([[s.at[0] + (Math.random() - 0.5) * 4, s.at[1] + 0.05, s.at[2] + (Math.random() - 0.5) * 0.8], colors.surf]); if (show.ears) pano.draw(yaw(), dt); rain.visible = show.rain && !calm; if (rain.visible) fall(dt); drawVolumes();
   puffs.material.uniforms.uTall.value = canvas.height / Math.tan(camera.fov * Math.PI / 360); beams.visible = show.rays; puffs.visible = show.puffs; renderer.render(scene, camera);
 }
 requestAnimationFrame(t => { last = t; frame(t); });

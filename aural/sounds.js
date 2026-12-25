@@ -51,6 +51,13 @@ export function wash(kind, rate, { seconds = 9, rain = 10, sharp = 1, spray = 1,
 /* Brings d to a level: by plain power, or as the ear hears it if given the rate. over: how many samples' worth, if not its own length. */
 export function level(d, to, rate = 0, over = d.length) { if (rate) { const by = to / Math.sqrt(heard(d, rate) / over); for (let k = 0; k < d.length; k++) d[k] *= by; return d; } let sum = 0; for (const v of d) sum += v * v; const by = to / Math.sqrt(sum / d.length); for (let k = 0; k < d.length; k++) d[k] *= by; return d; }
 
+/* Water moving, for the surf: a loop whose end runs into its beginning. roll is the body of a wave, falling by about 5 decibels an octave as breaking waves do; foam is its fizz, thick with small bubbles. */
+export function water(kind, rate, seconds = 11) {
+  const n = Math.round(rate * seconds), over = Math.round(rate), d = new Float32Array(n + over); let a = 0, b = 0, c = 0, e = 0, f = 0, grain = 1; const by = hz => 1 - Math.exp(-2 * Math.PI * hz / rate), x = by(90), y = by(700), z = by(5200), low = by(kind === 'foam' ? 900 : 45);
+  for (let k = 0; k < d.length; k++) { const v = Math.random() * 2 - 1; if (kind === 'foam') { if (k % 48 === 0) grain += ((0.45 + 1.1 * Math.random() ** 2) - grain) * 0.35; a += (v * grain - a) * z; b += (a - b) * low; d[k] = a - b; } else { a += (v - a) * x; b += (v - b) * y; c += (v - c) * z; f = a * 3.2 + b * 1.1 + c * 0.16; e += (f - e) * low; d[k] = f - e; } }
+  const out = d.slice(0, n); for (let k = 0; k < over; k++) { const s = k / over; out[k] = d[k] * Math.sqrt(s) + d[n + k] * Math.sqrt(1 - s); } return level(out, 0.12);
+}
+
 /* ---- stand-ins, for stage two to replace. The rain's are kept only for the bench to compare with ---- */
 export const LOOK = { stone: ['highpass', 2600, 0.7, 260], leaves: ['bandpass', 1700, 0.8, 420], sand: ['lowpass', 900, 0.5, 900], water: ['bandpass', 1100, 1.6, 150], surf: ['lowpass', 520, 0.4, 0], roof: ['bandpass', 420, 1.2, 120], air: ['highpass', 3800, 0.5, 1200] }; // filter, its pitch, its sharpness, drops a second (0: a steady wash)
 // The sources' own stand-ins: each fills d, a loop of T seconds, by adding notes: hum(start, length, pitch at a share of the way through, loudness likewise).

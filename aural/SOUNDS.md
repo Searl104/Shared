@@ -4,6 +4,15 @@ What each sound is made of, the numbers to build from, and the order to build in
 
 **Found** means a source below says so. **Judged** means a guess to be tuned by ear.
 
+## The chosen way
+
+Rain and surf are an ambience, not placed sounds (`ambience.js`).
+- **Rain:** a long layer to each surface in earshot. The probes say how much of each and which way, and that flavours the tone. The layers swell, brighten and wander slowly, never in step.
+- **Surf:** rolls in at the nearest water's edge and gives way to a wide, even wash with distance. `wave()` holds the timing, for the island's foam to share.
+- **Everything else** (fire, chimes, frog, bird) is probe sampled.
+
+The detail below is what the layers are made from.
+
 ## Rain
 
 **Drops**
@@ -72,7 +81,7 @@ The first version got this wrong: its splash was filtered white noise, so stone 
 
 1. *Done.* **A listening bench**, `bench.html`: a page that plays each sound alone, beside its stand-in, with its spectrum and a few sliders.
 2. *Made, waiting for ears.* **The rain wash** on basalt, leaves and water, from the same drops as the close-up ones.
-3. **Surf**, timed to the foam.
+3. *Made, waiting for ears.* **Surf**; timing it to the foam comes with the move to the island.
 4. **Fire and chimes**, then the creatures.
 5. **Roof drips**: big drops at the eaves, where the island already draws them.
 

@@ -34,3 +34,7 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 ## The collection
 
 `collection/render.js` renders every stone together under one world-space basalt shader made from hypbr maps: `collection.png` and `close.png`. `collection/gallery.js` assembles each of the 7 column bases with each of the 10 caps under the same shader: `gallery.png` and `gallery-back.png`.
+
+## The shelter
+
+`shelter/shelter.glb` is the shelter the island page builds in code, unwrapped, with base colour, normal and occlusion maps baked from the page's own stone shader. In metres, origin on the platform. `shelter/bake.js` rebuilds it from `island/index.html`; `shelter.png` shows it.

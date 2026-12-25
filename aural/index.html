@@ -39,6 +39,7 @@ button:hover{background:#24535a}button[aria-pressed=true]{background:#dcebe6;col
   <h2>Stand</h2><div class="row" id="places"></div>
   <h2>Sources</h2><div class="row" id="sources"></div><p id="drag">Drag a source in the room to move it.</p>
   <h2>Show and hear</h2><div class="row" id="shows"></div>
+  <label for="deep" id="deepness">Bounces from each source <output id="deepsays">2</output><input id="deep" type="range" min="1" max="4" step="1" value="2"></label>
   <label for="many">Rays a second <output id="manysays"></output><input id="many" type="range" min="200" max="5000" step="100" value="1400"></label>
 </div>
 <script type="module">
@@ -50,7 +51,7 @@ import { makeVoices } from './voices.js';
 {
 const $ = id => document.getElementById(id), canvas = $('room'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, EARS = 1.6, clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 const ear = makeEar(room), pano = makePanorama([$('left'), $('right')]), voices = makeVoices(), me = { x: PLACES[0][1], z: PLACES[0][2], y: 0, goal: null, stuck: 0 }, head = [me.x, EARS, me.z];
-const show = { bounces: true, ears: true, rays: true, volumes: true, puffs: true, rain: !calm }; let looked = 0, inside = false, many = 1400, owed = 0, time = 0, spent = 0;
+const show = { bounces: true, back: true, ears: true, rays: true, volumes: true, puffs: true, rain: !calm }; let looked = 0, inside = false, many = 1400, owed = 0, time = 0, spent = 0;
 
 /* ---- the room, drawn from the very shapes the rays meet ---- */
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 90); scene.background = new THREE.Color(0x24464c); scene.fog = new THREE.Fog(0x24464c, 24, 60);
@@ -76,7 +77,7 @@ function pool(most, lines, vertex, fragment) {
 }` }), o = lines ? new THREE.LineSegments(g, m) : new THREE.Points(g, m); o.frustumCulled = false; scene.add(o); let next = 0;
   o.put = (...spots) => { for (const [p, c] of spots) { g.attributes.position.setXYZ(next, ...p); g.attributes.tint.setXYZ(next, c.r, c.g, c.b); g.attributes.born.setX(next, clock.value); next = (next + 1) % n; } for (const a of Object.values(g.attributes)) a.needsUpdate = true; }; return o;
 }
-const PLAIN = 'gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);', beams = pool(520, true, PLAIN, 'float a = 0.55 * (1.0 - vAge / 0.45); if (a <= 0.0) discard; gl_FragColor = vec4(vTint, a);\n#include <colorspace_fragment>\n');
+const PLAIN = 'gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);', beams = pool(900, true, PLAIN, 'float a = 0.55 * (1.0 - vAge / 0.45); if (a <= 0.0) discard; gl_FragColor = vec4(vTint, a);\n#include <colorspace_fragment>\n');
 const puffs = pool(900, false, `at.y += ${calm ? '0.05' : 'vAge * 0.5'}; ${PLAIN} gl_PointSize = uTall * (0.05 + 0.09 * vAge) / gl_Position.w;`, 'float r = length(gl_PointCoord - 0.5) * 2.0, a = (1.0 - vAge / 1.1) * (1.0 - r * r); if (a <= 0.0 || r > 1.0) discard; gl_FragColor = vec4(vTint, a * 0.9);\n#include <colorspace_fragment>\n');
 const DROPS = 420, drops = Array.from({ length: DROPS }, () => ({ x: 0, z: 0, y: -9, low: 0 })), rain = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 6), 3).setUsage(THREE.DynamicDrawUsage)), new THREE.LineBasicMaterial({ color: 0xd8eef2, transparent: true, opacity: 0.35 })); rain.frustumCulled = false; scene.add(rain);
 function fall(dt) {
@@ -148,10 +149,11 @@ addEventListener('keydown', e => { if (e.target.matches('input') || e.ctrlKey ||
 
 /* ---- the panel ---- */
 $('places').append(...PLACES.map(([name, x, z]) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { Object.assign(me, { x, z, goal: null }); ear.forget(); pano.forget(); }; return b; }));
-$('shows').append(...Object.keys(show).map(k => { const b = document.createElement('button'); b.textContent = { bounces: 'Reflections', ears: 'Ear pictures', rays: 'Rays', volumes: 'Volumes', puffs: 'Puffs', rain: 'Rain' }[k]; b.setAttribute('aria-pressed', show[k]); b.onclick = () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); ear.bounces = show.bounces; $('ears').hidden = !show.ears; }; return b; }));
+$('shows').append(...Object.keys(show).map(k => { const b = document.createElement('button'); b.textContent = { bounces: 'Reflections', back: 'Source rays', ears: 'Ear pictures', rays: 'Rays', volumes: 'Volumes', puffs: 'Puffs', rain: 'Rain' }[k]; b.setAttribute('aria-pressed', show[k]); b.onclick = () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); ear.bounces = show.bounces; ear.back = show.back; $('deepness').hidden = !show.back; $('ears').hidden = !show.ears; }; return b; }));
 $('sources').append(...room.sources.map(s => { const b = document.createElement('button'); b.textContent = KINDS[s.of].name; b.setAttribute('aria-pressed', s.on); b.onclick = () => { s.on = !s.on; b.setAttribute('aria-pressed', s.on); }; return b; }));
 const rows = Array.from({ length: 8 }, () => { const li = document.createElement('li'); li.append(...['i', 'b', 'span', 'u'].map(t => document.createElement(t))); $('heard').append(li); return li; });
 $('many').oninput = () => { many = +$('many').value; $('manysays').textContent = many.toLocaleString(); }; $('many').oninput();
+$('deep').oninput = () => { ear.deep = +$('deep').value; $('deepsays').textContent = ear.deep; };
 $('eyes').onclick = () => { inside = !inside; if (inside) { look.yaw = orbit.yaw; look.tilt = 0; } else orbit.yaw = look.yaw; $('eyes').setAttribute('aria-pressed', inside); $('how').hidden = false; };
 $('sound').onclick = async () => { const b = $('sound'); try { if (voices.on) await voices.stop(); else await voices.start(); } catch (e) { console.warn('No sound here.', e); } b.setAttribute('aria-pressed', voices.on); b.textContent = voices.on ? 'Turn sound off' : 'Turn sound on'; };
 const SIDES = ['ahead', 'ahead left', 'left', 'behind left', 'behind', 'behind right', 'right', 'ahead right'];
@@ -169,6 +171,9 @@ let last = 0;
 function listen(dt) {
   owed = Math.min(owed + many * dt, many * 0.05 + 1); const n = Math.floor(owed), t = performance.now(), lines = [], dots = []; owed -= n;
   ear.heard = show.ears ? pano.heard : null; if (show.ears) pano.age(dt, n); const from = [head[0], head[1] - (inside ? 0.12 : 0), head[2]], thin = Math.max(Math.round(n / 5), 1); let k = 0;
+  ear.traced = (s, places, seen) => { // the path in the source's colour, and a paler line home from wherever it can see the head
+    const c = colors[s.of]; if (show.rays && Math.random() < 0.18) { let p = s.at.slice(); places.forEach((q, j) => { lines.push([p, c], [q, c]); if (seen[j]) lines.push([q, c], [from, grey]); p = q; }); }
+    if (show.puffs) places.forEach((q, j) => { if (seen[j] && Math.random() < 0.3) dots.push([q, c]); }); };
   ear.listen(head, dt, n, (hit, d, kind, second, source) => { if (source && show.puffs && Math.random() < 0.3 * BOUNCE[hit.of].keeps) dots.push([hit.at.map((h, j) => h + hit.normal[j] * 0.06), colors[source.of]]); const heard = kind ?? second?.kind; if (show.rays && k++ % thin === 0) { const c = heard ? colors[heard] : grey; lines.push([from, c], [hit ? hit.at : head.map((h, j) => h + d[j] * 9), c]); if (second) { const e = second.kind ? colors[second.kind] : grey; lines.push([hit.at, e], [second.hit ? second.hit.at : hit.at.map((h, j) => h + second.d[j] * 3), e]); } } if (kind && show.puffs && Math.random() < 0.45) dots.push([[hit.at[0], hit.at[1] + (kind === 'roof' ? -0.05 : 0.05), hit.at[2]], colors[kind]]); if (second?.kind && show.puffs && Math.random() < 0.45 * BOUNCE[hit.of].keeps) dots.push([hit.at.map((h, j) => h + hit.normal[j] * 0.06), colors[second.kind]]); });
   if (show.rays && (looked += dt) > 0.12) { looked = 0; for (const { source: s, clear, stop } of ear.sights) { const c = colors[s.of]; if (clear > 0.05) lines.push([from, c], [s.at, c]); else if (stop) lines.push([from, grey], [stop, grey]); } } // a line to each source, stopping short in grey where something is in the way
   spent += (performance.now() - t - spent) * 0.05; if (lines.length) beams.put(...lines); if (dots.length) puffs.put(...dots);

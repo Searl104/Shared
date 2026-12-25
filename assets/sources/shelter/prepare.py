@@ -15,14 +15,24 @@ def open_sides(P):  # for each triangle and each of its sides, how many of a spr
     every = np.concatenate([P, under]); a, e1, e2 = every[:, 0], every[:, 1] - every[:, 0], every[:, 2] - every[:, 0]
     i = np.arange(48) + .5; y = 1 - i / 24; t = i * 2.39996; dirs = np.stack([np.cos(t) * np.sqrt(1 - y * y), y, np.sin(t) * np.sqrt(1 - y * y)], 1)
     score = np.zeros((len(P), 2))
+    # Triangles are boxed in small neighbouring groups; a ray only tries the groups whose box it passes through.
+    def split(i):
+        if len(i) <= 24: return [i]
+        c = every[i].mean(1); i = i[np.argsort(c[:, np.ptp(c, 0).argmax()], kind='stable')]
+        return split(i[:len(i) // 2]) + split(i[len(i) // 2:])
+    groups = split(np.arange(len(every)))
+    low = np.array([every[g].min((0, 1)) for g in groups]) - 1e-4; high = np.array([every[g].max((0, 1)) for g in groups]) + 1e-4
     for d in dirs:
+        side = np.sign(n @ d); weight = np.abs(n @ d); o = mid + n * (side[:, None] * 2e-3); clear = np.ones(len(P), bool)
         pv = np.cross(d, e2); det = (e1 * pv).sum(1); inv = np.where(np.abs(det) > 1e-12, 1 / np.where(np.abs(det) > 1e-12, det, 1), 0)
-        side = np.sign(n @ d); weight = np.abs(n @ d)
-        for s in range(0, len(P), 400):
-            o = mid[s:s + 400] + n[s:s + 400] * (side[s:s + 400, None] * 2e-3)
-            tv = o[:, None] - a[None]; u = (tv * pv[None]).sum(-1) * inv; q = np.cross(tv, e1[None]); v = (q @ d) * inv; far = (q * e2[None]).sum(-1) * inv
-            clear = ~((u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6) & (far > 1e-3) & (inv != 0)).any(1)
-            score[s:s + 400, 0] += weight[s:s + 400] * clear * (side[s:s + 400] > 0); score[s:s + 400, 1] += weight[s:s + 400] * clear * (side[s:s + 400] < 0)
+        for g, lo, hi in zip(groups, low, high):
+            left = np.flatnonzero(clear)
+            t0 = (lo - o[left]) / d; t1 = (hi - o[left]) / d; near = np.minimum(t0, t1).max(1); far = np.maximum(t0, t1).min(1)
+            left = left[(far >= near) & (far > 1e-3)]
+            if not len(left): continue
+            tv = o[left][:, None] - a[g][None]; u = (tv * pv[g][None]).sum(-1) * inv[g]; q = np.cross(tv, e1[g][None]); v = (q @ d) * inv[g]; t = (q * e2[g][None]).sum(-1) * inv[g]
+            clear[left[((u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6) & (t > 1e-3) & (inv[g] != 0)).any(1)]] = False
+        score[:, 0] += weight * clear * (side > 0); score[:, 1] += weight * clear * (side < 0)
     return score
 
 score = open_sides(P)

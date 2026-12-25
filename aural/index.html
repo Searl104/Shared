@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aural test room</title>
-<meta name="claude:search" content="A 3D test room for a raycast sound system. Walk through a rainy yard of stone, leaves, sand and water while rays leave the listener's head and bounce, and bend round corners, to gather sounding surfaces into glowing volumes, with a fire, chimes, a frog and a bird to drag about and a live list of what is loudest and from where. A second method plays baked volumes in four layers instead. A panorama for each ear paints every sound in the direction it comes from. Spatial audio sandbox, acoustic ray tracing demo.">
+<meta name="claude:search" content="A 3D test room for a raycast sound system. Walk through a rainy yard of stone, leaves, sand and water while rays leave the listener's head and bounce, and bend round corners, to gather sounding surfaces into glowing volumes, with a fire, chimes, a frog and a bird to drag about and a live list of what is loudest and from where. A second method plays baked volumes in four layers, and a third blends baked sound probes like light probes. A panorama for each ear paints every sound in the direction it comes from. Spatial audio sandbox, acoustic ray tracing demo.">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <style>
 :root{color-scheme:dark;--bg:#0f2a2e;--deep:#0a1f22;--ink:#f1f5ee;--soft:#a9c2bd;--sun:#ffe08a}
@@ -36,7 +36,7 @@ button:hover{background:#24535a}button[aria-pressed=true]{background:#dcebe6;col
 <div id="side">
   <h1>Aural test room</h1>
   <div class="row"><button id="sound" aria-pressed="false">Turn sound on</button><button id="eyes" aria-pressed="false">First person</button></div>
-  <div class="row" id="methods"><button aria-pressed="true">1. Traced live</button><button aria-pressed="false">2. Baked layers</button></div>
+  <div class="row" id="methods"><button aria-pressed="true">1. Traced live</button><button aria-pressed="false">2. Baked layers</button><button aria-pressed="false">3. Probes</button></div>
   <div id="layers" hidden></div>
   <h2>Loudest here</h2><ol id="heard"></ol><p id="reads"></p>
   <h2>Stand</h2><div class="row" id="places"></div>
@@ -50,12 +50,14 @@ button:hover{background:#24535a}button[aria-pressed=true]{background:#dcebe6;col
 import * as THREE from '../island/three/three.module.js';
 import { KINDS, BOUNCE, makeEar } from './listening.js';
 import { LAYERS, WAYS, bake, makeBakedEar } from './baked.js';
-import { room, SIZE, PLACES, blocked } from './room.js';
+import { DIRS, FACES, FIELD, makeProbeEar, stamp, unpack } from './probes.js';
+import kept from './probes-baked.js';
+import { room, SIZE, HEADS, PLACES, blocked } from './room.js';
 import { makePanorama } from './panorama.js';
 import { makeVoices } from './voices.js';
 {
 const $ = id => document.getElementById(id), canvas = $('room'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, EARS = 1.6, clamp = (v, a, b) => Math.min(Math.max(v, a), b);
-const baked = bake(room, SIZE), ears = [makeEar(room), makeBakedEar(room, baked)], pano = makePanorama([$('left'), $('right')]), voices = makeVoices(), me = { x: PLACES[0][1], z: PLACES[0][2], y: 0, goal: null, stuck: 0 }, head = [me.x, EARS, me.z];
+const baked = bake(room, SIZE), probes = unpack(kept), ears = [makeEar(room), makeBakedEar(room, baked), makeProbeEar(room, probes)], pano = makePanorama([$('left'), $('right')]), voices = makeVoices(), me = { x: PLACES[0][1], z: PLACES[0][2], y: 0, goal: null, stuck: 0 }, head = [me.x, EARS, me.z];
 const show = { bounces: true, bends: true, late: true, back: true, ears: true, rays: true, volumes: true, puffs: true, rain: true }; let ear = ears[0], deep = 2, stretch = 1, looked = 0, inside = false, many = 1400, owed = 0, time = 0, spent = 0;
 
 /* ---- the room, drawn from the very shapes the rays meet ---- */
@@ -76,6 +78,12 @@ const body = new THREE.Group(), skin = dull(0xffe08a); body.add(new THREE.Mesh(n
 
 /* ---- the baked volumes, as tiles ---- */
 const tiles = new THREE.Group(); tiles.visible = false; scene.add(tiles); for (const r of baked.regions) { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.44, 0.44).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: KINDS[r.of].color, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }), r.cells.length), at = new THREE.Matrix4(); r.cells.forEach((c, k) => m.setMatrixAt(k, at.makeTranslation(...c))); tiles.add(m); }
+
+/* ---- the probes, each a small ball painted on every side with what it hears from there ---- */
+if (probes.stamp !== stamp(room, HEADS)) console.warn('The room has changed since its probes were baked: run dev-tools/bake-aural.mjs.');
+const balls = new THREE.Group(); balls.visible = false; scene.add(balls); { const spots = [], tints = [], faces = [], c = new THREE.Color(), one = new THREE.Color(); ears[2].places.forEach((p, k) => { if (!probes.good[k]) return; const from = spots.length / 3; faces.push(...FACES.map(f => f + from)); DIRS.forEach((d, n) => { spots.push(...p.map((v, j) => v + d[j] * 0.13)); let sum = 0; c.setRGB(0, 0, 0); FIELD.forEach((of, j) => { const v = probes.field[(k * FIELD.length + j) * DIRS.length + n]; sum += v; c.add(one.set(KINDS[of].color).multiplyScalar(v)); }); c.multiplyScalar((1 - Math.exp(-3.2 * Math.sqrt(sum))) / (sum || 1)); tints.push(c.r, c.g, c.b); }); });
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(spots, 3)).setAttribute('color', new THREE.Float32BufferAttribute(tints, 3)); g.setIndex(faces); balls.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))); }
+const using = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, depthWrite: false })); balls.add(m); return m; }); // a halo about each probe in use
 
 /* ---- rays, puffs and rain: three pools that the graphics card fades by itself ---- */
 const clock = { value: 0 }, colors = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, new THREE.Color(v.color)])), grey = new THREE.Color(0x6f8f92);
@@ -164,18 +172,18 @@ $('many').oninput = () => { many = +$('many').value; $('manysays').textContent =
 $('stretch').oninput = () => { stretch = +$('stretch').value; $('stretchsays').textContent = stretch + '×'; };
 $('deep').oninput = () => { deep = +$('deep').value; $('deepsays').textContent = deep; };
 $('eyes').onclick = () => { inside = !inside; if (inside) { look.yaw = orbit.yaw; look.tilt = 0; } else orbit.yaw = look.yaw; $('eyes').setAttribute('aria-pressed', inside); $('how').hidden = false; };
-[...$('methods').children].forEach((b, k, all) => { b.onclick = () => { ear = ears[k]; ear.forget(); pano.forget(); spent = 0; $('layers').hidden = !k; all.forEach(o => o.setAttribute('aria-pressed', o === b)); }; });
+[...$('methods').children].forEach((b, k, all) => { b.onclick = () => { ear = ears[k]; ear.forget(); pano.forget(); spent = 0; $('layers').hidden = k !== 1; all.forEach(o => o.setAttribute('aria-pressed', o === b)); }; });
 for (const [k, l] of Object.entries(LAYERS)) { const name = document.createElement('label'), pick = document.createElement('select'); name.textContent = l.name; name.htmlFor = pick.id = 'layer-' + k; pick.append(...l.ways.map(w => new Option(WAYS[w], w, false, w === l.way))); pick.onchange = () => { ears[1].ways[k] = pick.value; }; $('layers').append(name, pick); }
 $('sound').onclick = async () => { const b = $('sound'); try { if (voices.on) await voices.stop(); else await voices.start(); } catch (e) { console.warn('No sound here.', e); } b.setAttribute('aria-pressed', voices.on); b.textContent = voices.on ? 'Turn sound off' : 'Turn sound on'; };
 const SIDES = ['ahead', 'ahead left', 'left', 'behind left', 'behind', 'behind right', 'right', 'ahead right'];
-function where(v) { if (v.layer) return v.layer === 'ambient' ? 'everywhere' : `far off, ${SIDES[(Math.round((-v.turn - yaw()) / (Math.PI / 4)) % 8 + 8) % 8]}`; const dx = v.at[0] - head[0], dy = v.at[1] - head[1], dz = v.at[2] - head[2], flat = Math.hypot(dx, dz), d = Math.hypot(dx, dy, dz); if (flat < 0.8 * Math.max(v.wide[0], v.wide[2], 0.6)) return dy > 0 ? 'overhead' : 'all round'; const a = Math.atan2(-dx, -dz) - yaw(); return `${d.toFixed(1)} m, ${SIDES[(Math.round(a / (Math.PI / 4)) % 8 + 8) % 8]}`; }
+function where(v) { if (v.layer === 'field') { const [x, y, z] = v.way, flat = Math.hypot(x, z); return y > 0.75 ? 'overhead' : flat < 0.35 ? 'all round' : `mostly ${SIDES[(Math.round((Math.atan2(-x, -z) - yaw()) / (Math.PI / 4)) % 8 + 8) % 8]}`; } if (v.layer) return v.layer === 'ambient' ? 'everywhere' : `far off, ${SIDES[(Math.round((-v.turn - yaw()) / (Math.PI / 4)) % 8 + 8) % 8]}`; const dx = v.at[0] - head[0], dy = v.at[1] - head[1], dz = v.at[2] - head[2], flat = Math.hypot(dx, dz), d = Math.hypot(dx, dy, dz); if (flat < 0.8 * Math.max(v.wide[0], v.wide[2], 0.6)) return dy > 0 ? 'overhead' : 'all round'; const a = Math.atan2(-dx, -dz) - yaw(); return `${d.toFixed(1)} m, ${SIDES[(Math.round(a / (Math.PI / 4)) % 8 + 8) % 8]}`; }
 function tellAll() {
   const kinds = {}; for (const v of ear.volumes) { const k = kinds[v.of] ??= { of: v.of, loud: 0, back: 0, first: v }; k.loud += v.loud; if (v.via && v.via !== 'bend') k.back += v.loud; if (v.loud > k.first.loud) k.first = v; } // one line to a kind, placed by its loudest volume
   const best = Object.values(kinds).sort((a, b) => b.loud - a.loud), top = best[0]?.loud || 1;
   rows.forEach((li, k) => { const v = best[k], on = v && v.loud > 0.002; li.hidden = !on; if (!on) return; const [i, name, at] = li.children; li.style.setProperty('--c', '#' + KINDS[v.of].color.toString(16).padStart(6, '0')); li.style.setProperty('--w', Math.round(Math.sqrt(v.loud / top) * 100) + '%'); li.style.setProperty('--d', Math.round(Math.sqrt(v.loud / top) * (1 - v.back / v.loud) * 100) + '%'); name.textContent = KINDS[v.of].name; at.textContent = where(v.first) + (v.first.via ? v.first.via === 'bend' ? ', round a corner' : `, off ${BOUNCE[v.first.via].name}` : ''); });
   $('echoes').textContent = !show.late ? '' : room.sources.filter(s => s.on).map(s => { // how long after the straight way each of its louder reflections comes
     const straight = Math.hypot(...s.at.map((v, j) => v - head[j])), late = ear.volumes.filter(v => v.from === s && v.via && v.via !== 'bend' && v.loud > 2e-4).sort((a, b) => b.loud - a.loud).slice(0, 3).map(v => Math.max(Math.round((v.path - straight) * stretch / 343 * 1000), 0)).sort((a, b) => a - b); return late.length ? `${KINDS[s.of].name}: echoes after ${late.join(', ')} ms` : ''; }).filter(Boolean).join('\n');
-  $('reads').textContent = `${Math.round(ear.open * 100)}% open sky. ${ear.walls ? `Walls about ${ear.walls.toFixed(1)} m off.` : 'No walls near.'} ${ear.volumes.length} volumes. ${Math.round(100 * best.reduce((s, k) => s + k.back, 0) / Math.max(best.reduce((s, k) => s + k.loud, 0), 1e-6))}% of the sound is reflected (the paler part of each bar). Listening takes ${spent.toFixed(2)} ms a frame.`;
+  $('reads').textContent = `${Math.round(ear.open * 100)}% open sky. ${ear.walls ? `Walls about ${ear.walls.toFixed(1)} m off.` : 'No walls near.'} ${ear.volumes.length} volumes. ${Math.round(100 * best.reduce((s, k) => s + k.back, 0) / Math.max(best.reduce((s, k) => s + k.loud, 0), 1e-6))}% of the sound is reflected (the paler part of each bar). ${ear.lingers ? `Echoes linger ${ear.lingers.toFixed(2)} s here. ` : ''}Listening takes ${spent.toFixed(2)} ms a frame.`;
 }
 setInterval(() => { if (!document.hidden) tellAll(); }, 250);
 
@@ -184,7 +192,7 @@ let last = 0;
 function listen(dt) {
   owed = Math.min(owed + many * dt, many * 0.05 + 1); const n = Math.floor(owed), t = performance.now(), lines = [], dots = []; owed -= n;
   ear.heard = show.ears ? pano.heard : null; if (show.ears) pano.age(dt, n); const from = [head[0], head[1] - (inside ? 0.12 : 0), head[2]], thin = Math.max(Math.round(n / 5), 1); let k = 0;
-  Object.assign(ear, { bounces: show.bounces, bends: show.bends, back: show.back, deep }); tiles.visible = ear !== ears[0] && show.volumes;
+  Object.assign(ear, { bounces: show.bounces, bends: show.bends, back: show.back, deep }); tiles.visible = ear === ears[1] && show.volumes; balls.visible = ear === ears[2] && show.volumes; using.forEach((m, k) => { const o = ear.near?.[k]; m.visible = Boolean(o); if (o) { m.position.set(...ear.places[o.at]); m.material.opacity = 0.08 + 0.5 * o.share; } });
   ear.traced = (s, places, seen) => { // the path in the source's colour, and a paler line home from wherever it can see the head
     const c = colors[s.of]; if (show.rays && Math.random() < 0.18) { let p = s.at.slice(); places.forEach((q, j) => { lines.push([p, c], [q, c]); if (seen[j]) lines.push([q, c], [from, grey]); p = q; }); }
     if (show.puffs) places.forEach((q, j) => { if (seen[j] && Math.random() < 0.3) dots.push([q, c]); }); };
@@ -195,7 +203,7 @@ function listen(dt) {
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; clock.value += dt;
   const w = canvas.clientWidth, h = canvas.clientHeight, sharp = Math.min(devicePixelRatio, 2); if (w && h && (canvas.width !== Math.floor(w * sharp) || canvas.height !== Math.floor(h * sharp))) { renderer.setPixelRatio(sharp); renderer.setSize(w, h, false); camera.aspect = w / h; }
-  step(dt); aim(dt); live(); listen(dt); voices.play(ear.volumes, head, yaw(), show.late ? stretch : 0); if (show.ears) pano.draw(yaw(), dt); rain.visible = show.rain && !calm; if (rain.visible) fall(dt); drawVolumes();
+  step(dt); aim(dt); live(); listen(dt); voices.play(ear.volumes, head, yaw(), show.late ? stretch : 0, ear.field, ear.tails); if (show.ears) pano.draw(yaw(), dt); rain.visible = show.rain && !calm; if (rain.visible) fall(dt); drawVolumes();
   puffs.material.uniforms.uTall.value = canvas.height / Math.tan(camera.fov * Math.PI / 360); beams.visible = show.rays; puffs.visible = show.puffs; renderer.render(scene, camera);
 }
 requestAnimationFrame(t => { last = t; frame(t); });

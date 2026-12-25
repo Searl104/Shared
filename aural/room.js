@@ -1,6 +1,7 @@
 /* The test room, in metres: a yard with paving, a leafy lawn, a strip of sand running into water, a roof on four pillars, a few basalt posts, and a wall to hide behind. */
 const smooth = (a, b, x) => { x = Math.min(Math.max((x - a) / (b - a), 0), 1); return x * x * (3 - 2 * x); };
 export const SIZE = { west: -12, east: 12, north: -10, south: 16 };
+export const HEADS = { west: -11.6, east: 11.6, north: -9.6, south: 9 }; // where a head may be
 export const room = {
   sea: -0.25,
   land: (x, z) => -1.5 * smooth(5.5, 15, z + Math.sin(x * 0.5) * 0.5),

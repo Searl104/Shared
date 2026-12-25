@@ -160,6 +160,7 @@ export function makeEar(world) {
     for (const v of volumes) for (const o of volumes) if (o !== v && o.of === v.of && o.via === v.via && o.from === v.from && v.sum[0] >= o.sum[0] && o.sum[0] && gap(v, o.to, o.pathTo) < reach(v.to) * 0.55) { v.sum = v.sum.map((x, j) => x + o.sum[j]); o.sum = [0, 0, 0, 0, 0, 0, 0, 0]; }
     for (const v of volumes) { const s = v.sum; v.goal = s[0] / Math.max(counted, 1); if (s[0]) v.pathTo = s[7] / s[0]; if (s[0]) for (let j = 0; j < 3; j++) { v.to[j] = s[1 + j] / s[0]; v.spread[j] = Math.sqrt(Math.max(s[4 + j] / s[0] - v.to[j] ** 2, 0.01)); } }
   }
+  ear.tools = { sounds, thrown, strength, beyond }; // for baking
   ear.cast = cast; ear.forget = () => { cells.clear(); counted = up = clear = near = far_ = 0; };
   return ear;
 }

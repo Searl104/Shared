@@ -1,4 +1,4 @@
-// Chooses, drags, turns, resizes, raises, removes and undoes placed things with a real mouse, finger and keys. Usage: node shaping.js mouse|touch basket|mark|lectern|many|arrows|slides|rings|export|tree|look|caught [folder for pictures]
+// Chooses, drags, turns, resizes, raises, removes and undoes placed things with a real mouse, finger and keys. Usage: node shaping.js mouse|touch basket|mark|lectern|many|arrows|slides|rings|export|tree|look|caught|editor|flags|new|outline [folder for pictures]
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), I = path.join(__dirname, '../../island/'), [, , how = 'mouse', part = 'basket', pics] = process.argv;
 (async () => {
   const docs = JSON.parse(fs.readFileSync(path.join(__dirname, '../../assets/data/placed-objects.json'))).builds, touch = how === 'touch'; docs['test-orb'] = { run: 'orb -52,240 blue size 2' };
@@ -53,6 +53,29 @@ const fs = require('fs'), path = require('path'), { chromium } = require('playwr
     await p.keyboard.press('Tab'); await wait(300); console.log('let go:', await p.evaluate(() => !document.pointerLockElement), await says()); const b_ = await way(); await send('pointermove', 100, 0); console.log('still:', JSON.stringify(b_) === JSON.stringify(await way()));
     await p.keyboard.press('Tab'); await wait(300); await p.keyboard.press('g'); await wait(300); console.log('closed, let go:', await p.evaluate(() => [!document.pointerLockElement, document.getElementById('shaper').open, document.getElementById('tree').open])); await p.keyboard.press('g'); await wait(300);
   }
+  if (['editor', 'flags', 'new', 'outline'].includes(part)) await p.keyboard.press('Tab');
+  if (part === 'editor') {
+    const same = (a, c) => JSON.stringify(a) === JSON.stringify(c), see = () => p.evaluate(() => T.hands.values()), pick = n => p.evaluate(n => T.hands.pick({ leads: [{ id: 'baskets', n }], whole: false }), n), first = await stone('baskets', 0);
+    await pick(0); console.log('values:', await see()); await shot('editor');
+    await p.evaluate(() => T.hands.set({ x: -60, z: 230, turn: 90, size: 3 })); await wait(300); const v1 = await see(); console.log('exact:', v1.x, v1.z, v1.turn, v1.size); await p.evaluate(() => T.hands.drop()); await wait(300); console.log('on the ground:', (await see()).ground);
+    await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z'); await wait(400); console.log('undone:', same(first, await stone('baskets', 0))); await p.keyboard.press('Control+y'); await wait(400); console.log('redone:', (await see()).x); await p.keyboard.press('Control+z'); await wait(300);
+    await p.keyboard.press('Control+d'); await wait(500); const made = await p.evaluate(() => [T.hands.chosen?.refs, T.builds.stones.filter(s => s.id === 'baskets-copy-1').length]); console.log('copied:', JSON.stringify(made), await says()); await p.keyboard.press('Control+z'); await wait(400); console.log('copy gone:', await p.evaluate(() => T.builds.recipes.has('baskets-copy-1') && T.builds.stones.some(s => s.id === 'baskets-copy-1')));
+  }
+  if (part === 'flags') {
+    const same = (a, c) => JSON.stringify(a) === JSON.stringify(c), pick = n => p.evaluate(n => T.hands.pick({ leads: [{ id: 'baskets', n }], whole: false }), n), first = await stone('baskets', 0);
+    await pick(0); await p.evaluate(() => T.hands.flag([{ id: 'baskets', n: 0 }], 'lock', true)); await wait(300); await p.evaluate(() => T.hands.set({ x: 0 })); await p.keyboard.press('q'); await wait(300); console.log('locked, unmoved:', same(first, await stone('baskets', 0)), await says()); await p.evaluate(() => T.hands.flag([{ id: 'baskets', n: 0 }], 'lock', false)); await wait(300);
+    await pick(0); await p.keyboard.press('h'); await wait(400); console.log('hidden:', await stone('baskets', 0), await saved('baskets') !== null, await p.evaluate(() => T.builds.hidden)); await p.evaluate(() => T.hands.flag([{ id: 'baskets', n: 0 }], 'hide', false)); await wait(400); console.log('shown:', same(first, await stone('baskets', 0)));
+  }
+  if (part === 'new') {
+    for (const kind of ['column', 'boulder', 'menhir', 'slab', 'block', 'seat', 'cap', 'basket']) { await p.evaluate(k => T.hands.add(k), kind); await wait(250); console.log('new', kind, await p.evaluate(() => JSON.stringify(T.hands.chosen?.refs) + ' ' + T.hands.values()?.ground)); await p.keyboard.press('Control+z'); await wait(250); }
+  }
+  if (part === 'outline') {
+    const rows = () => p.evaluate(() => document.getElementById('treebody').innerText.replace(/\s+/g, ' ').slice(0, 700)); console.log(await rows()); await shot('outline');
+    await p.keyboard.press('n'); await wait(400); console.log('palette open:', await p.evaluate(() => [document.getElementById('palette').open, document.getElementById('inspector').open])); await shot('palette'); await p.keyboard.press('n'); await wait(300);
+    await p.evaluate(() => T.hands.flag([{ id: 'baskets' }], 'hide', true)); await wait(700); console.log('set hidden:', await p.evaluate(() => [T.builds.stones.filter(s => s.id === 'baskets').length, T.builds.hidden.length])); await p.evaluate(() => T.hands.flag([{ id: 'baskets' }], 'hide', false)); await p.evaluate(() => T.hands.rename({ id: 'baskets' }, 'Lost baskets')); await p.evaluate(() => T.hands.file(['baskets'], 'Test folder')); await wait(800); console.log(await rows());
+    const find = p.locator('#tree input').first(); await find.fill('shelter'); await wait(700); console.log('search:', await rows()); await find.fill(''); await wait(500);
+    await p.evaluate(() => T.hands.pick({ leads: [{ id: 'baskets', n: 2 }], whole: false })); await wait(700); console.log('lit:', await p.evaluate(() => document.querySelectorAll('#tree [aria-selected=true], #tree .on').length)); if (pics) await shot('outline-chosen');
+  }
   if (part === 'look') {
     const way = () => p.evaluate(() => [T.facing.y, T.gimbal.pitch, Boolean(document.pointerLockElement)].map(v => typeof v === 'number' ? +v.toFixed(3) : v)); await p.mouse.move(400, 330); await wait(200);
     const a = await way(); await p.mouse.move(500, 300, { steps: 4 }); await wait(200); console.log('the mouse turns the view:', a, await way());
@@ -66,9 +89,9 @@ const fs = require('fs'), path = require('path'), { chromium } = require('playwr
     if (touch) await press('#treefold');
     console.log('top:', await p.evaluate(() => [...document.querySelectorAll('#tree .name')].map(e => e.textContent)));
     await row('Baskets', '.twist'); await row('Basket 3'); await wait(300); console.log('from the tree:', await says(), await lit());
-    if (!touch) { await p.evaluate(() => [...document.querySelectorAll('#tree .name')].find(e => e.textContent === 'Basket 5').dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true }))); console.log('and one more:', await says(), await lit()); }
-    await row('Baskets'); console.log('the set:', await says(), (await lit()).length); await row('Book platform', '.go'); await wait(700); console.log('went to', await p.evaluate(() => T.camera.position.toArray().map(Math.round))); await shot('tree');
-    await row('Grown here', '.twist'); console.log('grown:', await p.evaluate(() => [...document.querySelectorAll('#tree .name')].map(e => e.textContent).filter(t => /Col|Fal|She|Sto/.test(t))));
+    if (!touch) { await p.evaluate(() => [...document.querySelectorAll('#tree .name')].find(e => e.textContent === 'Basket 5').dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }))); console.log('and one more:', await says(), await lit()); }
+    await row('Baskets'); console.log('the set:', await says(), (await lit()).length); await row('Platform', '.go'); await wait(700); console.log('went to', await p.evaluate(() => T.camera.position.toArray().map(Math.round))); await shot('tree');
+    await row('Island', '.twist'); await row('Stones', '.twist'); await row('Plants', '.twist'); console.log('grown:', await p.evaluate(() => [...document.querySelectorAll('#tree .name')].map(e => e.textContent).filter(t => /Col|Fal|She|Sto|ern|eed|rass|ush/.test(t))));
   }
   if (part === 'export') { for (let k = 0; k < 2; k++) { await press('#shapeexport'); console.log('export:', await says(), await p.evaluate(() => JSON.stringify(SENT.splice(0)))); } }
   if (part === 'many' || ['arrows', 'slides', 'rings'].includes(part)) {

@@ -106,7 +106,7 @@
   .plantrow { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .plantslide { display: block; width: 100%; height: 40px; margin: 0; accent-color: #6d95ff; touch-action: none; }
   #controls #plantnow { margin: 0 0 8px; font-variant-numeric: tabular-nums; }
-  .tracing :is(#controls, #marker, #shaper, #tree, #balance), body:has(#balance[open]) :is(#controls, #marker, #shaper, #tree) { visibility: hidden; }
+  .tracing :is(#controls, #marker, #shaper, #tree, #inspector, #palette, #balance), body:has(#balance[open]) :is(#controls, #marker, #shaper, #tree, #inspector, #palette) { visibility: hidden; }
   #balanceopen { width: 100%; margin-top: 2px; background: #2f3750; }
   #balance { z-index: 3; }
   #balance .top { display: flex; align-items: center; gap: 14px; margin: 10px 0 6px; }
@@ -129,8 +129,8 @@
   #marker { position: fixed; inset: calc(env(safe-area-inset-top) + 60px) auto auto calc(env(safe-area-inset-left) + 12px); z-index: 2; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); margin: 0; padding: 8px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
   .looking :is(.stick, .wheel, .leg) { visibility: hidden; pointer-events: none; } /* the mouse steers the view, so they would only be in its way */
   /* The tree of objects, on the right while the shaping toolbar is open. */
-  #tree { position: fixed; inset: calc(env(safe-area-inset-top) + 222px) calc(env(safe-area-inset-right) + 12px) auto auto; z-index: 1; box-sizing: border-box; width: min(270px, calc(100vw - 24px)); max-height: calc(100vh - 420px); margin: 0; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
-  #tree[open] { display: flex; flex-direction: column; } #tree.small { width: auto; } #tree.small #treebody { display: none; }
+  #tree { position: fixed; color: #eef1f8; inset: var(--under, 222px) calc(env(safe-area-inset-right) + 12px) auto auto; z-index: 1; box-sizing: border-box; width: min(300px, calc(100vw - 24px)); max-height: max(calc(100vh - var(--under, 222px) - 200px), 120px); margin: 0; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
+  #tree[open] { display: flex; flex-direction: column; } #tree.small { width: auto; } #tree.small :is(#treebody, .seek, #treenew, #treeall) { display: none; }
   #tree .head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 4px 14px; font-size: 15px; }
   #tree button { min-width: 0; min-height: 0; margin: 0; background: none; color: inherit; border-radius: 8px; font-size: 13px; text-align: left; } #tree .head button { min-height: 34px; padding: 0 10px; color: #c3cbdd; }
   #treebody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 6px 8px; touch-action: pan-y; } #tree ul { list-style: none; margin: 0; padding: 0; }
@@ -138,11 +138,32 @@
   #tree .twist { flex: none; width: 26px; height: 32px; padding: 0; text-align: center; color: #aab3c8; } #tree .twist[aria-expanded="true"] { transform: rotate(90deg); }
   #tree .name { flex: 1; height: 32px; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #tree .name small { margin-left: 7px; color: #aab3c8; font-size: 12px; }
   #tree .go { flex: none; width: 34px; height: 32px; padding: 0; text-align: center; font-size: 16px; color: #aab3c8; }
+  #tree .head span { display: flex; } #tree .seek { flex: none; padding: 0 10px 6px; }
+  #tree input { box-sizing: border-box; width: 100%; min-width: 0; height: 32px; margin: 0; padding: 0 9px; border: 1px solid #3b4666; border-radius: 8px; background: #11151f; color: #eef1f8; font: inherit; font-size: 16px; }
+  #tree .row .write { flex: 1; width: auto; height: 28px; } #tree .name { display: block; box-sizing: border-box; line-height: 32px; font-size: 13px; cursor: default; border-radius: 8px; -webkit-user-select: none; user-select: none; } #tree .name[hidden] { display: none; }
+  #tree .folder .name { font-weight: 600; } #tree .row.off .name { opacity: .45; } #tree .row.drop { outline: 2px solid #ffbd38; outline-offset: -2px; } #tree .none { margin: 8px; font-size: 13px; color: #aab3c8; }
+  #tree .sign { flex: none; width: 26px; height: 32px; padding: 0; text-align: center; font-size: 13px; color: #aab3c8; } #tree .sign.go { font-size: 16px; } #tree .sign[aria-pressed="true"] { color: #ffcf6b; }
+  @media (hover: hover) and (pointer: fine) { #tree input { font-size: 13px; } #tree .sign:not([aria-pressed="true"]) { opacity: 0; } #tree .row:hover .sign, #tree .sign:focus-visible { opacity: 1; } }
   @media (hover: hover) { #tree .row:not(.lit):hover { background: #2f3750; } }
-  @media (pointer: coarse) { #tree :is(.twist, .name, .go) { height: 40px; } #tree .twist { width: 32px; } #tree .go { width: 42px; } }
-  @media (min-width: 760px) { #tree { top: 60px; max-height: calc(100vh - 84px); } }
-  @media (min-width: 760px) and (max-width: 1240px) { #tree { top: 118px; max-height: calc(100vh - 142px); } }
+  @media (pointer: coarse) { #tree :is(.twist, .name, .sign) { height: 40px; line-height: 40px; } #tree .twist { width: 32px; } #tree .sign { width: 34px; } }
+  @media (min-width: 760px) { #tree { max-height: calc(100vh - var(--under, 118px) - 12px); } }
+  /* The details of what is chosen, on the left, and the palette of new things under the toolbar. */
+  :is(#inspector, #palette) { position: fixed; z-index: 1; box-sizing: border-box; margin: 0; padding: 10px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; font-size: 13px; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
+  #inspector { inset: var(--under, 222px) auto auto calc(env(safe-area-inset-left) + 12px); width: 236px; max-height: calc(100vh - var(--under, 222px) - 12px); overflow: auto; overscroll-behavior: contain; }
+  #inspector [hidden] { display: none; } #inspector p { margin: 0 2px 8px; color: #aab3c8; line-height: 1.35; }
+  #inspector input { box-sizing: border-box; width: 100%; min-width: 0; height: 30px; margin: 0; padding: 0 8px; border: 1px solid #38415c; border-radius: 8px; background: #181d2c; color: inherit; font: inherit; -webkit-user-select: text; user-select: text; appearance: textfield; -moz-appearance: textfield; } #inspector input:disabled { opacity: .5; }
+  #inspector input::-webkit-inner-spin-button { display: none; }
+  #inspector .fields { display: grid; gap: 5px; margin: 8px 0; } #inspector .field { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; }
+  #inspector .field label { padding: 6px 2px; color: #c3cbdd; cursor: ew-resize; touch-action: none; -webkit-user-select: none; user-select: none; }
+  :is(#inspector, #palette) button { min-width: 0; min-height: 32px; margin: 0; padding: 0 6px; border-radius: 8px; background: #2f3750; color: inherit; font-size: 13px; } :is(#inspector, #palette) button[aria-pressed="true"] { background: #2a55c4; } #inspector button:disabled { opacity: .4; }
+  #inspector .acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px; }
+  #inspector .snap { display: grid; grid-template-columns: 50px repeat(3, minmax(0, 1fr)); align-items: end; gap: 5px; } #inspector .snap label { font-size: 11px; color: #aab3c8; } #inspector .snap input { padding: 0 5px; font-size: 13px; color: #eef1f8; }
+  #palette { z-index: 3; inset: var(--under, 222px) 0 auto 0; margin: 0 auto; width: min(420px, calc(100vw - 24px)); background: rgba(20, 24, 36, .96); }
+  #palette .head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px 4px; font-size: 15px; } #palette .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; } #palette .tiles button { min-height: 44px; }
+  @media (pointer: coarse) { #inspector :is(input, button) { min-height: 38px; } #inspector input { font-size: 16px; } }
   /* The shaping toolbar: two rows on a phone, one where there is room. */
+  @media (min-width: 1400px) { #tree, #inspector { top: 60px; max-height: calc(100vh - 72px); } }
+  @media (max-width: 759px) { body:has(#inspector[open]) #tree, body:has(#palette[open]) :is(#tree, #inspector) { visibility: hidden; } } /* one at a time where there is little room */
   #shaper { position: fixed; inset: calc(env(safe-area-inset-top) + 60px) auto auto calc(env(safe-area-inset-left) + 12px); z-index: 2; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); margin: 0; padding: 8px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
   #shapetop { display: flex; align-items: center; gap: 8px; margin: 0 0 6px 4px; } #shaper #shapeexport { flex: none; min-height: 30px; padding: 0 12px; font-size: 13px; } #shaper #shapeexport[hidden] { display: none; }
   #shapesays { flex: 1; margin: 0; min-height: 18px; font-size: 13px; line-height: 1.35; color: #c3cbdd; }
@@ -150,8 +171,8 @@
   #shaper button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 46px; padding: 2px 0; border-radius: 10px; background: #2f3750; touch-action: none; -webkit-user-select: none; user-select: none; }
   #shaper button b { font-size: 18px; line-height: 1.1; font-weight: 500; } #shaper #shapeadd b { font-size: 13px; line-height: 20px; } #shaper button small { font-size: 11px; line-height: 1.2; color: #c3cbdd; }
   #shaper button[aria-pressed="true"], #shaper button.go { background: #2a55c4; } #shaper button:disabled { opacity: .4; }
-  body:has(#shaper[open]) #controls { top: calc(env(safe-area-inset-top) + 212px); max-height: calc(100vh - 224px); }
-  @media (min-width: 760px) { #shaper { top: 8px; left: 0; right: 0; margin: 0 auto; width: min(700px, calc(100vw - 260px)); } #shapekeys { grid-template-columns: repeat(12, minmax(0, 1fr)); } body:has(#shaper[open]) #controls { top: 104px; max-height: calc(100vh - 116px); } }
+  body:has(#shaper[open]) #controls { top: var(--under, 212px); max-height: calc(100vh - var(--under, 212px) - 12px); z-index: 4; }
+  @media (min-width: 760px) { #shaper { top: 8px; left: 0; right: 0; margin: 0 auto; width: min(760px, calc(100vw - 24px)); } #shapekeys { grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; } body:has(#shaper[open]) #controls { top: 104px; max-height: calc(100vh - 116px); } }
   #markkeys, #markline { display: flex; gap: 6px; }
   #markline { margin-top: 6px; }
   #marker button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; border-radius: 10px; background: #2f3750; font-size: 14px; }
@@ -253,7 +274,10 @@
       <tr><th scope="row">Shape things</th><td>Button above</td><td>G</td><td>View</td></tr>
       <tr><th scope="row">Shaping: look, or free the pointer</th><td>Wheel, sticks</td><td>Mouse, Tab</td><td>Right stick</td></tr>
       <tr><th scope="row">Shaping: choose, move</th><td>Tap, drag</td><td>Click, drag</td><td>A</td></tr>
-      <tr><th scope="row">Shaping: choose several</th><td>Add, then tap</td><td>Shift-click</td><td>Add, then A</td></tr>
+      <tr><th scope="row">Shaping: choose several</th><td>Several, then tap</td><td>Shift-click</td><td>Several, then A</td></tr>
+      <tr><th scope="row">Shaping: new, copy</th><td>New, Copy</td><td>N, Ctrl D</td><td></td></tr>
+      <tr><th scope="row">Shaping: focus, hide, to ground, snap</th><td>Details</td><td>F, H, End, B</td><td></td></tr>
+      <tr><th scope="row">Shaping: undo, redo</th><td>Undo, Redo</td><td>Ctrl Z, Ctrl Y</td><td></td></tr>
       <tr><th scope="row">Shaping: turn, size</th><td>Toolbar</td><td>Q E, − +</td><td>D-pad</td></tr>
       <tr><th scope="row">Shaping: height</th><td>Toolbar</td><td>Page up, down</td><td>X Y</td></tr>
       <tr><th scope="row">Collisions</th><td>Button above</td><td>X</td><td>–</td></tr>
@@ -271,22 +295,29 @@
 <dialog id="shaper" aria-label="Shape things">
   <div id="shapetop"><p id="shapesays" role="status"></p><button id="shapeexport" hidden title="Ask Claude to write what you have shaped into the source files">Export</button></div>
   <div id="shapekeys" role="toolbar" aria-label="Actions">
+    <button id="shapenew" title="Place something new where the laser points (N)"><b>＋</b><small>New</small></button>
     <button id="shapemove" aria-pressed="false"><b>✥</b><small>Move</small></button>
     <button data-do="turn -1" aria-label="Turn left"><b>↺</b><small>Turn</small></button>
     <button data-do="turn 1" aria-label="Turn right"><b>↻</b><small>Turn</small></button>
     <button data-do="size -1" aria-label="Smaller"><b>−</b><small>Size</small></button>
     <button data-do="size 1" aria-label="Larger"><b>+</b><small>Size</small></button>
-    <button id="shapeadd" aria-pressed="false" aria-label="Choose several" title="Choose several. With a mouse, Shift-click does the same"><b>⊕</b><small>Add</small></button>
+    <button id="shapeadd" aria-pressed="false" aria-label="Choose several" title="Choose several. With a mouse, Shift-click does the same"><b>⊕</b><small>Several</small></button>
     <button data-do="lift -1" aria-label="Lower"><b>↓</b><small>Height</small></button>
     <button data-do="lift 1" aria-label="Raise"><b>↑</b><small>Height</small></button>
     <button id="shapeset" aria-pressed="false" aria-label="Whole set"><b>⁂</b><small>Set</small></button>
+    <button id="shapecopy" title="Duplicate (Ctrl+D)"><b>⧉</b><small>Copy</small></button>
     <button id="shapedelete"><b>✕</b><small>Delete</small></button>
     <button id="shapeundo"><b>↶</b><small>Undo</small></button>
+    <button id="shaperedo" title="Redo (Ctrl+Y)"><b>↷</b><small>Redo</small></button>
+    <button id="shapedetails" title="Exact position, turn and size"><b>≡</b><small>Details</small></button>
     <button id="shapeshut" class="go"><b>✓</b><small>Done</small></button>
   </div>
 </dialog>
+<dialog id="inspector" aria-label="Details"></dialog>
+<dialog id="palette" aria-label="Add an object"></dialog>
 <dialog id="tree" aria-label="Objects in the scene">
-  <div class="head"><b>Objects</b><button id="treefold" aria-controls="treebody">Hide</button></div>
+  <div class="head"><b>Scene</b><span><button id="treenew" title="Put what is chosen in a new folder" aria-label="New folder">＋</button><button id="treeall" title="Open or shut all folders" aria-label="Open or shut all folders">⊟</button><button id="treefold" aria-controls="treebody">Hide</button></span></div>
+  <div class="seek"><input id="treeseek" type="text" placeholder="Search" aria-label="Search the scene" autocomplete="off" spellcheck="false"></div>
   <div id="treebody"></div>
 </dialog>
 <dialog id="marker" aria-label="Mark places">
@@ -344,7 +375,7 @@ for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons && !shown.keys.size && !shown.looking) { show(); refresh(); } }, true);
 addEventListener('keydown', e => {
   shown.blind = false;
-  if (FLIGHT.test(e.code) && !e.target.matches?.('input')) shown.keys.add(e.code); else if (!/^(Key[LFXCGMQE]|Tab|Minus|Equal|Page(Up|Down)|Delete|Space|Shift(Left|Right))$/.test(e.code)) show(); // the flying and walking keys leave the view clear
+  if (FLIGHT.test(e.code) && !e.target.matches?.('input')) shown.keys.add(e.code); else if (!/^(Key[LFXCGMQENHBYZ]|End|Tab|Minus|Equal|Page(Up|Down)|Delete|Space|Shift(Left|Right))$/.test(e.code)) show(); // the flying and walking keys leave the view clear
   refresh();
 }, true);
 addEventListener('keyup', e => { shown.keys.delete(e.code); refresh(); }, true);
@@ -3184,13 +3215,15 @@ async function start(saved) {
       for (const mesh of made[s.name]) { mesh.setMatrixAt(s.slot, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[s.slot * 16 + 3] = s.clean; mesh.instanceMatrix.array[s.slot * 16 + 7] = kindOf(s); } mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere?.union(s.ball); }
     };
     function build() {
-      const lists = {}; api.stones = []; let bares = 0;
+      const lists = {}; api.stones = []; api.hidden = []; let bares = 0;
       for (const [id, recipe] of recipes) {
         if (isMark(recipe)) continue;
         let list; try { list = layOut({ ...recipe, id }, island.height); } catch (error) { console.warn('That recipe could not be built:', id, error); continue; }
         for (const raw of list) {
+          if (recipe.only && !recipe.only.includes(raw.n)) continue; // a copy of a few pieces
           const s = shifted(raw, recipe.shift?.[raw.n]);
           if (s.shape === 'clearing') { if (bares < 12) bare[bares++].set(s.x, s.z, s.size / 2, 0); continue; }
+          if (recipe.hide === true || recipe.hide?.includes?.(raw.n)) { api.hidden.push({ id, item: raw.n, shape: s.shape }); continue; }
           const stone = stand(s, id); if (!stone || (lists[stone.name] ??= []).length >= HOLD) continue;
           stone.raw = raw; stone.said = s; lists[stone.name].push(stone); api.stones.push(stone);
         }
@@ -3483,7 +3516,7 @@ async function start(saved) {
     api.redraw = () => {
       caps = builds.stones.filter(s => s.shape === 'cap').map(s => ({ x: s.m.x, z: s.m.z, r: s.m.size * 0.19, y: s.box.max.y }));
       kept = [];
-      for (const [id, r] of builds.recipes) if (isMark(r)) try { kept.push(gather(id, r, 0)); } catch (error) { console.warn('That mark could not be drawn:', id, error.message); }
+      for (const [id, r] of builds.recipes) if (isMark(r) && !r.hide) try { kept.push(gather(id, r, 0)); } catch (error) { console.warn('That mark could not be drawn:', id, error.message); }
       shownAt = ''; pour();
     };
     // While a line, path or ring is being made, its loose end follows the laser.
@@ -3505,10 +3538,12 @@ async function start(saved) {
       return best;
     };
     /* Running a command. It answers in a few words, and throws a plain sentence if it can't. */
-    const undone = [], said = { orb: 'Orb', line: 'Line', path: 'Path', ring: 'Ring' };
+    const undone = [], redone = [], said = { orb: 'Orb', line: 'Line', path: 'Path', ring: 'Ring' };
     const saveAll = async entries => { const all = await Promise.all(entries.map(([id, recipe]) => builds.save(api.db?.(), id, recipe))); draw(); return all.every(Boolean); };
-    api.change = entries => { undone.push(entries.map(([id]) => [id, builds.recipes.has(id) ? JSON.parse(JSON.stringify(builds.recipes.get(id))) : null])); if (undone.length > 50) undone.shift(); return saveAll(entries); }; // several at once count as one step back
-    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
+    const asIs = entries => entries.map(([id]) => [id, builds.recipes.has(id) ? JSON.parse(JSON.stringify(builds.recipes.get(id))) : null]);
+    api.change = entries => { redone.length = 0; undone.push(asIs(entries)); if (undone.length > 50) undone.shift(); return saveAll(entries); }; // several at once count as one step back
+    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); redone.push(asIs(last)); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
+    api.again = async () => { const next = redone.pop(); if (!next) throw new Error('Nothing to redo.'); undone.push(asIs(next)); return saveAll(next); };
     const put = async (id, recipe) => { const kept = await api.change([[id, recipe]]); return kept ? '' : ' It is only on this screen, not saved.'; };
     const fresh = kind => { let n = 1; while (builds.recipes.has(`${kind}-${n}`)) n++; return `${kind}-${n}`; };
     const previews = () => [...builds.recipes].filter(([, r]) => r.preview).map(([id]) => id);
@@ -4273,7 +4308,7 @@ async function start(saved) {
     b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); b.classList.add('live'); if (id === 'run') foot.held = true; else leap(); try { b.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, () => { b.classList.remove('live'); if (id === 'run') foot.held = false; });
   }
-  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker, #shaper, #tree)'); // those stay open while we move about
+  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker, #shaper, #tree, #inspector, #palette)'); // those stay open while we move about
   window.addEventListener('keydown', e => {
     if (!walking || e.target.matches?.('input') || e.target.closest?.('dialog') || elsewhere()) return;
     if (e.key === 'Shift') foot.shift = true;
@@ -5575,6 +5610,8 @@ function islandPhysics(rate) {
     }
     const trim = () => { for (const mesh of rims) { mesh.of.forEach((s, k) => mesh.setMatrixAt(k, s.place)); mesh.instanceMatrix.needsUpdate = true; } };
 
+    const heeds = [], heed = () => { for (const f of heeds) f(); }; // the inspector listens here
+
     /* Choosing. */
     const stones = () => !chosen || chosen.mark ? [] : builds.stones.filter(s => chosen.keys.has(s.id + '/' + s.item));
     const partsOf = (lead, whole) => {
@@ -5583,12 +5620,13 @@ function islandPhysics(rate) {
       if (list.some(s => s.shape === 'plinth' || s.shape === 'book')) for (const o of builds.stones) if (!list.includes(o) && (o.shape === 'plinth' || o.shape === 'book') && list.some(s => (s.shape === 'plinth' || s.shape === 'book') && Math.hypot(s.m.x - o.m.x, s.m.z - o.m.z) < 3)) list.push(o);
       return list.map(o => ({ id: o.id, n: o.item }));
     };
+    const titled = id => builds.recipes.get(id)?.name || id;
     const words = () => {
       if (!chosen) return null;
       if (chosen.mark) return `Mark “${chosen.mark}”`;
-      const [first] = chosen.leads, sets = [...new Set(chosen.leads.map(q => q.id))]; if (chosen.leads.length > 1) return chosen.whole ? `${sets.length > 1 ? sets.length + ' whole sets' : `Whole set “${first.id}”`}, ${chosen.refs.length} pieces` : `${chosen.leads.length} chosen`;
-      const lead = builds.stones.find(s => s.id === first.id && s.item === first.n), name = NAMES[lead?.shape] ?? (lead ? lead.shape[0].toUpperCase() + lead.shape.slice(1) : 'Gone'), kin = builds.stones.filter(s => s.id === first.id && s.shape === lead?.shape);
-      return chosen.whole ? `Whole set “${first.id}”, ${chosen.refs.length} pieces` : kin.length > 1 ? `${name} ${kin.indexOf(lead) + 1} of ${kin.length}` : name;
+      const [first] = chosen.leads, sets = [...new Set(chosen.leads.map(q => q.id))]; if (chosen.leads.length > 1) return chosen.whole ? `${sets.length > 1 ? sets.length + ' whole sets' : `Whole set “${titled(first.id)}”`}, ${chosen.refs.length} pieces` : `${chosen.leads.length} chosen`;
+      const lead = builds.stones.find(s => s.id === first.id && s.item === first.n), name = NAMES[lead?.shape] ?? (lead ? lead.shape[0].toUpperCase() + lead.shape.slice(1) : 'Gone'), kin = builds.stones.filter(s => s.id === first.id && s.shape === lead?.shape), own = !chosen.whole && builds.recipes.get(first.id)?.names?.[first.n]; if (own) return own;
+      return chosen.whole ? `Whole set “${titled(first.id)}”, ${chosen.refs.length} pieces` : kin.length > 1 ? `${name} ${kin.indexOf(lead) + 1} of ${kin.length}` : name;
     };
     const hint = () => pad.id ? 'Aim the laser at something and press A.' : mouse ? gaze ? 'Look at something and click it. Tab frees the pointer.' : 'Click the view to look around with the mouse.' : 'Tap something you have placed.';
     const tellBar = text => { if (text) note = text; $('shapesays').textContent = note || (chosen ? words() + (carry ? '. ' + (carry.by === 'laser' ? 'It follows the laser.' : gaze ? 'It follows your view.' : 'It follows the pointer.') : gaze ? ' · Tab for the buttons' : '') : hint()); };
@@ -5596,7 +5634,7 @@ function islandPhysics(rate) {
       const none = !chosen, set = chosen && !chosen.mark && builds.stones.filter(s => s.id === chosen.leads[0].id).length > 1;
       for (const b of $('shaper').querySelectorAll('[data-do]')) b.disabled = none;
       $('shapemove').disabled = none; $('shapemove').setAttribute('aria-pressed', String(Boolean(carry))); $('shapemove').lastElementChild.textContent = carry ? 'Drop' : 'Move';
-      $('shapeset').disabled = !set; $('shapeset').setAttribute('aria-pressed', String(Boolean(chosen?.whole))); $('shapedelete').disabled = none; $('shapeadd').setAttribute('aria-pressed', String(adding)); tellBar();
+      $('shapeset').disabled = !set; $('shapecopy').disabled = none; $('shapeset').setAttribute('aria-pressed', String(Boolean(chosen?.whole))); $('shapedelete').disabled = none; $('shapeadd').setAttribute('aria-pressed', String(adding)); tellBar();
     }
     function choose(next) {
       if (next) note = '';
@@ -5607,7 +5645,7 @@ function islandPhysics(rate) {
         chosen.refs = [...all.values()]; chosen.keys = new Set(all.keys());
       }
       if (chosen && !chosen.mark && !chosen.refs.length) chosen = null;
-      over = ''; rim(stones(), GOLD); trim(); bar(); api.told?.(); draw();
+      over = ''; rim(stones(), GOLD); trim(); bar(); api.told?.(); heed(); draw();
     }
     const sight = at => { // what lies there: the middle of the view, or a point on the screen
       const met = at ? laser.cast({ view: at }) : headset.through(() => laser.cast({ view: [0, 0] }));
@@ -5644,6 +5682,8 @@ function islandPhysics(rate) {
     const isChosen = met => Boolean(chosen) && (chosen.mark ? met.mark === chosen.mark : !met.mark && chosen.keys.has(met.id + '/' + met.item));
 
     /* Changing. `change` is how far it has come since it was last put down: seen at once, saved when let go. */
+    const isLocked = (id, n) => { const lock = builds.recipes.get(id)?.lock; return lock === true || Boolean(lock?.includes?.(n)); }, fixed = () => Boolean(chosen) && (chosen.mark ? isLocked(chosen.mark) : chosen.refs.some(q => isLocked(q.id, q.n)));
+    const free = () => { if (!fixed()) return true; tellBar('That is locked. Unlock it in the tree or the details.'); return false; };
     function begin() {
       if (change || !chosen) return;
       change = still(); base = chosen.mark ? null : new Map(stones().map(s => [s, { ...s.said }]));
@@ -5666,7 +5706,7 @@ function islandPhysics(rate) {
     function show() {
       if (chosen.mark) { builds.recipes.set(chosen.mark, changedMark(base)); marks.redraw(); }
       else { for (const [s, from] of base) builds.nudge(s, changed(from)); nearAt = ''; }
-      draw();
+      heed(); draw();
     }
     const moved = () => change && (Math.abs(change.x) + Math.abs(change.y) + Math.abs(change.z) + Math.abs(change.fall) + Math.abs(change.turn) + Math.abs(change.size - 1) > 1e-4);
     const clean = recipe => JSON.parse(JSON.stringify(recipe)); // a database takes no undefined
@@ -5680,7 +5720,7 @@ function islandPhysics(rate) {
         const all = new Map();
         for (const [s, from] of base) {
           const to = changed(from), raw = s.raw, recipe = all.get(s.id) ?? all.set(s.id, clean(builds.recipes.get(s.id))).get(s.id);
-          (recipe.shift ??= {})[s.item] = { x: r(to.x - raw.x), y: r(to.y - raw.y), z: r(to.z - raw.z), turn: r(-(to.turn - raw.turn) / RAD), size: r(to.size / raw.size) };
+          (recipe.shift ??= {})[s.item] = { x: r(to.x - raw.x), y: r(to.y - raw.y), z: r(to.z - raw.z), turn: r(-(to.turn - raw.turn) / RAD), size: +(to.size / raw.size).toFixed(6) };
         }
         entries = [...all];
       }
@@ -5697,7 +5737,7 @@ function islandPhysics(rate) {
     const screen = (x, y, z) => { camera.updateMatrixWorld(); centre.set(x, y, z).project(camera); return [centre.x, centre.y]; };
     const pointAt = c => { const met = past(() => c.by === 'laser' ? headset.through(() => laser.cast({ view: [0, 0] })) : laser.cast({ view: [c.at[0] - c.off[0], c.at[1] - c.off[1]] })); return met.point && met.away < 320 ? met.point : null; };
     function grab(by, at, held) { // `held`: the very point taken hold of, which then stays under the pointer. Without one, the pointer takes the middle
-      if (!chosen) return; begin();
+      if (!chosen || !free()) return; begin();
       const c = { by, at, off: [0, 0] }; let p;
       if (by === 'laser') p = pointAt(c); else { const [x, y, z] = Array.isArray(held) ? held : [pivot.x, pivot.y, pivot.z]; p = [x, landAt(x, z, pivot.y), z]; if (held) { const foot = screen(...p); c.off = [at[0] - foot[0], at[1] - foot[1]]; } } if (!p) { change = null; tellBar('Aim at the ground first.'); return; }
       note = ''; carry = c; c.from = p; c.floor = landAt(pivot.x, pivot.z, pivot.y); c.last = c.by === 'laser' || held ? p.join() : ''; bar(); draw();
@@ -5725,7 +5765,7 @@ function islandPhysics(rate) {
       mesh.visible = false; return mesh;
     })();
     function seat() { // stand the handles on what is chosen
-      handles.visible = Boolean(chosen) && !carry && !hold; if (!handles.visible) return;
+      handles.visible = Boolean(chosen) && !carry && !hold && !fixed(); if (!handles.visible) return;
       if (chosen.mark) { const recipe = builds.recipes.get(chosen.mark), at = recipe?.points ? recipe.points.map(readPoint) : [readPoint(recipe?.at ?? [0, 0])], mean = k => at.reduce((sum, p) => sum + (p[k] ?? Math.max(island.height(p[0], p[2]), 0)), 0) / at.length; heart.set(mean(0), mean(1) + (recipe?.lift ?? 0) + (recipe?.mark === 'orb' ? (recipe.size ?? 3) / 2 : 0.5), mean(2)); }
       else { const list = stones(); heart.set(0, -Infinity, 0); for (const s of list) { heart.x += s.m.x / list.length; heart.z += s.m.z / list.length; heart.y = Math.max(heart.y, s.box.max.y); } }
       handles.position.copy(heart); handles.scale.setScalar(Math.max(camera.position.distanceTo(heart), 1) * Math.tan(camera.fov * RAD / 2) / camera.zoom * 0.34); handles.updateMatrixWorld(); handles.material.uniforms.uHot.value = pull ? PARTS.indexOf(pull.what) : hot;
@@ -5751,13 +5791,13 @@ function islandPhysics(rate) {
       draw();
     }
     function pulled(at, neat) { // `neat`, with Shift: whole steps
-      const { what, from } = pull, even = (v, by) => neat ? Math.round(v / by) * by : v;
-      if (ARROWS[what]) { const t = along(ARROWS[what], at, from); if (t === null) return; pull.start ??= t; const far = clamp(t - pull.start, -400, 400); change[what] = even(far, 0.5); }
-      else if (what === 'size') { const far = (at[0] - pull.at[0]) * canvas.clientWidth / 2 + (at[1] - pull.at[1]) * canvas.clientHeight / 2; change.size = 1; sizeBy(even(far * 0.005, 0.1)); }
+      const { what, from } = pull, even = (v, by) => neat !== snap.on && by > 0 ? Math.round(v / by) * by : v;
+      if (ARROWS[what]) { const t = along(ARROWS[what], at, from); if (t === null) return; pull.start ??= t; const far = clamp(t - pull.start, -400, 400); change[what] = even(far, snap.move); }
+      else if (what === 'size') { const far = (at[0] - pull.at[0]) * canvas.clientWidth / 2 + (at[1] - pull.at[1]) * canvas.clientHeight / 2; change.size = 1; sizeBy(far * 0.005); if (neat !== snap.on) { const size = even(change.size, snap.size); if (size > 0) change.size = size; } }
       else {
         const p = level(at, from.y); if (!p) return;
-        if (what === 'flat') { pull.start ??= p; change.x = even(clamp(p[0] - pull.start[0], -400, 400), 0.5); change.z = even(clamp(p[1] - pull.start[1], -400, 400), 0.5); }
-        else { const a = Math.atan2(from.z - p[1], p[0] - from.x); pull.last ??= a; pull.turned += Math.atan2(Math.sin(a - pull.last), Math.cos(a - pull.last)); pull.last = a; change.turn = even(pull.turned, 15 * RAD); }
+        if (what === 'flat') { pull.start ??= p; change.x = even(clamp(p[0] - pull.start[0], -400, 400), snap.move); change.z = even(clamp(p[1] - pull.start[1], -400, 400), snap.move); }
+        else { const a = Math.atan2(from.z - p[1], p[0] - from.x); pull.last ??= a; pull.turned += Math.atan2(Math.sin(a - pull.last), Math.cos(a - pull.last)); pull.last = a; change.turn = even(pull.turned, snap.turn * RAD); }
       }
       show();
     }
@@ -5765,20 +5805,20 @@ function islandPhysics(rate) {
 
     /* The turning, sizing and raising keys: a tap is a small step, holding runs on. */
     function step(what, way, much) {
-      if (!chosen) return; begin();
+      if (!chosen || fixed()) return; begin();
       if (what === 'turn') change.turn -= way * much * 5 * RAD; else if (what === 'lift') change.y += way * much * 0.25;
       else sizeBy(way * much * 0.05);
       show();
     }
-    function held(what, way) { if (!chosen || hold || pull) return; hold = { what, way, since: performance.now() }; step(what, way, 1); draw(); }
+    function held(what, way) { if (!chosen || hold || pull || !free()) return; hold = { what, way, since: performance.now() }; step(what, way, 1); draw(); }
     function rest() { if (!hold) return; hold = null; if (!carry) settle(); }
 
     async function remove() {
-      if (!chosen) return; if (change) drop(); let entries;
+      if (!chosen || !free()) return; if (change) drop(); let entries;
       if (chosen.mark) entries = [[chosen.mark, null]];
       else {
         const all = new Map(); for (const { id, n } of chosen.refs) (all.get(id) ?? all.set(id, new Set()).get(id)).add(n);
-        entries = [...all].map(([id, gone]) => { const recipe = clean(builds.recipes.get(id)); return [id, builds.stones.some(s => s.id === id && !gone.has(s.item)) ? { ...recipe, without: [...new Set([...(recipe.without ?? []), ...gone])] } : { ...recipe, gone: true }]; });
+        entries = [...all].map(([id, gone]) => { const recipe = clean(builds.recipes.get(id)); return [id, [...builds.stones, ...builds.hidden].some(s => s.id === id && !gone.has(s.item)) ? { ...recipe, without: [...new Set([...(recipe.without ?? []), ...gone])] } : { ...recipe, gone: true }]; });
       }
       const name = words(); choose(null); tellBar(`${name} removed. Undo brings it back.`); await keep(entries);
     }
@@ -5786,12 +5826,69 @@ function islandPhysics(rate) {
       if (moved()) { drop(); return; }
       try { note = ''; await marks.back(); renew(); if (!chosen) tellBar('Undone.'); } catch (error) { tellBar(error.message); }
     }
+    async function redo() { if (change) return; try { note = ''; await marks.again(); renew(); if (!chosen) tellBar('Done again.'); } catch (error) { tellBar(error.message); } }
+
+    /* What the tree and the inspector work with. */
+    const snap = { on: false, move: 1, turn: 15, size: 0.1 }, single = () => chosen.leads?.length === 1 && !chosen.whole, leadOf = () => single() ? builds.stones.find(s => s.id === chosen.leads[0].id && s.item === chosen.leads[0].n) : null;
+    const around = v => ((v % 360) + 360) % 360, plain = s => NAMES[s.shape] || s.shape[0].toUpperCase() + s.shape.slice(1); let counted = null; const numbers = new Map();
+    const nameOf = s => { // its own name, or what it is and which of them, hidden ones counted too
+      const own = builds.recipes.get(s.id)?.names?.[s.item]; if (own) return own;
+      if (counted !== builds.stones) { counted = builds.stones; numbers.clear(); const kin = {}; for (const o of [...builds.stones, ...builds.hidden].sort((a, b) => a.item - b.item)) numbers.set(o.id + '/' + o.item, (kin[o.id + o.shape] ??= []).push(o) && [kin[o.id + o.shape].length, kin[o.id + o.shape]]); }
+      const [n, all] = numbers.get(s.id + '/' + s.item) ?? [1, [s]]; return all.length > 1 ? `${plain(s)} ${n}` : plain(s);
+    };
+    function values() {
+      if (!chosen) return null; const mid = change, held_ = [change, pivot, base]; if (!change) { begin(); } const c = change, p = pivot, lead = leadOf()?.said; if (!mid) { [change, pivot, base] = held_; }
+      const x = p.x + c.x, z = p.z + c.z, y = p.y + c.y + c.fall;
+      return { name: words(), kind: chosen.mark ? 'Mark' : lead ? NAMES[lead.shape] ?? lead.shape : 'Several', count: chosen.refs?.length ?? 1, x: r(x), y: r(y), z: r(z), turn: r(around(-((lead?.turn ?? 0) + c.turn) / RAD)), size: r((lead?.size ?? 1) * c.size), locked: fixed(), hidden: false, ground: r(y - Math.max(island.height(x, z), 0)) };
+    }
+    function set(to) { // exact values, as one step
+      if (!chosen || !free()) return; if (carry || hold || pull) return; begin(); const lead = leadOf()?.said, ok = Number.isFinite;
+      for (const k of ['x', 'y', 'z']) if (ok(to[k])) change[k] = clamp(to[k], -900, 900) - pivot[k];
+      if (ok(to.turn)) change.turn = -to.turn * RAD - (lead?.turn ?? 0); if (ok(to.size) && to.size > 0) { change.size = 1; sizeBy(Math.log(to.size / (lead?.size ?? 1))); }
+      show(); settle();
+    }
+    function dropDown() { if (!chosen || !free() || carry) return; begin(); change.y = landAt(pivot.x, pivot.z, pivot.y) - pivot.y; show(); settle(); }
+    async function alter(ids, how) { // change what recipes say about themselves
+      if (change) settle(); const entries = [...new Set(ids)].filter(id => builds.recipes.has(id)).map(id => { const recipe = clean(builds.recipes.get(id)); how(recipe, id); return [id, clean(recipe)]; });
+      if (!entries.length) return; await keep(entries); renew();
+    }
+    const flag = (refs, what, want) => alter(refs.map(q => q.id ?? q.mark), (recipe, id) => {
+      const mine = refs.filter(q => (q.id ?? q.mark) === id), all = [...builds.stones, ...builds.hidden].filter(s => s.id === id).map(s => s.item), now = new Set(recipe[what] === true ? all : recipe[what] ?? []);
+      if (mine.some(q => q.n === undefined)) { if (want) recipe[what] = true; else delete recipe[what]; return; }
+      for (const { n } of mine) if (want) now.add(n); else now.delete(n);
+      if (now.size) recipe[what] = [...now]; else delete recipe[what];
+    });
+    const target = () => !chosen ? null : chosen.mark ? { mark: chosen.mark } : chosen.whole ? { id: chosen.leads[0].id } : single() ? { ...chosen.leads[0] } : null;
+    const rename = (to, name) => { if (!to) return; name = String(name ?? '').trim().slice(0, 60); return alter([to.id ?? to.mark], recipe => { if (to.n === undefined) { if (name) recipe.name = name; else delete recipe.name; } else { recipe.names = { ...recipe.names }; if (name) recipe.names[to.n] = name; else delete recipe.names[to.n]; } }); };
+    const file = (ids, folder) => alter(ids, recipe => { if (folder) recipe.folder = String(folder).trim().slice(0, 40); else delete recipe.folder; });
+    const unused = (base_, taken = []) => { let n = 1; while (builds.recipes.has(`${base_}-${n}`) || taken.includes(`${base_}-${n}`)) n++; return `${base_}-${n}`; };
+    async function duplicate() {
+      if (!chosen) return; if (change) settle(); const entries = [], leads = [];
+      if (chosen.mark) { const recipe = clean(builds.recipes.get(chosen.mark)), id = unused(chosen.mark); if (recipe.points) recipe.points = recipe.points.map(p => { const q = readPoint(p); q[0] += 4; return pointText(q); }); else if (recipe.at) recipe.at[0] += 4; await keep([[id, recipe]]); choose({ mark: id }); return; }
+      const list = stones(); if (list.some(s => s.shape === 'book')) { tellBar('There is only one book, so it can’t be copied.'); return; }
+      const wide = Math.max(...list.map(s => s.m.x)) - Math.min(...list.map(s => s.m.x)) + Math.max(...list.map(s => s.box.max.x - s.box.min.x));
+      for (const from of new Set(list.map(s => s.id))) {
+        const recipe = clean(builds.recipes.get(from)), id = unused(from + '-copy', entries.map(q => q[0])), mine = list.filter(s => s.id === from); recipe.seed ??= from; recipe.only = mine.map(s => s.item); recipe.shift = { ...recipe.shift }; for (const k of ['lock', 'hide', 'without']) delete recipe[k]; recipe.name = titled(from) + ' copy';
+        for (const s of mine) recipe.shift[s.item] = { ...recipe.shift[s.item], x: r((recipe.shift[s.item]?.x ?? 0) + wide) }; entries.push([id, recipe]); leads.push(...mine.map(s => ({ id, n: s.item })));
+      }
+      await keep(entries); seen = builds.stones; choose({ leads, whole: false }); tellBar('Copied beside the first. Move it where you like.');
+    }
+    const KINDS = { column: { shape: 'column', size: 3.3, tall: 12 }, boulder: { shape: 'boulder', size: 4 }, menhir: { shape: 'menhir', size: 10 }, slab: { shape: 'slab', size: 6 }, block: { shape: 'block', size: 4 }, seat: { shape: 'seat', size: 3 }, cap: { shape: 'cap', size: 19 }, basket: { shape: 'basket', size: 2.3 } };
+    async function make(kind) { // something new, where the laser points
+      const met = headset.through(() => laser.cast({ view: [0, 0] })); if (!KINDS[kind]) return; if (!met.point || met.away > 320) { tellBar('Look at the ground where it should stand, then choose again.'); return; }
+      if (change) settle(); const id = unused(kind), [x, y, z] = met.point, recipe = { how: 'one', at: [r(x), r(z)], loose: 0, seed: id, name: NAMES[kind] ?? kind, folder: 'Added', ...KINDS[kind] };
+      await keep([[id, recipe]]); const s = builds.stones.find(s => s.id === id); if (!s) { tellBar('That could not be made here.'); return; }
+      seen = builds.stones; choose({ leads: [{ id, n: s.item }], whole: false }); if (fine()) look_(true); if (y - island.height(x, z) > 0.3) set({ y: s.said.y + y - island.height(x, z) });
+    }
+    const offer = () => { look_(false); inspector.palette(); };
+    function focus() { if (!chosen) return; seat(); let wide = 5; const list = stones(); if (list.length) { const box = list[0].box.clone(); for (const s of list) box.union(s.box); wide = box.getSize(new THREE.Vector3()).length() / 2; } tree.goTo({ x: heart.x, y: heart.y, z: heart.z, wide: Math.max(wide, 3) }); }
+
     function open(want) {
       if (want === on) return; if (want && $('shape').hidden) return;
       if (!want) { hold = pull = null; adding = false; if (change) settle(); choose(null); rim([], GOLD); }
       look_(false); hot = 0; on = want; note = ''; mouse = matchMedia('(pointer: fine)').matches ? mouse ?? [0, 0] : null; seen = builds.stones; over = '';
       if (want) { if ($('laser').getAttribute('aria-pressed') === 'false') $('laser').click(); markBar(false); }
-      $('shaper').open = want; $('shape').setAttribute('aria-pressed', String(want)); if (want) look_(true); api.opened?.(want); if (want) bar(); else if ($('shaper').contains(document.activeElement)) document.activeElement.blur(); draw();
+      $('shaper').open = want; $('shape').setAttribute('aria-pressed', String(want)); if (want) look_(true); api.opened?.(want); heed(); if (want) bar(); else if ($('shaper').contains(document.activeElement)) document.activeElement.blur(); draw();
     }
 
     /* The mouse and the fingers. These come before the view's own, and keep from it any press that takes hold of something. */
@@ -5838,7 +5935,7 @@ function islandPhysics(rate) {
       b.addEventListener('click', e => { if (!e.detail) { step(what, +way, 1); settle(); } }); // from the keyboard
       b.addEventListener('contextmenu', e => e.preventDefault());
     }
-    $('shape').onclick = () => open(!on); $('shapeshut').onclick = () => open(false); $('shapemove').onclick = grip; $('shapedelete').onclick = remove; $('shapeundo').onclick = undo;
+    $('shape').onclick = () => open(!on); $('shapeshut').onclick = () => open(false); $('shapemove').onclick = grip; $('shapedelete').onclick = remove; $('shapeundo').onclick = undo; $('shaperedo').onclick = redo; $('shapecopy').onclick = duplicate; $('shapenew').onclick = offer; $('shapedetails').onclick = () => inspector.toggle();
     $('shapeset').onclick = () => { if (chosen?.leads) choose({ leads: chosen.leads, whole: !chosen.whole }); };
     $('shapeadd').onclick = () => { adding = !adding; bar(); };
     /* Export: ask Claude Code to write the saved positions into the source files. The recipes are already in the database, so only a short comment is sent, always in the same thread.
@@ -5859,6 +5956,7 @@ function islandPhysics(rate) {
         finally { busy = b.disabled = false; }
       };
     })();
+    new ResizeObserver(() => { const end = $('shaper').getBoundingClientRect().bottom; if (end) document.body.style.setProperty('--under', Math.round(end + 8) + 'px'); }).observe($('shaper')); // the panels hang beneath the toolbar
     $('shaper').addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }); // so the keys go on steering
     const KEYS = { KeyQ: ['turn', -1], KeyE: ['turn', 1], Minus: ['size', -1], Equal: ['size', 1], NumpadSubtract: ['size', -1], NumpadAdd: ['size', 1], PageDown: ['lift', -1], PageUp: ['lift', 1] };
     addEventListener('keydown', e => {
@@ -5866,10 +5964,11 @@ function islandPhysics(rate) {
       if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) return open(!on);
       if (!on) return;
       if (e.code === 'Tab' && fine() && (gaze || !document.activeElement?.closest?.('dialog'))) { e.preventDefault(); if (!e.repeat) look_(!gaze); return; }
-      if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); return; }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) { const act = e.code === 'KeyZ' ? e.shiftKey ? redo : undo : e.code === 'KeyY' ? redo : e.code === 'KeyD' ? duplicate : null; if (act) { e.preventDefault(); if (!e.repeat) act(); return; } }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (KEYS[e.code]) { e.preventDefault(); if (!e.repeat) held(...KEYS[e.code]); }
       else if (e.code === 'KeyM' && !e.repeat) grip();
+      else if (e.repeat) return; else if (e.code === 'KeyF') focus(); else if (e.code === 'KeyH' && chosen) flag(chosen.mark ? [{ id: chosen.mark }] : chosen.refs, 'hide', true); else if (e.code === 'KeyN') offer(); else if (e.code === 'KeyB') snap.on = !snap.on, heed(); else if (e.code === 'End') dropDown();
       else if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); if (!e.repeat) remove(); }
       else if (e.code === 'Escape' && !e.target.closest?.('#controls')) back();
     });
@@ -5878,6 +5977,7 @@ function islandPhysics(rate) {
     const back = () => { if (pull) { pull = null; drop(); } else if (carry) drop(); else if (chosen) choose(null); else open(false); };
     const api = {
       names: NAMES, told: null, opened: null, get chosen() { return chosen; }, // for the tree
+      snap, values, set, flag, isLocked, rename, file, nameOf, target, duplicate, remove, focus, drop: dropDown, add: make, watch(f) { heeds.push(f); },
       pick(next, more) { if (carry) settle(); note = ''; choose(more && next.leads && chosen?.leads && !chosen.whole ? { leads: next.leads.every(q => chosen.keys.has(q.id + '/' + q.n)) ? chosen.leads.filter(q => !next.leads.some(o => o.id === q.id && o.n === q.n)) : [...chosen.leads, ...next.leads], whole: false } : next); },
       get on() { return on; }, toggle() { open(!on); }, close() { open(false); }, back, held, rest,
       press() { if (carry) return settle(); const met = sight(null); if (!isChosen(met)) take(met); else if (adding && chosen.leads) leave(met); else grab('laser'); },
@@ -5896,40 +5996,61 @@ function islandPhysics(rate) {
     return api;
   })();
 
-  /* The tree: everything that stands on the island, by set and by kind, beside the Shape toolbar while that is open.
-     A press on a row chooses it, as a click in the view does; Shift adds. ◎ goes there. What grew with the island can only be visited. */
+  /* The tree: everything that stands on the island, in folders, by set and by kind, beside the Shape toolbar while that is open.
+     A press on a row chooses it, as a click in the view does; Ctrl adds or lets go, Shift takes all between. Press twice, or F2, to rename. A set can be dragged to another folder.
+     The eye hides, the lock keeps from being moved, ◎ goes there. What grew with the island can only be visited. */
   const tree = (() => {
-    const SETS = { plinth: 'Book platform', book: 'Book', baskets: 'Baskets', 'sitting-spot': 'Sitting stones', 'spot-demo': 'Ring of stones', risers: 'Rising columns' };
+    const SETS = { plinth: 'Platform', book: 'Book', baskets: 'Baskets', 'sitting-spot': 'Sitting stones', 'spot-demo': 'Ring of stones', risers: 'Rising columns' };
+    const FOLDERS = { plinth: 'Book hill', book: 'Book hill', 'spot-demo': 'Ring and path', baskets: 'Sitting place', 'sitting-spot': 'Sitting place', risers: 'Sky events' }, LAST = 'Unfiled', ORDER = ['Book hill', 'Ring and path', 'Sitting place', 'Sky events'];
     const MANY = { cap: 'Platform stones', basket: 'Baskets', seat: 'Sitting stones', column: 'Columns', boulder: 'Stones', menhir: 'Standing stones', slab: 'Slabs', block: 'Blocks', book: 'Book', plinth: 'Lectern', shelter: 'Shelter', stick: 'Measuring sticks' };
-    const spread = new Set(['placed']), rows = new Map(), panel = $('tree'), body = $('treebody'), narrow = matchMedia('(max-width: 759px)');
-    let seen = null, marked = '', small = narrow.matches;
-    const named = id => SETS[id] ?? id[0].toUpperCase() + id.slice(1).replace(/-/g, ' '), one = s => hands.names[s.shape] ?? s.shape[0].toUpperCase() + s.shape.slice(1);
+    const PLANTS = ['Bushes', 'Ferns', 'Reeds', 'Rushes', 'Dune grass', 'Sea grass'];
+    const spread = new Set(ORDER.map(name => 'folder:' + name)), flipped = new Set(), rows = new Map(), panel = $('tree'), body = $('treebody'), seek = $('treeseek'), fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    let signed = '', seen = null, small = matchMedia('(max-width: 759px)').matches, sought = '', last = null, editing = false, dragged = null, unseen = new Set();
+    const named = id => builds.recipes.get(id)?.name || (SETS[id] ?? id[0].toUpperCase() + id.slice(1).replace(/-/g, ' ')), folderOf = id => builds.recipes.get(id)?.folder || FOLDERS[id] || LAST;
     const spot = list => { const n = list.length, mean = k => list.reduce((sum, m) => sum + m[k], 0) / n, x = mean('x'), z = mean('z'); return { x, y: mean('y'), z, wide: Math.max(...list.map(m => Math.hypot(m.x - x, m.z - z) + (m.wide ?? 3))) }; };
     const ofStones = list => spot(list.map(({ box }) => ({ x: (box.min.x + box.max.x) / 2, y: box.max.y, z: (box.min.z + box.max.z) / 2, wide: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 })));
-    const piece = (s, name) => ({ key: s.id + '/' + s.item, name, leads: s.id === 'risers' ? null : [{ id: s.id, n: s.item }], at: () => ofStones([s]) });
-    function placed() {
-      const sets = new Map(); for (const s of builds.stones) (sets.get(s.id) ?? sets.set(s.id, []).get(s.id)).push(s);
-      return [...sets].map(([id, list]) => {
-        if (list.length === 1) return piece(list[0], named(id));
-        const kinds = new Map(); for (const s of list) (kinds.get(s.shape) ?? kinds.set(s.shape, []).get(s.shape)).push(s);
-        const pieces = all => all.length === 1 ? [piece(all[0], one(all[0]))] : all.map((s, k) => piece(s, `${one(s)} ${k + 1}`));
-        return { key: 'set:' + id, name: named(id), whole: id === 'risers' ? null : id, count: list.length, at: () => ofStones(list),
-          kids: () => kinds.size === 1 ? pieces(list) : [...kinds].flatMap(([shape, all]) => all.length === 1 ? pieces(all) : [{ key: `kind:${id}/${shape}`, name: MANY[shape] ?? one(all[0]), count: all.length, leads: all.map(s => ({ id, n: s.item })), at: () => ofStones(all), kids: () => pieces(all) }]) };
-      });
+    const whereOf = list => { const there = list.filter(s => s.box); return there.length ? () => ofStones(there) : null; };
+    const veiled = refs => refs.length > 0 && refs.every(q => unseen.has(q.id + '/' + q.n)), shutIn = refs => refs.length > 0 && refs.every(q => hands.isLocked(q.id, q.n));
+    const refsOf = list => list.map(s => ({ id: s.id, n: s.item }));
+
+    /* What there is. Each row: its key, name and count, what it holds, where it is, and what can be done with it. */
+    const piece = (s, name) => { const fixed = s.id === 'risers', refs = refsOf([s]); return { key: s.id + '/' + s.item, name: name ?? hands.nameOf(s), at: whereOf([s]), ...(fixed ? {} : { leads: refs, refs, flags: refs, called: refs[0] }) }; };
+    function setOf(id, list) {
+      const fixed = id === 'risers', refs = refsOf(list), can = fixed ? {} : { set: id, refs, flags: [{ id }], called: { id } };
+      if (list.length === 1) return { ...piece(list[0], named(id)), ...can, leads: fixed ? null : refs, movable: id };
+      const kinds = new Map(); for (const s of list) (kinds.get(s.shape) ?? kinds.set(s.shape, []).get(s.shape)).push(s);
+      return { key: 'set:' + id, name: named(id), count: list.length, at: whereOf(list), movable: id, whole: !fixed, ...can,
+        kids: () => kinds.size === 1 ? list.map(s => piece(s)) : [...kinds].flatMap(([shape, all]) => { const some = refsOf(all); return all.length === 1 ? [piece(all[0])] : [{ key: `kind:${id}/${shape}`, name: MANY[shape] ?? shape, count: all.length, at: whereOf(all), leads: some, refs: some, flags: some, kids: () => all.map(s => piece(s)) }]; }) };
     }
-    const isMarked = () => [...builds.recipes].filter(([, r]) => isMark(r)).map(([id]) => id);
-    const markAt = id => { const r = builds.recipes.get(id), at = r?.points ? r.points.map(readPoint) : [readPoint(r?.at ?? [0, 0])]; return spot(at.map(([x, y, z]) => ({ x, y: y ?? Math.max(island.height(x, z), 0), z, wide: r?.radius ?? 3 }))); };
-    const nearest = list => { const p = camera.position; let best = list[0], least = Infinity; for (const m of list) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < least) { least = d; best = m; } } return { x: best.x, y: Math.max(island.surface(best.x, best.z), 0), z: best.z, wide: 5 }; };
-    const wild = (key, name, list, each) => list.length > 100 ? { key, name, count: list.length, at: () => nearest(list) } : ({ key, name, count: list.length, kids: () => list.map((m, k) => ({ key: key + k, name: `${each} ${k + 1}`, at: () => ({ x: m.x, y: Math.max(island.surface(m.x, m.z), 0), z: m.z, wide: m.wide ?? 4 }) })) });
+    function folders() {
+      const sets = new Map(), all = new Map(); for (const s of [...builds.stones, ...(builds.hidden ?? [])]) (sets.get(s.id) ?? sets.set(s.id, []).get(s.id)).push(s);
+      for (const [id, list] of sets) { list.sort((a, b) => a.item - b.item); const name = folderOf(id); (all.get(name) ?? all.set(name, []).get(name)).push(setOf(id, list)); }
+      const place = name => name === LAST ? 99 : ORDER.includes(name) ? ORDER.indexOf(name) : 50;
+      return [...all].sort((a, b) => place(a[0]) - place(b[0]) || a[0].localeCompare(b[0])).map(([name, list]) => { const own = list.filter(q => q.set); return { key: 'folder:' + name, name, folder: name, count: list.length, kids: () => list, ...(own.length ? { refs: own.flatMap(q => q.refs), flags: own.flatMap(q => q.flags) } : {}), ids: list.map(q => q.movable) }; });
+    }
+    const isMarked = () => [...builds.recipes].filter(([, r]) => isMark(r));
+    const markAt = r => { const at = r?.points ? r.points.map(readPoint) : [readPoint(r?.at ?? [0, 0])]; return spot(at.map(([x, y, z]) => ({ x, y: y ?? Math.max(island.height(x, z), 0), z, wide: r?.radius ?? 3 }))); };
+    const ground = (x, z) => Math.max(island.surface(x, z), 0);
+    const nearest = list => { const p = camera.position; let best = list[0], least = Infinity; for (const m of list) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < least) { least = d; best = m; } } return { x: best.x, y: ground(best.x, best.z), z: best.z, wide: 5 }; };
+    const wild = (key, name, list, each) => list.length > 100 ? { key, name, count: list.length, at: () => nearest(list) } : { key, name, count: list.length, kids: () => list.map((m, k) => ({ key: key + k, name: `${each} ${k + 1}`, at: () => ({ x: m.x, y: ground(m.x, m.z), z: m.z, wide: m.wide ?? 4 }) })) };
+    function plants() {
+      const kinds = PLANTS.map(() => []); for (const { plants: list } of beds.values()) for (const p of list) if (!p.gone) kinds[p.kind]?.push(p);
+      return kinds.map((list, k) => ({ key: 'plant' + k, name: PLANTS[k], count: list.length, at: () => nearest(list) })).filter(q => q.count);
+    }
     function roots() {
-      const list = placed(), marks_ = isMarked(), loose = island.monoliths.filter(m => !m.of), middle_ = line => { const [x, z] = line[Math.floor(line.length / 2)]; return { x, y: Math.max(island.height(x, z), 0), z, wide: 12 }; };
-      return [
-        { key: 'placed', name: 'Placed', count: list.length, kids: () => list },
-        ...(marks_.length ? [{ key: 'marks', name: 'Marks', count: marks_.length, kids: () => marks_.map(id => ({ key: 'mark:' + id, name: id, mark: id, at: () => markAt(id) })) }] : []),
-        { key: 'grown', name: 'Grown here', kids: () => [
-          wild('land', 'Column groups', island.groups.filter(g => !g.sea), 'Group'), wild('sea', 'Columns in the sea', island.groups.filter(g => g.sea), 'Group'),
-          wild('logs', 'Fallen columns', island.logs, 'Fallen column'), wild('shelf', 'Stone shelves', loose.filter(m => (m.kind === 7 || m.kind === 8) && !m.sea), 'Shelf stone'), wild('reef', 'Stones off shore', loose.filter(m => (m.kind === 7 || m.kind === 8) && m.sea), 'Stone')].filter(q => q.count) },
-        { key: 'ground', name: 'Ground', kids: () => [{ key: 'path', name: 'Path', at: () => middle_(TRAIL) }, { key: 'yard', name: 'Sitting place', at: () => spot(YARD.map(([x, z]) => ({ x, y: Math.max(island.height(x, z), 0), z, wide: 0 }))) }] }];
+      const marks_ = isMarked(), loose = island.monoliths.filter(m => !m.of && (m.kind === 7 || m.kind === 8)), halfway = line => { const [x, z] = line[Math.floor(line.length / 2)]; return { x, y: ground(x, z), z, wide: 12 }; };
+      return [...folders(),
+        ...(marks_.length ? [{ key: 'marks', name: 'Marks', count: marks_.length, kids: () => marks_.map(([id, r]) => ({ key: 'mark:' + id, name: r.name || id, mark: id, called: { mark: id }, flags: [{ id }], veiled: r.hide === true, shut: r.lock === true, at: () => markAt(r) })) }] : []),
+        { key: 'island', name: 'Island', kids: () => [
+          { key: 'stones', name: 'Stones', kids: () => [
+            wild('land', 'Column groups', island.groups.filter(g => !g.sea), 'Group'), wild('sea', 'Columns in the sea', island.groups.filter(g => g.sea), 'Sea group'),
+            wild('logs', 'Fallen columns', island.logs, 'Fallen column'), wild('shelf', 'Stone shelves', loose.filter(m => !m.sea), 'Shelf stone'), wild('reef', 'Stones off shore', loose.filter(m => m.sea), 'Stone')].filter(q => q.count) },
+          { key: 'ground', name: 'Ground', kids: () => [{ key: 'path', name: 'Path', at: () => halfway(TRAIL) }, { key: 'yard', name: 'Sitting ground', at: () => spot(YARD.map(([x, z]) => ({ x, y: ground(x, z), z, wide: 0 }))) }] },
+          { key: 'plants', name: 'Plants', kids: plants }] }];
+    }
+    function sift(node, inside) { // while searching: what matches, and what leads to it
+      if (node.name.toLowerCase().includes(sought)) return { ...node, forced: false };
+      const kids = node.kids?.().map(kid => sift(kid, true)).filter(Boolean); return kids?.length ? { ...node, forced: true, kids: () => kids } : null;
     }
     function goTo({ x, y, z, wide }) { // stand back from it, on the side we came from
       onFoot(false); freed(); takeOff(); speed.set(0, 0, 0);
@@ -5938,41 +6059,171 @@ function islandPhysics(rate) {
       const [u, h, v] = free.find(q => q[1] < y + away * 0.8) ?? free[0]; p.set(u, h, v);
       const dx = x - u, dz = z - v; facing.set(0, Math.atan2(-dx, -dz), 0); gimbal.spin = 0; gimbal.toPitch = gimbal.pitch = Math.atan2(y - h, Math.hypot(dx, dz)); gimbal.busy = true; draw();
     }
+
+    /* The rows. */
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const button = (cls, sign, says, act) => { const b = el('button', cls, sign); b.title = says; b.setAttribute('aria-label', says); b.onclick = act; return b; };
+    const isOpen = node => sought ? Boolean(node.forced) !== flipped.has(node.key) : spread.has(node.key);
+    function typed(host, value, done) { // a line to write in, in place of what `host` shows
+      const line = el('input', 'write'); line.value = value; line.setAttribute('aria-label', 'Name'); line.maxLength = 60; line.autocomplete = 'off'; editing = true; host.hidden = true; host.after(line); line.focus(); line.select(); let over = false;
+      const end = keep => { if (over) return; over = true; editing = false; const text = line.value.trim(); line.remove(); host.hidden = false; if (keep && text && text !== value) done(text); build(); };
+      line.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); }); line.addEventListener('blur', () => end(true));
+    }
+    const rename = key => { const r = rows.get(key); if (!r || editing) return; const { node, name } = r; if (node.folder && node.folder !== LAST) typed(name, node.name, text => { spread.add('folder:' + text); hands.file(node.ids, text); }); else if (node.called) typed(name, node.name, text => hands.rename(node.called, text)); };
+    function press(node, e, turn) {
+      const more = e.ctrlKey || e.metaKey;
+      if (node.mark) hands.pick({ mark: node.mark });
+      else if (e.shiftKey && last && node.leads) { // all from the last one to this one
+        const list = [...(rows.get(node.key).li.parentElement?.children ?? [])].map(li => li.node), a = list.findIndex(q => q.key === last), b = list.indexOf(node);
+        hands.pick({ leads: (a < 0 ? [node] : list.slice(Math.min(a, b), Math.max(a, b) + 1)).filter(q => q.leads && !veiled(q.refs)).flatMap(q => q.leads), whole: false }, a < 0); return;
+      }
+      else if (node.whole && !more) hands.pick({ leads: node.refs.slice(0, 1), whole: true });
+      else if (node.leads || node.whole) hands.pick({ leads: node.leads ?? node.refs, whole: false }, more || e.shiftKey);
+      else if (node.kids) turn(); else if (node.at) goTo(node.at());
+      last = node.key;
+    }
     function row(node, deep) {
-      const li = el('li'), line = el('div', 'row'), open = node.kids && spread.has(node.key); line.style.paddingLeft = deep * 14 + 'px';
-      const turn = () => { if (spread.has(node.key)) spread.delete(node.key); else spread.add(node.key); fill(li, node, deep, twist); show(); };
-      const twist = el(node.kids ? 'button' : 'span', 'twist', node.kids ? '▸' : ''); if (node.kids) { twist.setAttribute('aria-label', 'Open ' + node.name); twist.onclick = turn; }
-      const name = el('button', 'name', node.name), can = node.leads || node.whole || node.mark;
-      name.onclick = e => { if (node.mark) hands.pick({ mark: node.mark }); else if (node.whole) hands.pick({ leads: builds.stones.filter(s => s.id === node.whole).slice(0, 1).map(s => ({ id: s.id, n: s.item })), whole: true }); else if (node.leads) hands.pick({ leads: node.leads, whole: false }, e.shiftKey || e.ctrlKey || e.metaKey); else if (node.kids) turn(); else goTo(node.at()); };
-      line.append(twist, name); if (node.count !== undefined) name.append(el('small', '', node.count));
-      if (node.at) { const go = el('button', 'go', '◎'); go.title = 'Go there'; go.setAttribute('aria-label', 'Go to ' + node.name); go.onclick = () => goTo(node.at()); line.append(go); }
-      li.append(line); rows.set(node.key, { line, name, node, can }); if (node.kids) fill(li, node, deep, twist, open); return li;
+      const li = el('li'), line = el('div', 'row' + (node.folder || deep === 0 ? ' folder' : '')); line.style.paddingLeft = deep * 13 + 'px'; li.node = node;
+      const turn = () => { const list = sought ? flipped : spread; if (!list.delete(node.key)) list.add(node.key); fill(li, node, deep, twist); show(); };
+      const twist = node.kids ? button('twist', '▸', 'Open ' + node.name, turn) : el('span', 'twist');
+      const name = el('div', 'name', node.name); name.tabIndex = 0; name.setAttribute('role', 'button'); if (node.count !== undefined) name.append(el('small', '', node.count));
+      name.onclick = e => press(node, e, turn); name.ondblclick = () => rename(node.key); name.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); press(node, e, turn); } };
+      line.append(twist, name);
+      const off = node.veiled ?? veiled(node.refs ?? []), shut = node.shut ?? shutIn(node.refs ?? []); line.classList.toggle('off', off);
+      if (node.flags) {
+        const eye = button('sign eye', off ? '○' : '●', (off ? 'Show ' : 'Hide ') + node.name, () => { hands.flag(node.flags, 'hide', !off); later(); }), lock = button('sign lock', shut ? '■' : '□', (shut ? 'Unlock ' : 'Lock ') + node.name, () => { hands.flag(node.flags, 'lock', !shut); later(); });
+        eye.setAttribute('aria-pressed', String(off)); lock.setAttribute('aria-pressed', String(shut)); line.append(eye, lock);
+      }
+      if (node.at) line.append(button('sign go', '◎', 'Go to ' + node.name, () => goTo(node.at())));
+      if (fine && node.movable) { line.draggable = true; line.ondragstart = e => { dragged = node.movable; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', node.name); }; line.ondragend = () => { dragged = null; }; }
+      if (fine && node.folder) { // a set can be let go here
+        line.ondragover = e => { if (dragged) { e.preventDefault(); line.classList.add('drop'); } }; line.ondragleave = () => line.classList.remove('drop');
+        line.ondrop = e => { e.preventDefault(); line.classList.remove('drop'); if (dragged && folderOf(dragged) !== node.folder) { spread.add(node.key); hands.file([dragged], node.folder); later(); } dragged = null; };
+      }
+      li.append(line); rows.set(node.key, { li, line, name, node }); if (node.kids) fill(li, node, deep, twist); return li;
     }
     function fill(li, node, deep, twist) {
-      li.querySelector(':scope > ul')?.remove(); const open = spread.has(node.key); twist.setAttribute('aria-expanded', String(open));
+      li.querySelector(':scope > ul')?.remove(); const open = isOpen(node); twist.setAttribute('aria-expanded', String(open));
       if (open) { const ul = el('ul'); ul.append(...node.kids().map(kid => row(kid, deep + 1))); li.append(ul); }
     }
     function show() { // light the rows of what is chosen
-      const { mark, keys, whole } = hands.chosen ?? {};
-      for (const [key, r] of rows) { if (!r.line.isConnected) { rows.delete(key); continue; } const lit = mark ? r.node.mark === mark : Boolean(keys?.has(key) || (whole && r.node.whole && [...keys].some(k => k.startsWith(r.node.whole + '/')))); r.line.classList.toggle('lit', lit); if (r.can) r.name.setAttribute('aria-pressed', String(lit)); }
+      const { mark, keys } = hands.chosen ?? {};
+      for (const [key, r] of rows) {
+        if (!r.line.isConnected) { rows.delete(key); continue; } const { node } = r, lit = mark ? node.mark === mark : Boolean(keys?.size && !node.folder && node.refs?.length && node.refs.every(q => keys.has(q.id + '/' + q.n)));
+        r.line.classList.toggle('lit', lit); if (node.leads || node.whole || node.mark) r.name.setAttribute('aria-pressed', String(lit));
+      }
+    }
+    function keyOf() { // the row of what was chosen last, and the rows it lies in
+      const { mark, leads, whole } = hands.chosen ?? {}, lead = leads?.at(-1); if (mark) return { key: 'mark:' + mark, way: ['marks'] }; if (!lead) return null;
+      const list = [...builds.stones, ...(builds.hidden ?? [])].filter(s => s.id === lead.id), s = list.find(s => s.item === lead.n), way = ['folder:' + folderOf(lead.id)]; if (!s) return null;
+      if (whole && list.length > 1) return { key: 'set:' + lead.id, way }; if (list.length > 1) way.push('set:' + lead.id);
+      if (list.some(o => o.shape !== s.shape) && list.filter(o => o.shape === s.shape).length > 1) way.push(`kind:${lead.id}/${s.shape}`);
+      return { key: lead.id + '/' + lead.n, way };
     }
     function reveal() { // open the way to what was chosen in the view
-      const { mark, leads, whole } = hands.chosen ?? {}, lead = leads?.at(-1); let key = null, more = false; const need = k => { if (!spread.has(k)) { spread.add(k); more = true; } };
-      if (mark) { need('marks'); key = 'mark:' + mark; }
-      else if (lead) { const list = builds.stones.filter(s => s.id === lead.id), s = list.find(s => s.item === lead.n); need('placed'); if (whole && list.length > 1) key = 'set:' + lead.id; else if (s) { key = lead.id + '/' + lead.n; if (list.length > 1) need('set:' + lead.id); if (list.some(o => o.shape !== s.shape) && list.filter(o => o.shape === s.shape).length > 1) need(`kind:${lead.id}/${s.shape}`); } }
-      if (more) build(); else show(); if (key) rows.get(key)?.line.scrollIntoView({ block: 'nearest' });
+      const to = keyOf(); if (!to || sought) { show(); return; } const more = to.way.filter(k => !spread.has(k)); more.forEach(k => spread.add(k));
+      if (more.length) build(); else show(); last = to.key; rows.get(to.key)?.line.scrollIntoView({ block: 'nearest' });
     }
-    function build() { const top = body.scrollTop; rows.clear(); seen = builds.stones; marked = isMarked().join(); const ul = el('ul'); ul.append(...roots().map(node => row(node, 0))); body.replaceChildren(ul); body.scrollTop = top; show(); }
+    const sign = () => JSON.stringify([...builds.recipes].map(([id, r]) => [id, r.name, r.folder, r.names, r.hide, r.lock, r.gone, r.mark && [r.points, r.at]]));
+    function build() {
+      if (editing) return; const top = body.scrollTop; rows.clear(); seen = builds.stones; signed = sign(); unseen = new Set((builds.hidden ?? []).map(s => s.id + '/' + s.item));
+      let list = roots(); if (sought) list = list.map(node => sift(node)).filter(Boolean);
+      const ul = el('ul'); ul.append(...list.map(node => row(node, 0))); body.replaceChildren(list.length ? ul : el('p', 'none', 'Nothing by that name.')); body.scrollTop = top; show();
+    }
+    const later = () => setTimeout(() => { if (panel.open && !small && !editing) build(); }, 0);
+
+    /* The head: search, a new folder, open or shut all, and fold away. */
+    seek.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { seek.value = ''; seek.dispatchEvent(new Event('input')); seek.blur(); } });
+    seek.addEventListener('input', () => { sought = seek.value.trim().toLowerCase(); flipped.clear(); build(); });
+    $('treenew').onclick = () => {
+      const ids = [...new Set((hands.chosen?.refs ?? []).map(q => q.id))].filter(id => id !== 'risers'); if (!ids.length) { seek.placeholder = 'First choose what goes in it'; setTimeout(() => { seek.placeholder = 'Search'; }, 2500); return; }
+      typed(seek, 'New folder', text => { spread.add('folder:' + text); hands.file(ids, text); });
+    };
+    $('treeall').onclick = () => { const all = roots(), some = all.some(q => spread.has(q.key)); if (some) spread.clear(); else for (const q of all) { spread.add(q.key); if (q.key === 'island') q.kids().forEach(kid => spread.add(kid.key)); } build(); $('treeall').textContent = some ? '⊞' : '⊟'; };
     const size = () => { panel.classList.toggle('small', small); $('treefold').textContent = small ? 'Show' : 'Hide'; $('treefold').setAttribute('aria-expanded', String(!small)); };
-    $('treefold').onclick = () => { small = !small; size(); if (!small) reveal(); };
-    panel.addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }); // so the keys go on steering
+    $('treefold').onclick = () => { small = !small; size(); if (!small) { build(); reveal(); } };
+    panel.addEventListener('click', e => { if (e.detail) e.target.closest('button, [role="button"]')?.blur(); }); // so the keys go on steering
+    addEventListener('keydown', e => { if (e.key !== 'F2' || !panel.open || small || editing || e.target.matches?.('input')) return; const c = hands.chosen; if (!c || (!c.mark && !c.whole && c.leads.length > 1)) return; e.preventDefault(); reveal(); const to = keyOf(); if (to) rename(to.key); });
     let own = false;
-    hands.told = () => { if (!panel.open || small) return; if (builds.stones !== seen) build(); if (own) show(); else reveal(); };
-    hands.opened = want => { panel.open = want; if (want) { size(); build(); } };
+    hands.told = () => { if (!panel.open || small || editing) return; if (builds.stones !== seen) build(); if (own) show(); else reveal(); };
+    hands.opened = want => { panel.open = want; if (want) { size(); if (!small) build(); } };
     const pick = hands.pick; hands.pick = (...all) => { own = true; try { pick(...all); } finally { own = false; } };
-    setInterval(() => { if (panel.open && !small && (builds.stones !== seen || isMarked().join() !== marked)) build(); }, 400);
+    setInterval(() => { if (panel.open && !small && !editing && !dragged && (builds.stones !== seen || sign() !== signed)) build(); }, 400);
     return { build, goTo };
+  })();
+  /* The inspector: the numbers of what is chosen, to read, type over or drag, on the left while Shape is open. And the palette, from which new things are added.
+     Both only ask `hands` to do things, so every change here can be undone like any other. */
+  const inspector = (() => {
+    const panel = $('inspector'), box = $('palette'), wide = matchMedia('(min-width: 760px)');
+    const FIELDS = { x: ['X', 0.05, 2], y: ['Height', 0.05, 2], z: ['Z', 0.05, 2], turn: ['Turn', 0.5, 1], size: ['Size', 0.01, 3] }; // its name, how much a pixel of dragging is worth, and its decimals
+    const KINDS = { column: ['Column', 'A tall column of basalt'], menhir: ['Standing stone', 'A rough stone set upright'], boulder: ['Boulder', 'A rounded loose stone'], slab: ['Slab', 'A long flat stone'], block: ['Block', 'A squared stone'], cap: ['Platform stone', 'A six-sided stone to stand on'], seat: ['Sitting stone', 'A low slice of a column'], basket: ['Basket', 'A woven basket'] };
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const inputs = {}, keys = {}, body = el('div', 'full'), none = el('p', 'none', 'Nothing selected'), under = el('p', 'under');
+    let was = false, scrub = null;
+    const wrap = turn => ((turn % 360) + 360) % 360, neat = (k, v) => String(+(+v).toFixed(FIELDS[k][2]));
+
+    // Its keys never reach the flying and shaping ones. Enter keeps what was typed, Escape puts back what was there.
+    function typed(input, keep) {
+      let from = '', gone = false;
+      input.addEventListener('focus', () => { from = input.value; gone = false; input.select?.(); });
+      input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') input.blur(); else if (e.key === 'Escape') { e.preventDefault(); gone = true; input.value = from; input.blur(); } });
+      input.addEventListener('keyup', e => e.stopPropagation());
+      input.addEventListener('blur', () => { if (!gone && input.value !== from) keep(input.value); show(); });
+    }
+    const name = el('input'); name.type = 'text'; name.maxLength = 60; name.setAttribute('aria-label', 'Name'); name.autocomplete = 'off';
+    let naming = null; name.addEventListener('focus', () => { naming = hands.target(); }); // the name is for what was chosen when it was begun
+    typed(name, text => { if (naming) hands.rename(naming, text.trim()); });
+    const grid = el('div', 'fields');
+    for (const [k, [label, worth]] of Object.entries(FIELDS)) {
+      const line = el('div', 'field'), tag = el('label', '', label), input = inputs[k] = el('input'); input.type = 'number'; input.step = 'any'; input.id = 'inspect-' + k; tag.htmlFor = input.id; tag.title = 'Drag to change. Shift is finer';
+      typed(input, text => { const v = parseFloat(text); if (Number.isFinite(v)) hands.set({ [k]: k === 'size' ? Math.max(v, 0.01) : v }); });
+      // Dragging the word shows the number at once, and sets it when let go, so it is one step to undo.
+      tag.addEventListener('pointerdown', e => { const v = hands.values(); if (e.button || !v || v.locked) return; e.preventDefault(); document.activeElement?.blur?.(); tag.setPointerCapture(e.pointerId); scrub = { k, id: e.pointerId, x: e.clientX, from: v[k], to: v[k] }; });
+      tag.addEventListener('pointermove', e => {
+        if (scrub?.id !== e.pointerId) return; const far = (e.clientX - scrub.x) * worth * (e.shiftKey ? 0.1 : 1); scrub.x = e.clientX; scrub.to += far;
+        if (k === 'size') scrub.to = Math.max(scrub.to, 0.01); input.value = neat(k, k === 'turn' ? wrap(scrub.to) : scrub.to);
+      });
+      const end = keep => e => { if (scrub?.id !== e.pointerId) return; const { from, to } = scrub; scrub = null; if (keep && Math.abs(to - from) > 1e-4) hands.set({ [k]: +neat(k, k === 'turn' ? wrap(to) : to) }); show(); };
+      tag.addEventListener('pointerup', end(true)); tag.addEventListener('pointercancel', end(false)); tag.addEventListener('click', e => e.preventDefault());
+      line.append(tag, input); grid.append(line);
+    }
+
+    const row = el('div', 'acts'), flag = (what, on) => { const refs = hands.chosen?.refs; if (refs?.length) hands.flag(refs, what, on); };
+    for (const [k, label, act] of [['focus', 'Focus', () => hands.focus()], ['copy', 'Duplicate', () => hands.duplicate()], ['drop', 'To ground', () => hands.drop()], ['hide', 'Hide', () => flag('hide', !hands.values()?.hidden)], ['lock', 'Lock', () => flag('lock', !hands.values()?.locked)], ['gone', 'Delete', () => hands.remove()]]) {
+      const b = keys[k] = el('button', '', label); b.onclick = () => { act(); show(); }; row.append(b);
+    }
+
+    const snap = el('div', 'snap'), snapKey = el('button', '', 'Snap'), steps = {}; snap.append(snapKey);
+    try { const kept = JSON.parse(localStorage.getItem('snap')); if (kept) { hands.snap.on = Boolean(kept.on); for (const k of ['move', 'turn', 'size']) if (kept[k] > 0) hands.snap[k] = +kept[k]; } } catch { /* begin as it is */ }
+    const keepSnap = () => { const { on, move, turn, size } = hands.snap; try { localStorage.setItem('snap', JSON.stringify({ on, move, turn, size })); } catch { /* it lasts for this visit */ } show(); };
+    snapKey.title = 'Move, turn and size in even steps'; snapKey.onclick = () => { hands.snap.on = !hands.snap.on; keepSnap(); };
+    for (const [k, label] of [['move', 'Move'], ['turn', 'Turn°'], ['size', 'Size']]) {
+      const tag = el('label', '', label), input = steps[k] = el('input'); input.type = 'number'; input.step = 'any'; input.min = '0'; typed(input, text => { const v = parseFloat(text); if (v > 0) hands.snap[k] = v; keepSnap(); }); tag.append(input); snap.append(tag);
+    }
+    body.append(name, grid, under, row); panel.append(none, body, snap);
+
+    const put = (input, text) => { if (document.activeElement !== input && input.value !== text) input.value = text; };
+    function show() {
+      if (!panel.open) return; const v = hands.values(); none.hidden = Boolean(v); body.hidden = !v;
+      snapKey.setAttribute('aria-pressed', String(hands.snap.on)); for (const k in steps) put(steps[k], String(hands.snap[k]));
+      if (!v) return; const mark = Boolean(hands.chosen?.mark);
+      put(name, v.name ?? ''); name.disabled = Boolean(v.locked);
+      for (const k in inputs) { inputs[k].disabled = Boolean(v.locked); if (scrub?.k !== k) put(inputs[k], Number.isFinite(v[k]) ? neat(k, v[k]) : ''); }
+      const up = (v.ground ?? 0) / METER; under.textContent = [v.count > 1 ? `${v.count} pieces. Size multiplies` : v.kind, Number.isFinite(v.ground) ? Math.abs(up) < 0.005 ? 'on the ground' : `${Math.abs(up).toFixed(2)} m ${up > 0 ? 'above' : 'below'} the ground` : ''].filter(Boolean).join(' · ');
+      keys.hide.textContent = v.hidden ? 'Show' : 'Hide'; keys.hide.setAttribute('aria-pressed', String(Boolean(v.hidden))); keys.lock.textContent = v.locked ? 'Unlock' : 'Lock'; keys.lock.setAttribute('aria-pressed', String(Boolean(v.locked)));
+      keys.hide.disabled = keys.lock.disabled = mark; for (const k of ['drop', 'gone']) keys[k].disabled = Boolean(v.locked);
+    }
+
+    const tiles = el('div', 'tiles'); for (const [kind, [label, words]] of Object.entries(KINDS)) { const b = el('button', '', label); b.title = words; b.onclick = () => { palette(false); hands.add(kind); }; tiles.append(b); }
+    { const head = el('div', 'head'), shut = el('button', '', 'Close'); shut.onclick = () => palette(false); head.append(el('b', '', 'Add an object'), shut); box.append(head, tiles); }
+
+    const leave = d => { if (d.contains(document.activeElement)) document.activeElement.blur(); };
+    function toggle(want = !panel.open) { if (!want) leave(panel); scrub = null; panel.open = Boolean(want && hands.on); show(); }
+    function palette(want = !box.open) { if (!want) leave(box); box.open = Boolean(want && hands.on); }
+    function close() { toggle(false); palette(false); }
+    for (const d of [panel, box]) d.addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }); // so the keys go on steering
+    hands.watch(() => { if (hands.on !== was) { was = hands.on; if (was) { if (wide.matches) toggle(true); } else close(); } show(); });
+    return { toggle, palette, close };
   })();
   calm.addEventListener('change', () => setPaused(calm.matches));
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('Graphics paused by the system…'); });

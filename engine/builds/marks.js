@@ -106,7 +106,7 @@
     api.redraw = () => {
       caps = builds.stones.filter(s => s.shape === 'cap').map(s => ({ x: s.m.x, z: s.m.z, r: s.m.size * 0.19, y: s.box.max.y }));
       kept = [];
-      for (const [id, r] of builds.recipes) if (isMark(r)) try { kept.push(gather(id, r, 0)); } catch (error) { console.warn('That mark could not be drawn:', id, error.message); }
+      for (const [id, r] of builds.recipes) if (isMark(r) && !r.hide) try { kept.push(gather(id, r, 0)); } catch (error) { console.warn('That mark could not be drawn:', id, error.message); }
       shownAt = ''; pour();
     };
     // While a line, path or ring is being made, its loose end follows the laser.
@@ -128,10 +128,12 @@
       return best;
     };
     /* Running a command. It answers in a few words, and throws a plain sentence if it can't. */
-    const undone = [], said = { orb: 'Orb', line: 'Line', path: 'Path', ring: 'Ring' };
+    const undone = [], redone = [], said = { orb: 'Orb', line: 'Line', path: 'Path', ring: 'Ring' };
     const saveAll = async entries => { const all = await Promise.all(entries.map(([id, recipe]) => builds.save(api.db?.(), id, recipe))); draw(); return all.every(Boolean); };
-    api.change = entries => { undone.push(entries.map(([id]) => [id, builds.recipes.has(id) ? JSON.parse(JSON.stringify(builds.recipes.get(id))) : null])); if (undone.length > 50) undone.shift(); return saveAll(entries); }; // several at once count as one step back
-    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
+    const asIs = entries => entries.map(([id]) => [id, builds.recipes.has(id) ? JSON.parse(JSON.stringify(builds.recipes.get(id))) : null]);
+    api.change = entries => { redone.length = 0; undone.push(asIs(entries)); if (undone.length > 50) undone.shift(); return saveAll(entries); }; // several at once count as one step back
+    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); redone.push(asIs(last)); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
+    api.again = async () => { const next = redone.pop(); if (!next) throw new Error('Nothing to redo.'); undone.push(asIs(next)); return saveAll(next); };
     const put = async (id, recipe) => { const kept = await api.change([[id, recipe]]); return kept ? '' : ' It is only on this screen, not saved.'; };
     const fresh = kind => { let n = 1; while (builds.recipes.has(`${kind}-${n}`)) n++; return `${kind}-${n}`; };
     const previews = () => [...builds.recipes].filter(([, r]) => r.preview).map(([id]) => id);

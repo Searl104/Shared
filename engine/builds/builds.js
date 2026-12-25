@@ -190,13 +190,15 @@
       for (const mesh of made[s.name]) { mesh.setMatrixAt(s.slot, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[s.slot * 16 + 3] = s.clean; mesh.instanceMatrix.array[s.slot * 16 + 7] = kindOf(s); } mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere?.union(s.ball); }
     };
     function build() {
-      const lists = {}; api.stones = []; let bares = 0;
+      const lists = {}; api.stones = []; api.hidden = []; let bares = 0;
       for (const [id, recipe] of recipes) {
         if (isMark(recipe)) continue;
         let list; try { list = layOut({ ...recipe, id }, island.height); } catch (error) { console.warn('That recipe could not be built:', id, error); continue; }
         for (const raw of list) {
+          if (recipe.only && !recipe.only.includes(raw.n)) continue; // a copy of a few pieces
           const s = shifted(raw, recipe.shift?.[raw.n]);
           if (s.shape === 'clearing') { if (bares < 12) bare[bares++].set(s.x, s.z, s.size / 2, 0); continue; }
+          if (recipe.hide === true || recipe.hide?.includes?.(raw.n)) { api.hidden.push({ id, item: raw.n, shape: s.shape }); continue; }
           const stone = stand(s, id); if (!stone || (lists[stone.name] ??= []).length >= HOLD) continue;
           stone.raw = raw; stone.said = s; lists[stone.name].push(stone); api.stones.push(stone);
         }

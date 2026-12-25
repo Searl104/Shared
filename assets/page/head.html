@@ -106,7 +106,7 @@
   .plantrow { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .plantslide { display: block; width: 100%; height: 40px; margin: 0; accent-color: #6d95ff; touch-action: none; }
   #controls #plantnow { margin: 0 0 8px; font-variant-numeric: tabular-nums; }
-  .tracing :is(#controls, #marker, #shaper, #tree, #balance), body:has(#balance[open]) :is(#controls, #marker, #shaper, #tree) { visibility: hidden; }
+  .tracing :is(#controls, #marker, #shaper, #tree, #inspector, #palette, #balance), body:has(#balance[open]) :is(#controls, #marker, #shaper, #tree, #inspector, #palette) { visibility: hidden; }
   #balanceopen { width: 100%; margin-top: 2px; background: #2f3750; }
   #balance { z-index: 3; }
   #balance .top { display: flex; align-items: center; gap: 14px; margin: 10px 0 6px; }
@@ -129,8 +129,8 @@
   #marker { position: fixed; inset: calc(env(safe-area-inset-top) + 60px) auto auto calc(env(safe-area-inset-left) + 12px); z-index: 2; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); margin: 0; padding: 8px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
   .looking :is(.stick, .wheel, .leg) { visibility: hidden; pointer-events: none; } /* the mouse steers the view, so they would only be in its way */
   /* The tree of objects, on the right while the shaping toolbar is open. */
-  #tree { position: fixed; inset: calc(env(safe-area-inset-top) + 222px) calc(env(safe-area-inset-right) + 12px) auto auto; z-index: 1; box-sizing: border-box; width: min(270px, calc(100vw - 24px)); max-height: calc(100vh - 420px); margin: 0; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
-  #tree[open] { display: flex; flex-direction: column; } #tree.small { width: auto; } #tree.small #treebody { display: none; }
+  #tree { position: fixed; color: #eef1f8; inset: var(--under, 222px) calc(env(safe-area-inset-right) + 12px) auto auto; z-index: 1; box-sizing: border-box; width: min(300px, calc(100vw - 24px)); max-height: max(calc(100vh - var(--under, 222px) - 200px), 120px); margin: 0; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
+  #tree[open] { display: flex; flex-direction: column; } #tree.small { width: auto; } #tree.small :is(#treebody, .seek, #treenew, #treeall) { display: none; }
   #tree .head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 4px 14px; font-size: 15px; }
   #tree button { min-width: 0; min-height: 0; margin: 0; background: none; color: inherit; border-radius: 8px; font-size: 13px; text-align: left; } #tree .head button { min-height: 34px; padding: 0 10px; color: #c3cbdd; }
   #treebody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 6px 8px; touch-action: pan-y; } #tree ul { list-style: none; margin: 0; padding: 0; }
@@ -138,11 +138,32 @@
   #tree .twist { flex: none; width: 26px; height: 32px; padding: 0; text-align: center; color: #aab3c8; } #tree .twist[aria-expanded="true"] { transform: rotate(90deg); }
   #tree .name { flex: 1; height: 32px; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #tree .name small { margin-left: 7px; color: #aab3c8; font-size: 12px; }
   #tree .go { flex: none; width: 34px; height: 32px; padding: 0; text-align: center; font-size: 16px; color: #aab3c8; }
+  #tree .head span { display: flex; } #tree .seek { flex: none; padding: 0 10px 6px; }
+  #tree input { box-sizing: border-box; width: 100%; min-width: 0; height: 32px; margin: 0; padding: 0 9px; border: 1px solid #3b4666; border-radius: 8px; background: #11151f; color: #eef1f8; font: inherit; font-size: 16px; }
+  #tree .row .write { flex: 1; width: auto; height: 28px; } #tree .name { display: block; box-sizing: border-box; line-height: 32px; font-size: 13px; cursor: default; border-radius: 8px; -webkit-user-select: none; user-select: none; } #tree .name[hidden] { display: none; }
+  #tree .folder .name { font-weight: 600; } #tree .row.off .name { opacity: .45; } #tree .row.drop { outline: 2px solid #ffbd38; outline-offset: -2px; } #tree .none { margin: 8px; font-size: 13px; color: #aab3c8; }
+  #tree .sign { flex: none; width: 26px; height: 32px; padding: 0; text-align: center; font-size: 13px; color: #aab3c8; } #tree .sign.go { font-size: 16px; } #tree .sign[aria-pressed="true"] { color: #ffcf6b; }
+  @media (hover: hover) and (pointer: fine) { #tree input { font-size: 13px; } #tree .sign:not([aria-pressed="true"]) { opacity: 0; } #tree .row:hover .sign, #tree .sign:focus-visible { opacity: 1; } }
   @media (hover: hover) { #tree .row:not(.lit):hover { background: #2f3750; } }
-  @media (pointer: coarse) { #tree :is(.twist, .name, .go) { height: 40px; } #tree .twist { width: 32px; } #tree .go { width: 42px; } }
-  @media (min-width: 760px) { #tree { top: 60px; max-height: calc(100vh - 84px); } }
-  @media (min-width: 760px) and (max-width: 1240px) { #tree { top: 118px; max-height: calc(100vh - 142px); } }
+  @media (pointer: coarse) { #tree :is(.twist, .name, .sign) { height: 40px; line-height: 40px; } #tree .twist { width: 32px; } #tree .sign { width: 34px; } }
+  @media (min-width: 760px) { #tree { max-height: calc(100vh - var(--under, 118px) - 12px); } }
+  /* The details of what is chosen, on the left, and the palette of new things under the toolbar. */
+  :is(#inspector, #palette) { position: fixed; z-index: 1; box-sizing: border-box; margin: 0; padding: 10px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; font-size: 13px; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
+  #inspector { inset: var(--under, 222px) auto auto calc(env(safe-area-inset-left) + 12px); width: 236px; max-height: calc(100vh - var(--under, 222px) - 12px); overflow: auto; overscroll-behavior: contain; }
+  #inspector [hidden] { display: none; } #inspector p { margin: 0 2px 8px; color: #aab3c8; line-height: 1.35; }
+  #inspector input { box-sizing: border-box; width: 100%; min-width: 0; height: 30px; margin: 0; padding: 0 8px; border: 1px solid #38415c; border-radius: 8px; background: #181d2c; color: inherit; font: inherit; -webkit-user-select: text; user-select: text; appearance: textfield; -moz-appearance: textfield; } #inspector input:disabled { opacity: .5; }
+  #inspector input::-webkit-inner-spin-button { display: none; }
+  #inspector .fields { display: grid; gap: 5px; margin: 8px 0; } #inspector .field { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; }
+  #inspector .field label { padding: 6px 2px; color: #c3cbdd; cursor: ew-resize; touch-action: none; -webkit-user-select: none; user-select: none; }
+  :is(#inspector, #palette) button { min-width: 0; min-height: 32px; margin: 0; padding: 0 6px; border-radius: 8px; background: #2f3750; color: inherit; font-size: 13px; } :is(#inspector, #palette) button[aria-pressed="true"] { background: #2a55c4; } #inspector button:disabled { opacity: .4; }
+  #inspector .acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px; }
+  #inspector .snap { display: grid; grid-template-columns: 50px repeat(3, minmax(0, 1fr)); align-items: end; gap: 5px; } #inspector .snap label { font-size: 11px; color: #aab3c8; } #inspector .snap input { padding: 0 5px; font-size: 13px; color: #eef1f8; }
+  #palette { z-index: 3; inset: var(--under, 222px) 0 auto 0; margin: 0 auto; width: min(420px, calc(100vw - 24px)); background: rgba(20, 24, 36, .96); }
+  #palette .head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px 4px; font-size: 15px; } #palette .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; } #palette .tiles button { min-height: 44px; }
+  @media (pointer: coarse) { #inspector :is(input, button) { min-height: 38px; } #inspector input { font-size: 16px; } }
   /* The shaping toolbar: two rows on a phone, one where there is room. */
+  @media (min-width: 1400px) { #tree, #inspector { top: 60px; max-height: calc(100vh - 72px); } }
+  @media (max-width: 759px) { body:has(#inspector[open]) #tree, body:has(#palette[open]) :is(#tree, #inspector) { visibility: hidden; } } /* one at a time where there is little room */
   #shaper { position: fixed; inset: calc(env(safe-area-inset-top) + 60px) auto auto calc(env(safe-area-inset-left) + 12px); z-index: 2; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); margin: 0; padding: 8px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
   #shapetop { display: flex; align-items: center; gap: 8px; margin: 0 0 6px 4px; } #shaper #shapeexport { flex: none; min-height: 30px; padding: 0 12px; font-size: 13px; } #shaper #shapeexport[hidden] { display: none; }
   #shapesays { flex: 1; margin: 0; min-height: 18px; font-size: 13px; line-height: 1.35; color: #c3cbdd; }
@@ -150,8 +171,8 @@
   #shaper button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 46px; padding: 2px 0; border-radius: 10px; background: #2f3750; touch-action: none; -webkit-user-select: none; user-select: none; }
   #shaper button b { font-size: 18px; line-height: 1.1; font-weight: 500; } #shaper #shapeadd b { font-size: 13px; line-height: 20px; } #shaper button small { font-size: 11px; line-height: 1.2; color: #c3cbdd; }
   #shaper button[aria-pressed="true"], #shaper button.go { background: #2a55c4; } #shaper button:disabled { opacity: .4; }
-  body:has(#shaper[open]) #controls { top: calc(env(safe-area-inset-top) + 212px); max-height: calc(100vh - 224px); }
-  @media (min-width: 760px) { #shaper { top: 8px; left: 0; right: 0; margin: 0 auto; width: min(700px, calc(100vw - 260px)); } #shapekeys { grid-template-columns: repeat(12, minmax(0, 1fr)); } body:has(#shaper[open]) #controls { top: 104px; max-height: calc(100vh - 116px); } }
+  body:has(#shaper[open]) #controls { top: var(--under, 212px); max-height: calc(100vh - var(--under, 212px) - 12px); z-index: 4; }
+  @media (min-width: 760px) { #shaper { top: 8px; left: 0; right: 0; margin: 0 auto; width: min(760px, calc(100vw - 24px)); } #shapekeys { grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; } body:has(#shaper[open]) #controls { top: 104px; max-height: calc(100vh - 116px); } }
   #markkeys, #markline { display: flex; gap: 6px; }
   #markline { margin-top: 6px; }
   #marker button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; border-radius: 10px; background: #2f3750; font-size: 14px; }

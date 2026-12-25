@@ -60,4 +60,5 @@ engine/ui/marking-bar.js
 engine/ui/capture.js
 engine/builds/hands.js
 engine/builds/tree.js
+engine/builds/inspector.js
 engine/core/boot.js

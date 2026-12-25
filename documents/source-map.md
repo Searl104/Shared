@@ -34,6 +34,7 @@ In build order (`dev-tools/manifest.txt`).
 | `engine/builds/builds.js` | Instanced builds |
 | `engine/builds/hands.js` | Shape: choose, move, turn, resize and remove placed things by hand |
 | `engine/builds/tree.js` | The tree of everything on the island, shown while Shape is open |
+| `engine/builds/inspector.js` | The details panel (exact position, turn, size, snapping) and the palette of new objects |
 | `engine/builds/marks.js` | Glowing orbs, lines, rings and previews |
 | `assets/world/sky-rain.js` | Sky dome, sea and rain |
 | `engine/scene/paint-draw.js` | One-time painting and reflection |

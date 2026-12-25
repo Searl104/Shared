@@ -18,6 +18,7 @@
     <button id="headset" hidden aria-pressed="false" title="Show the island in a VR headset. You steer it as you do here.">Headset</button>
     <button id="laser" hidden aria-pressed="true">Laser</button>
     <button id="marks" hidden aria-expanded="false" aria-controls="marker">Mark</button>
+    <button id="shape" hidden aria-pressed="false" aria-controls="shaper" title="Choose what you have placed, and move, turn, resize or remove it">Shape</button>
     <button id="walk" aria-pressed="false" title="Drop down and walk. Press again to fly.">Walk</button>
     <button id="lock" aria-pressed="false" title="Hold the view on the point the laser is on, and fly around it">Lock view</button>
     <button id="sound" aria-pressed="false" title="Hear the island">Sound</button>
@@ -52,6 +53,10 @@
       <tr><th scope="row">On foot: run</th><td>Hold Run</td><td>Hold Shift</td><td>Right trigger</td></tr>
       <tr><th scope="row">In the stone ring: hurry time</th><td>Stand still in the middle</td><td>–</td><td>Hold left trigger</td></tr>
       <tr><th scope="row">On foot: jump</th><td>Jump</td><td>Space</td><td>A</td></tr>
+      <tr><th scope="row">Shape things</th><td>Button above</td><td>G</td><td>View</td></tr>
+      <tr><th scope="row">Shaping: choose, move</th><td>Tap, drag</td><td>Click, drag</td><td>A</td></tr>
+      <tr><th scope="row">Shaping: turn, size</th><td>Toolbar</td><td>Q E, − +</td><td>D-pad</td></tr>
+      <tr><th scope="row">Shaping: height</th><td>Toolbar</td><td>Page up, down</td><td>X Y</td></tr>
       <tr><th scope="row">Collisions</th><td>Button above</td><td>X</td><td>–</td></tr>
       <tr><th scope="row">Capture</th><td>Button above</td><td>C</td><td>–</td></tr>
       <tr><th scope="row">Pause</th><td>Button above</td><td>Button above</td><td>Menu</td></tr>
@@ -63,6 +68,22 @@
   <div class="head"><b>Sound balance</b><button id="balanceshut">Close</button></div>
   <div class="top"><canvas id="balancering" role="img" aria-label="Where each sound comes from. The top is the way you look."></canvas><div><p>Each spoke is a sound’s direction. Up is the way you look.</p><button id="balancereset">Reset all</button></div></div>
   <div id="balancerows"></div>
+</dialog>
+<dialog id="shaper" aria-label="Shape things">
+  <p id="shapesays" role="status"></p>
+  <div id="shapekeys" role="toolbar" aria-label="Actions">
+    <button id="shapemove" aria-pressed="false"><b>✥</b><small>Move</small></button>
+    <button data-do="turn -1" aria-label="Turn left"><b>↺</b><small>Turn</small></button>
+    <button data-do="turn 1" aria-label="Turn right"><b>↻</b><small>Turn</small></button>
+    <button data-do="size -1" aria-label="Smaller"><b>−</b><small>Size</small></button>
+    <button data-do="size 1" aria-label="Larger"><b>+</b><small>Size</small></button>
+    <button id="shapeset" aria-pressed="false" aria-label="Whole set"><b>⁂</b><small>Set</small></button>
+    <button data-do="lift -1" aria-label="Lower"><b>↓</b><small>Height</small></button>
+    <button data-do="lift 1" aria-label="Raise"><b>↑</b><small>Height</small></button>
+    <button id="shapedelete"><b>✕</b><small>Delete</small></button>
+    <button id="shapeundo"><b>↶</b><small>Undo</small></button>
+    <button id="shapeshut" class="go"><b>✓</b><small>Done</small></button>
+  </div>
 </dialog>
 <dialog id="marker" aria-label="Mark places">
   <div id="markkeys" role="group" aria-label="Marks at the laser"></div>

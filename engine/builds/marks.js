@@ -118,8 +118,8 @@
       pour();
     };
     // The mark the view points at, if one lies in the way or within a finger's width.
-    api.under = (far = Infinity) => {
-      const look = camera.getWorldDirection(new THREE.Vector3()); let best = null, least = 1;
+    api.under = (far = Infinity, look = camera.getWorldDirection(new THREE.Vector3())) => {
+      let best = null, least = 1;
       const near = (x, y, z, size) => { v.set(x, y, z).sub(camera.position); const t = v.dot(look); if (t < 0.5 || t > far + size + 2) return 9; return Math.sqrt(Math.max(v.lengthSq() - t * t, 0)) / (size / 2 + 0.3 + t * 0.012); };
       for (const { id, segs, balls } of kept) {
         for (const [x, y, z, size] of balls) { const d = near(x, y, z, size); if (d < least) { least = d; best = id; } }
@@ -129,7 +129,10 @@
     };
     /* Running a command. It answers in a few words, and throws a plain sentence if it can't. */
     const undone = [], said = { orb: 'Orb', line: 'Line', path: 'Path', ring: 'Ring' };
-    const put = async (id, recipe) => { undone.push([id, builds.recipes.get(id) ?? null]); if (undone.length > 50) undone.shift(); const kept = await builds.save(api.db?.(), id, recipe); draw(); return kept ? '' : ' It is only on this screen, not saved.'; };
+    const saveAll = async entries => { const all = await Promise.all(entries.map(([id, recipe]) => builds.save(api.db?.(), id, recipe))); draw(); return all.every(Boolean); };
+    api.change = entries => { undone.push(entries.map(([id]) => [id, builds.recipes.has(id) ? JSON.parse(JSON.stringify(builds.recipes.get(id))) : null])); if (undone.length > 50) undone.shift(); return saveAll(entries); }; // several at once count as one step back
+    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
+    const put = async (id, recipe) => { const kept = await api.change([[id, recipe]]); return kept ? '' : ' It is only on this screen, not saved.'; };
     const fresh = kind => { let n = 1; while (builds.recipes.has(`${kind}-${n}`)) n++; return `${kind}-${n}`; };
     const previews = () => [...builds.recipes].filter(([, r]) => r.preview).map(([id]) => id);
     api.previews = previews;
@@ -149,8 +152,7 @@
       if (c.verb === 'done') { if (!p) throw new Error('No path is being drawn.'); return finish(p); }
       if (c.verb === 'undo') {
         if (p) { p.points.pop(); if (!p.points.length) api.pending = null; shownAt = '-'; api.follow(here); draw(); return api.pending ? 'Last point taken back.' : 'Canceled.'; }
-        const last = undone.pop(); if (!last) throw new Error('Nothing to undo.');
-        const kept = await builds.save(api.db?.(), ...last); draw(); return `Undone: ${last[0]}.${kept ? '' : ' It is only on this screen, not saved.'}`;
+        const { ids, kept } = await api.back(); return `Undone: ${ids}.${kept ? '' : ' It is only on this screen, not saved.'}`;
       }
       if (c.verb === 'clear') {
         const ids = [...builds.recipes].filter(([, r]) => isMark(r)).map(([id]) => id), which = c.name ?? c.target ?? 'this';

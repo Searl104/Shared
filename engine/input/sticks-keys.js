@@ -40,7 +40,7 @@
     b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); b.classList.add('live'); if (id === 'run') foot.held = true; else leap(); try { b.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, () => { b.classList.remove('live'); if (id === 'run') foot.held = false; });
   }
-  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker)'); // those two stay open while we move about
+  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker, #shaper)'); // those stay open while we move about
   window.addEventListener('keydown', e => {
     if (!walking || e.target.matches?.('input') || e.target.closest?.('dialog') || elsewhere()) return;
     if (e.key === 'Shift') foot.shift = true;

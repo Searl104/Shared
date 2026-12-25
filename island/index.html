@@ -106,7 +106,7 @@
   .plantrow { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .plantslide { display: block; width: 100%; height: 40px; margin: 0; accent-color: #6d95ff; touch-action: none; }
   #controls #plantnow { margin: 0 0 8px; font-variant-numeric: tabular-nums; }
-  .tracing :is(#controls, #marker, #balance), body:has(#balance[open]) :is(#controls, #marker) { visibility: hidden; }
+  .tracing :is(#controls, #marker, #shaper, #balance), body:has(#balance[open]) :is(#controls, #marker, #shaper) { visibility: hidden; }
   #balanceopen { width: 100%; margin-top: 2px; background: #2f3750; }
   #balance { z-index: 3; }
   #balance .top { display: flex; align-items: center; gap: 14px; margin: 10px 0 6px; }
@@ -127,6 +127,15 @@
   #balance .source .one[aria-pressed="true"] { background: #2a55c4; }
   /* The marking bar: slim, so the laser stays in view while you fly and tap. */
   #marker { position: fixed; inset: calc(env(safe-area-inset-top) + 60px) auto auto calc(env(safe-area-inset-left) + 12px); z-index: 2; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); margin: 0; padding: 8px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
+  /* The shaping toolbar: two rows on a phone, one where there is room. */
+  #shaper { position: fixed; inset: calc(env(safe-area-inset-top) + 60px) auto auto calc(env(safe-area-inset-left) + 12px); z-index: 2; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); margin: 0; padding: 8px; border: 0; border-radius: 16px; background: rgba(20, 24, 36, .88); color: #eef1f8; box-shadow: 0 8px 30px rgba(8, 16, 44, .45); }
+  #shapesays { margin: 0 4px 6px; min-height: 18px; font-size: 13px; line-height: 1.35; color: #c3cbdd; }
+  #shapekeys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  #shaper button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 46px; padding: 2px 0; border-radius: 10px; background: #2f3750; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #shaper button b { font-size: 18px; line-height: 1.1; font-weight: 500; } #shaper button small { font-size: 11px; line-height: 1.2; color: #c3cbdd; }
+  #shaper button[aria-pressed="true"], #shaper button.go { background: #2a55c4; } #shaper button:disabled { opacity: .4; }
+  body:has(#shaper[open]) #controls { top: calc(env(safe-area-inset-top) + 212px); max-height: calc(100vh - 224px); }
+  @media (min-width: 760px) { #shaper { top: 8px; left: 0; right: 0; margin: 0 auto; width: min(700px, calc(100vw - 260px)); } #shapekeys { grid-template-columns: repeat(11, minmax(0, 1fr)); } body:has(#shaper[open]) #controls { top: 104px; max-height: calc(100vh - 116px); } }
   #markkeys, #markline { display: flex; gap: 6px; }
   #markline { margin-top: 6px; }
   #marker button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; border-radius: 10px; background: #2f3750; font-size: 14px; }
@@ -190,6 +199,7 @@
     <button id="headset" hidden aria-pressed="false" title="Show the island in a VR headset. You steer it as you do here.">Headset</button>
     <button id="laser" hidden aria-pressed="true">Laser</button>
     <button id="marks" hidden aria-expanded="false" aria-controls="marker">Mark</button>
+    <button id="shape" hidden aria-pressed="false" aria-controls="shaper" title="Choose what you have placed, and move, turn, resize or remove it">Shape</button>
     <button id="walk" aria-pressed="false" title="Drop down and walk. Press again to fly.">Walk</button>
     <button id="lock" aria-pressed="false" title="Hold the view on the point the laser is on, and fly around it">Lock view</button>
     <button id="sound" aria-pressed="false" title="Hear the island">Sound</button>
@@ -224,6 +234,10 @@
       <tr><th scope="row">On foot: run</th><td>Hold Run</td><td>Hold Shift</td><td>Right trigger</td></tr>
       <tr><th scope="row">In the stone ring: hurry time</th><td>Stand still in the middle</td><td>–</td><td>Hold left trigger</td></tr>
       <tr><th scope="row">On foot: jump</th><td>Jump</td><td>Space</td><td>A</td></tr>
+      <tr><th scope="row">Shape things</th><td>Button above</td><td>G</td><td>View</td></tr>
+      <tr><th scope="row">Shaping: choose, move</th><td>Tap, drag</td><td>Click, drag</td><td>A</td></tr>
+      <tr><th scope="row">Shaping: turn, size</th><td>Toolbar</td><td>Q E, − +</td><td>D-pad</td></tr>
+      <tr><th scope="row">Shaping: height</th><td>Toolbar</td><td>Page up, down</td><td>X Y</td></tr>
       <tr><th scope="row">Collisions</th><td>Button above</td><td>X</td><td>–</td></tr>
       <tr><th scope="row">Capture</th><td>Button above</td><td>C</td><td>–</td></tr>
       <tr><th scope="row">Pause</th><td>Button above</td><td>Button above</td><td>Menu</td></tr>
@@ -235,6 +249,22 @@
   <div class="head"><b>Sound balance</b><button id="balanceshut">Close</button></div>
   <div class="top"><canvas id="balancering" role="img" aria-label="Where each sound comes from. The top is the way you look."></canvas><div><p>Each spoke is a sound’s direction. Up is the way you look.</p><button id="balancereset">Reset all</button></div></div>
   <div id="balancerows"></div>
+</dialog>
+<dialog id="shaper" aria-label="Shape things">
+  <p id="shapesays" role="status"></p>
+  <div id="shapekeys" role="toolbar" aria-label="Actions">
+    <button id="shapemove" aria-pressed="false"><b>✥</b><small>Move</small></button>
+    <button data-do="turn -1" aria-label="Turn left"><b>↺</b><small>Turn</small></button>
+    <button data-do="turn 1" aria-label="Turn right"><b>↻</b><small>Turn</small></button>
+    <button data-do="size -1" aria-label="Smaller"><b>−</b><small>Size</small></button>
+    <button data-do="size 1" aria-label="Larger"><b>+</b><small>Size</small></button>
+    <button id="shapeset" aria-pressed="false" aria-label="Whole set"><b>⁂</b><small>Set</small></button>
+    <button data-do="lift -1" aria-label="Lower"><b>↓</b><small>Height</small></button>
+    <button data-do="lift 1" aria-label="Raise"><b>↑</b><small>Height</small></button>
+    <button id="shapedelete"><b>✕</b><small>Delete</small></button>
+    <button id="shapeundo"><b>↶</b><small>Undo</small></button>
+    <button id="shapeshut" class="go"><b>✓</b><small>Done</small></button>
+  </div>
 </dialog>
 <dialog id="marker" aria-label="Mark places">
   <div id="markkeys" role="group" aria-label="Marks at the laser"></div>
@@ -291,7 +321,7 @@ for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons && !shown.keys.size) { show(); refresh(); } }, true);
 addEventListener('keydown', e => {
   shown.blind = false;
-  if (FLIGHT.test(e.code) && !e.target.matches?.('input')) shown.keys.add(e.code); else if (!/^(Key[LFXC]|Space|Shift(Left|Right))$/.test(e.code)) show(); // the flying and walking keys leave the view clear
+  if (FLIGHT.test(e.code) && !e.target.matches?.('input')) shown.keys.add(e.code); else if (!/^(Key[LFXCGMQE]|Minus|Equal|Page(Up|Down)|Delete|Space|Shift(Left|Right))$/.test(e.code)) show(); // the flying and walking keys leave the view clear
   refresh();
 }, true);
 addEventListener('keyup', e => { shown.keys.delete(e.code); refresh(); }, true);
@@ -902,6 +932,7 @@ const casterFragment = 'void main() { gl_FragColor = vec4(gl_FragCoord.z); }';
      vary    how much sizes differ, 0 to 1.  loose: how far from perfect the places and turns are, 0 to 1.  lean: degrees
      clean   0 to 1, how free of moss (stones under a roof always are)
      seed    another number, another arrangement       lift: raise it.   without: [stone numbers to leave out]
+     shift   { "3": { x, y, z, turn, size } } how far single stones have since been moved by hand (Shape, in the page). Keep it when you change the rest
      edit    { "3": { size, turn, lean, x, z } } changes single stones
      tall, deep   other proportions: height and depth, where size is the width
      level   for buildings: how far round "at" to look for the highest ground, which then counts as height 0 for every part (see lift)
@@ -3158,22 +3189,31 @@ async function start(saved) {
       const hull = box.clone(); box.applyMatrix4(place);
       return { name, hull, m, kind: kind < 0 ? 99 : kind, geo: g, place, back: place.clone().invert(), box, ball: box.getBoundingSphere(new THREE.Sphere()), id, item: s.n, shape: s.shape, clean: s.clean || (s.shape === 'basket' || s.shape === 'stick' || s.shape === 'book' ? 1 : s.shape === 'seat' ? 0.72 : 0), air: Boolean(s.air) || s.shape !== 'plinth' && box.min.y > island.height(s.x, s.z) + 3 };
     }
+    // How far a stone has been moved by hand from where its recipe put it: { x, y, z, turn (degrees clockwise), size (times) }.
+    const shifted = (s, by) => { if (!by) return s; const k = by.size || 1, to = { ...s, x: s.x + (by.x || 0), y: s.y + (by.y || 0), z: s.z + (by.z || 0), turn: s.turn - (by.turn || 0) * Math.PI / 180, size: s.size * k }; for (const side of ['tall', 'deep', 'thick']) if (s[side]) to[side] = s[side] * k; return to; };
+    const kindOf = s => s.shape === 'cap' ? 1 : s.shape === 'plinth' ? 2 : s.shape === 'basket' ? 3 : s.shape === 'stick' ? 5 : s.shape === 'book' ? 6 : s.shape === 'shelter' ? 7 : 0;
+    api.nudge = (s, said) => { // show a stone somewhere else, while a hand has hold of it. What stands around it is worked out when it is let go
+      const to = stand(said, s.id); Object.assign(s.m, to.m); s.place.copy(to.place); s.back.copy(to.back); s.box.copy(to.box); s.ball.copy(to.ball);
+      if (s.shape === 'book') { s.rest = to.place.clone(); api.version++; }
+      for (const mesh of made[s.name]) { mesh.setMatrixAt(s.slot, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[s.slot * 16 + 3] = s.clean; mesh.instanceMatrix.array[s.slot * 16 + 7] = kindOf(s); } mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere?.union(s.ball); }
+    };
     function build() {
       const lists = {}; api.stones = []; let bares = 0;
       for (const [id, recipe] of recipes) {
         if (isMark(recipe)) continue;
         let list; try { list = layOut({ ...recipe, id }, island.height); } catch (error) { console.warn('That recipe could not be built:', id, error); continue; }
-        for (const s of list) {
+        for (const raw of list) {
+          const s = shifted(raw, recipe.shift?.[raw.n]);
           if (s.shape === 'clearing') { if (bares < 12) bare[bares++].set(s.x, s.z, s.size / 2, 0); continue; }
           const stone = stand(s, id); if (!stone || (lists[stone.name] ??= []).length >= HOLD) continue;
-          lists[stone.name].push(stone); api.stones.push(stone);
+          stone.raw = raw; stone.said = s; lists[stone.name].push(stone); api.stones.push(stone);
         }
       }
       const covered = api.stones.filter(s => s.air && s.shape === 'slab');
       for (const s of api.stones) if (covered.some(roof => roof !== s && roof.m.y > s.box.max.y - 0.4 && Math.abs(v.set(s.m.x, roof.m.y, s.m.z).applyMatrix4(roof.back).x) < 0.5 && Math.abs(v.z) < 0.5)) s.clean = 1;
       for (const name in made) for (const mesh of made[name]) {
         const list = lists[name] ?? [];
-        list.forEach((s, k) => { s.slot = k; mesh.setMatrixAt(k, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = s.shape === 'cap' ? 1 : s.shape === 'plinth' ? 2 : s.shape === 'basket' ? 3 : s.shape === 'stick' ? 5 : s.shape === 'book' ? 6 : s.shape === 'shelter' ? 7 : 0; } });
+        list.forEach((s, k) => { s.slot = k; mesh.setMatrixAt(k, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = kindOf(s); } });
         mesh.count = list.length; mesh.visible = list.length > 0; mesh.instanceMatrix.needsUpdate = true;
         if (!list.length) continue;
         const ball = mesh.boundingSphere = list[0].ball.clone(); for (const s of list) ball.union(s.ball); // where they all are, so the lot can be left out when none is in view
@@ -3196,7 +3236,7 @@ async function start(saved) {
        they turn the hinges, and the halves swing up and out. At sunset the book shuts first, then the stone. When time is hurried, so is this. */
     const CASE = { sink: 0.1675, pinion: 0.08, wheel: 0.2, seconds: 8, t: null, down: 0, on: new THREE.Matrix4(), one: new THREE.Matrix4(), drawn: '' }; api.casing = CASE;
     function encase(dt, still) {
-      const s = api.stones.find(s => s.id === 'book'), sun = uniforms.uSunNow.value.y; const day = sun > (CASE.day ? -0.01 : 0.01); if (day !== CASE.day) { CASE.day = day; CASE.asked = null; } CASE.awake = CASE.asked ?? day; if (!s) return false; // what the button asked for lasts until the sun next rises or sets
+      const s = api.stones.find(s => s.id === 'book'), sun = uniforms.uSunNow.value.y; const day = sun > (CASE.day ? -0.01 : 0.01); if (day !== CASE.day) { CASE.day = day; CASE.asked = null; } CASE.awake = CASE.asked ?? day; if (!s) { if (CASE.drawn) { CASE.drawn = ''; for (const n in CASING.shapes) for (const mesh of made['casing' + n]) mesh.visible = false; } return false; } // what the button asked for lasts until the sun next rises or sets
       const goal = CASE.awake || opened.get(s.id + '/' + s.item)?.t > 0 ? 1 : 0; if (CASE.t === null || still) CASE.t = goal; else if (CASE.t !== goal) CASE.t = Math.min(Math.max(CASE.t + Math.sign(goal - CASE.t) * dt / (heaven.fast ? 1.6 : CASE.seconds), 0), 1);
       const mark = CASE.t + '/' + api.version; if (mark === CASE.drawn) return false; CASE.drawn = mark;
       const t = CASE.t, down = CASE.down = CASE.sink * (0.03 * smooth(0, 0.09, t) + 0.97 * smooth(0.2, 1, t)), used = {}; CASE.on.makeRotationY(s.m.turn).scale(v.setScalar(METER * s.m.wide)).setPosition(s.m.x, s.m.y, s.m.z);
@@ -3208,7 +3248,7 @@ async function start(saved) {
       return true;
     }
     api.leaf = (dt, eye, still) => { // true while a cover is moving
-      const books = api.stones.filter(s => s.shape === 'book'); let moving = encase(dt, still);
+      const books = api.stones.filter(s => s.shape === 'book'); let moving = encase(dt, still); if (!books.length) for (const name of ['bookcover', 'bookstraps']) for (const mesh of made[name]) mesh.visible = false;
       books.forEach((s, k) => {
         const key = s.id + '/' + s.item, state = opened.get(key) ?? opened.set(key, { t: 0, wants: false, drawn: '' }).get(key); s.rest ??= s.place.clone();
         const off = told.set(s.m.x, s.m.y, s.m.z).distanceTo(eye); state.wants = off < (state.wants ? BOOK.far : BOOK.near) * s.m.wide && (s.id !== 'book' || CASE.awake && CASE.t > 0.92);
@@ -3469,8 +3509,8 @@ async function start(saved) {
       pour();
     };
     // The mark the view points at, if one lies in the way or within a finger's width.
-    api.under = (far = Infinity) => {
-      const look = camera.getWorldDirection(new THREE.Vector3()); let best = null, least = 1;
+    api.under = (far = Infinity, look = camera.getWorldDirection(new THREE.Vector3())) => {
+      let best = null, least = 1;
       const near = (x, y, z, size) => { v.set(x, y, z).sub(camera.position); const t = v.dot(look); if (t < 0.5 || t > far + size + 2) return 9; return Math.sqrt(Math.max(v.lengthSq() - t * t, 0)) / (size / 2 + 0.3 + t * 0.012); };
       for (const { id, segs, balls } of kept) {
         for (const [x, y, z, size] of balls) { const d = near(x, y, z, size); if (d < least) { least = d; best = id; } }
@@ -3480,7 +3520,10 @@ async function start(saved) {
     };
     /* Running a command. It answers in a few words, and throws a plain sentence if it can't. */
     const undone = [], said = { orb: 'Orb', line: 'Line', path: 'Path', ring: 'Ring' };
-    const put = async (id, recipe) => { undone.push([id, builds.recipes.get(id) ?? null]); if (undone.length > 50) undone.shift(); const kept = await builds.save(api.db?.(), id, recipe); draw(); return kept ? '' : ' It is only on this screen, not saved.'; };
+    const saveAll = async entries => { const all = await Promise.all(entries.map(([id, recipe]) => builds.save(api.db?.(), id, recipe))); draw(); return all.every(Boolean); };
+    api.change = entries => { undone.push(entries.map(([id]) => [id, builds.recipes.has(id) ? JSON.parse(JSON.stringify(builds.recipes.get(id))) : null])); if (undone.length > 50) undone.shift(); return saveAll(entries); }; // several at once count as one step back
+    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
+    const put = async (id, recipe) => { const kept = await api.change([[id, recipe]]); return kept ? '' : ' It is only on this screen, not saved.'; };
     const fresh = kind => { let n = 1; while (builds.recipes.has(`${kind}-${n}`)) n++; return `${kind}-${n}`; };
     const previews = () => [...builds.recipes].filter(([, r]) => r.preview).map(([id]) => id);
     api.previews = previews;
@@ -3500,8 +3543,7 @@ async function start(saved) {
       if (c.verb === 'done') { if (!p) throw new Error('No path is being drawn.'); return finish(p); }
       if (c.verb === 'undo') {
         if (p) { p.points.pop(); if (!p.points.length) api.pending = null; shownAt = '-'; api.follow(here); draw(); return api.pending ? 'Last point taken back.' : 'Canceled.'; }
-        const last = undone.pop(); if (!last) throw new Error('Nothing to undo.');
-        const kept = await builds.save(api.db?.(), ...last); draw(); return `Undone: ${last[0]}.${kept ? '' : ' It is only on this screen, not saved.'}`;
+        const { ids, kept } = await api.back(); return `Undone: ${ids}.${kept ? '' : ' It is only on this screen, not saved.'}`;
       }
       if (c.verb === 'clear') {
         const ids = [...builds.recipes].filter(([, r]) => isMark(r)).map(([id]) => id), which = c.name ?? c.target ?? 'this';
@@ -3745,6 +3787,7 @@ async function start(saved) {
 
   /* A game controller, where the browser and the app around it hand one over. It has to be asked each frame.
      Left stick: move. Right stick: height and turn. Triggers: tilt. Bumpers: zoom. A: lock the view on the laser's point, and let go. Left stick press: reset the view. Right stick press: down on foot, and up again. Menu: pause.
+     View: shape things. Then A takes and puts down, B lets go, the cross turns and sizes, X and Y lower and raise.
      On foot: left stick walks, right stick looks, right trigger runs, A jumps, and left trigger hurries time inside the stone ring. Nothing tilts or centres. */
   const pad = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, id: '', held: new Set(), above: 0, at: 0, state: '' };
   function readPad(now) {
@@ -3772,8 +3815,11 @@ async function start(saved) {
     if (Math.abs(tilting) > 0.05) aim(tilting * 130 * dt);
     foot.trigger = walking ? button(7) : 0; foot.hurry = walking ? button(6) : 0;
     if (zooming) lens(Math.exp(zooming * 1.3 * dt));
-    for (const [k, act] of [[0, walking ? leap : lockOn], [10, () => { if (!walking) center(); headset.recenter(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
+    for (const [k, act] of [[0, hands.on ? hands.press : walking ? leap : lockOn], [1, () => { if (hands.on) hands.back(); }], [8, hands.toggle], [10, () => { if (!walking) center(); headset.recenter(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
       if (button(k) > 0.5) { if (!pad.held.has(k)) { pad.held.add(k); act(); } } else pad.held.delete(k);
+    }
+    for (const [k, what, way] of [[12, 'size', 1], [13, 'size', -1], [14, 'turn', -1], [15, 'turn', 1], [2, 'lift', -1], [3, 'lift', 1]]) { // while shaping: the cross turns and sizes, X and Y lower and raise
+      if (hands.on && button(k) > 0.5) { if (!pad.held.has(k)) { pad.held.add(k); hands.held(what, way); } } else if (pad.held.delete(k)) hands.rest();
     }
     // A soft tap in the hands as height comes back to centre.
     if (pad.above && pad.look.y * pad.above <= 0) { pad.above = 0; found.vibrationActuator?.playEffect?.('dual-rumble', { duration: 35, weakMagnitude: 0.6, strongMagnitude: 0.25 })?.catch?.(() => {}); }
@@ -4240,7 +4286,7 @@ async function start(saved) {
     b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); b.classList.add('live'); if (id === 'run') foot.held = true; else leap(); try { b.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, () => { b.classList.remove('live'); if (id === 'run') foot.held = false; });
   }
-  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker)'); // those two stay open while we move about
+  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker, #shaper)'); // those stay open while we move about
   window.addEventListener('keydown', e => {
     if (!walking || e.target.matches?.('input') || e.target.closest?.('dialog') || elsewhere()) return;
     if (e.key === 'Shift') foot.shift = true;
@@ -4767,7 +4813,7 @@ function islandPhysics(rate) {
     const moving = flying || controls.update() || gimbal.busy;
     if (!flying) camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z) - 0.8);
     headset.through(() => {
-      sound.frame(running ? Math.min(now - (heardAt || now), 200) / 1000 : 0); heardAt = now; laser.aim(); if (orbit) laser.dot.visible = false; bumps.frame();
+      sound.frame(running ? Math.min(now - (heardAt || now), 200) / 1000 : 0); heardAt = now; laser.aim(); if (orbit) laser.dot.visible = false; hands.frame(); bumps.frame();
       drawLayers();
     });
     tracer.end();
@@ -4846,10 +4892,11 @@ function islandPhysics(rate) {
     let on = true, mine = false, busy = false, found = null, sent = '';
     try { on = localStorage.getItem('laser') !== 'off'; } catch { /* then it starts on */ }
     const r = (v, places = 2) => +v.toFixed(places), three = v => [r(v.x), r(v.y), r(v.z)];
+    let skip = null; // stones the ray passes through, while they are being carried
     const trace = () => { camera.getWorldDirection(ray.direction); ray.origin.copy(camera.position); return shoot(2600); };
     function shoot(far) { // what `ray` meets first, no farther off than `far`
       let on = null;
-      for (const plot of stood.concat(builds.plots)) if (ray.intersectsSphere(plot.ball)) for (const s of plot.stones) if (ray.intersectsSphere(s.ball)) {
+      for (const plot of stood.concat(builds.plots)) if (ray.intersectsSphere(plot.ball)) for (const s of plot.stones) if (!skip?.has(s) && ray.intersectsSphere(s.ball)) {
         const g = s.geo ?? shapes[s.kind], p = g.attributes.position.array, of = g.attributes.aColumn.array, rise = g.userData.columns.map(col => grown(col.at, s.m));
         const height = k => { let y = p[k * 3 + 1]; if (s.kind < 5 && y > -0.9) { const at = g.userData.columns.findIndex(col => Math.abs(col.at[0] - of[k * 4]) + Math.abs(col.at[1] - of[k * 4 + 1]) < 1e-4); y += rise[at] ?? 0; } return y; };
         own.copy(ray).applyMatrix4(s.back);
@@ -4887,7 +4934,7 @@ function islandPhysics(rate) {
       try {
         await log.db.doc('laser/now').set(row); // the last position only
         sent = same;
-        if (!mine) { mine = true; $('laser').hidden = $('marks').hidden = $('capture').hidden = false; $('laser').setAttribute('aria-pressed', String(on)); draw(); }
+        if (!mine) { mine = true; $('laser').hidden = $('marks').hidden = $('shape').hidden = $('capture').hidden = false; $('laser').setAttribute('aria-pressed', String(on)); draw(); }
       } catch { if (!mine) clearInterval(timer); } // not the owner: leave it be
       busy = false;
     }
@@ -4918,7 +4965,7 @@ function islandPhysics(rate) {
     }
     const timer = setInterval(save, 1000);
     $('laser').onclick = () => { on = !on; $('laser').setAttribute('aria-pressed', String(on)); try { localStorage.setItem('laser', on ? 'on' : 'off'); } catch { /* only for this visit */ } draw(); };
-    return { trace, cast, meet(from, to, far) { ray.origin.copy(from); ray.direction.copy(to).normalize(); return shoot(far); }, listen(db) { db.doc('laser/ask').onSnapshot(answer, () => {}); }, dot, aim() { if (mine && !on) { dot.visible = false; return; } if (!mine && found) return; found = trace(); dot.visible = mine && found.on !== 'sky'; if (marks.pending) marks.follow(found.point ?? null); } };
+    return { trace, cast, past(stones, act) { skip = stones; try { return act(); } finally { skip = null; } }, meet(from, to, far) { ray.origin.copy(from); ray.direction.copy(to).normalize(); return shoot(far); }, listen(db) { db.doc('laser/ask').onSnapshot(answer, () => {}); }, dot, aim() { if (mine && !on) { dot.visible = false; return; } if (!mine && found) return; found = trace(); dot.visible = mine && found.on !== 'sky'; if (marks.pending) marks.follow(found.point ?? null); } };
   })();
 
   /* The layer tracker. It keeps the last minute of frames: what each layer cost, and where the drone was, so any frame can be drawn again.
@@ -5350,6 +5397,7 @@ function islandPhysics(rate) {
   function markBar(on) {
     if (on && $('laser').getAttribute('aria-pressed') === 'false') $('laser').click(); // it is what we mark with
     if (!on && marks.pending) runMark('cancel');
+    if (on) hands.close();
     if (on) { $('marksays').textContent = ''; markKeys(); }
     $('marker').open = on; $('marks').setAttribute('aria-expanded', String(on));
     if (!on && $('marker').contains(document.activeElement)) document.activeElement.blur();
@@ -5505,6 +5553,246 @@ function islandPhysics(rate) {
     catch (error) { $('shotwhy').textContent = error?.code === 'declined' ? 'Not saved.' : 'The picture could not be saved from this window. Right-click it and choose Copy image.'; }
   };
   $('shotclose').onclick = () => $('shot').close();
+  /* Hands: choose something that was placed, and move, turn, resize, raise or take it away. Click or tap it, or aim the laser and press A.
+     Nothing here rewrites a recipe's plan. Each stone keeps its own `shift` from where the plan put it, so one of a ring can go its own way. */
+  const hands = (() => {
+    const NAMES = { plinth: 'Lectern', book: 'Lectern', shelter: 'Shelter', basket: 'Basket', seat: 'Sitting stone', column: 'Column', cap: 'Platform stone', stick: 'Measuring stick', boulder: 'Stone', menhir: 'Standing stone', slab: 'Slab', block: 'Block' };
+    const RAD = Math.PI / 180, centre = new THREE.Vector3(), look = new THREE.Vector3(), still = () => ({ x: 0, y: 0, z: 0, fall: 0, turn: 0, size: 1 }), r = v => +v.toFixed(3);
+    let on = false, chosen = null, change = null, pivot = null, base = null, carry = null, hold = null, seen = null, over = '', note = '', mouse = null, press = null, was = 0;
+    // chosen: { mark: id } or { lead: { id, n }, refs: [{ id, n }], whole }.   carry: what the thing hangs from: { by: 'laser' | 'mouse' | a finger's id, x, y, from }
+
+    /* A line drawn round a shape: the same shape a little larger, seen from inside. Its corners move out as one, so the line never splits. */
+    const soft = new Map(), rims = [];
+    const softened = g => {
+      if (soft.has(g)) return soft.get(g);
+      const p = g.attributes.position, n = g.attributes.normal, at = new Map(), out = new Float32Array(p.count * 3), key = k => [p.getX(k), p.getY(k), p.getZ(k)].map(v => Math.round(v * 2000)).join();
+      for (let k = 0; k < p.count; k++) { const sum = at.get(key(k)) ?? at.set(key(k), [0, 0, 0]).get(key(k)); sum[0] += n.getX(k); sum[1] += n.getY(k); sum[2] += n.getZ(k); }
+      for (let k = 0; k < p.count; k++) { const s = at.get(key(k)), long = Math.hypot(...s) || 1; for (let i = 0; i < 3; i++) out[k * 3 + i] = s[i] / long; }
+      const made = new THREE.BufferGeometry(); made.setAttribute('position', p); if (g.index) made.setIndex(g.index); if (g.attributes.aColumn) made.setAttribute('aColumn', g.attributes.aColumn); made.setAttribute('aSoft', new THREE.BufferAttribute(out, 3));
+      soft.set(g, made); return made;
+    };
+    const rimLook = tint => material(`attribute vec3 aSoft; uniform vec2 uSize; ${GROW}
+      void main() {
+        vec4 w = instanceMatrix * vec4(position.x, position.y + grow(instanceMatrix[3].xyz), position.z, 1.0), at = projectionMatrix * viewMatrix * w;
+        mat3 M = mat3(instanceMatrix); vec3 n = M * (aSoft / vec3(dot(M[0], M[0]), dot(M[1], M[1]), dot(M[2], M[2])));
+        vec2 out_ = (projectionMatrix * viewMatrix * vec4(n, 0.0)).xy * uSize;
+        at.xy += out_ / max(length(out_), 1e-5) * max(uSize.y / 260.0, 2.5) / uSize * 2.0 * at.w;
+        vec4 deep = projectionMatrix * (viewMatrix * w - vec4(0.0, 0.0, 0.1, 0.0)); at.z = deep.z / deep.w * at.w; // a little behind, so it never shows through a thin wall
+        gl_Position = at;
+      }`, `precision highp float; void main() { gl_FragColor = vec4(${tint}, 1.0); }`, { side: THREE.BackSide });
+    const GOLD = rimLook('1.0, 0.74, 0.22'), PALE = rimLook('0.86, 0.93, 1.0');
+    function rim(stones, paint) {
+      for (const mesh of rims.splice(0)) { scene.remove(mesh); mesh.dispose(); }
+      const by = {}; for (const s of stones) (by[s.name] ??= []).push(s);
+      for (const name in by) { const mesh = add(scene, new THREE.InstancedMesh(softened(by[name][0].geo), paint, by[name].length), 5); mesh.frustumCulled = false; mesh.of = by[name]; rims.push(mesh); }
+    }
+    const trim = () => { for (const mesh of rims) { mesh.of.forEach((s, k) => mesh.setMatrixAt(k, s.place)); mesh.instanceMatrix.needsUpdate = true; } };
+
+    /* Choosing. */
+    const stones = () => !chosen || chosen.mark ? [] : builds.stones.filter(s => chosen.refs.some(({ id, n }) => s.id === id && s.item === n));
+    const partsOf = (lead, whole) => {
+      const s = builds.stones.find(s => s.id === lead.id && s.item === lead.n); if (!s) return [];
+      const list = whole ? builds.stones.filter(o => o.id === s.id) : [s]; // the book, its casing and the lectern go together
+      if (list.some(s => s.shape === 'plinth' || s.shape === 'book')) for (const o of builds.stones) if (!list.includes(o) && (o.shape === 'plinth' || o.shape === 'book') && list.some(s => (s.shape === 'plinth' || s.shape === 'book') && Math.hypot(s.m.x - o.m.x, s.m.z - o.m.z) < 3)) list.push(o);
+      return list.map(o => ({ id: o.id, n: o.item }));
+    };
+    const words = () => {
+      if (!chosen) return null;
+      if (chosen.mark) return `Mark “${chosen.mark}”`;
+      const lead = builds.stones.find(s => s.id === chosen.lead.id && s.item === chosen.lead.n), name = NAMES[lead?.shape] ?? (lead ? lead.shape[0].toUpperCase() + lead.shape.slice(1) : 'Gone'), kin = builds.stones.filter(s => s.id === chosen.lead.id && s.shape === lead?.shape);
+      return chosen.whole ? `Whole set “${chosen.lead.id}”, ${chosen.refs.length} pieces` : kin.length > 1 ? `${name} ${kin.indexOf(lead) + 1} of ${kin.length}` : name;
+    };
+    const hint = () => pad.id ? 'Aim the laser at something and press A.' : mouse ? 'Click something you have placed.' : 'Tap something you have placed.';
+    const tellBar = text => { if (text) note = text; $('shapesays').textContent = note || (chosen ? words() + (carry ? '. ' + (carry.by === 'laser' ? 'It follows the laser.' : 'It follows the pointer.') : '') : hint()); };
+    function bar() {
+      const none = !chosen, set = chosen && !chosen.mark && builds.stones.filter(s => s.id === chosen.lead.id).length > 1;
+      for (const b of $('shaper').querySelectorAll('[data-do]')) b.disabled = none;
+      $('shapemove').disabled = none; $('shapemove').setAttribute('aria-pressed', String(Boolean(carry))); $('shapemove').lastElementChild.textContent = carry ? 'Drop' : 'Move';
+      $('shapeset').disabled = !set; $('shapeset').setAttribute('aria-pressed', String(Boolean(chosen?.whole))); $('shapedelete').disabled = none; tellBar();
+    }
+    function choose(next) {
+      if (next) note = '';
+      if (change) settle();
+      chosen = next; if (chosen && !chosen.mark) chosen.refs = partsOf(chosen.lead, chosen.whole);
+      if (chosen && !chosen.mark && !chosen.refs.length) chosen = null;
+      over = ''; rim(stones(), GOLD); trim(); bar(); draw();
+    }
+    const sight = at => { // what lies there: the middle of the view, or a point on the screen
+      const met = at ? laser.cast({ view: at }) : headset.through(() => laser.cast({ view: [0, 0] }));
+      if (at) { camera.updateMatrixWorld(); look.set(at[0], at[1], 0.5).unproject(camera).sub(camera.position).normalize(); } else camera.getWorldDirection(look);
+      return { ...met, mark: marks.under(met.away ?? Infinity, look) };
+    };
+    const view = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; };
+    function take(met) { // choose what was met. False if it can't be
+      note = '';
+      if (met.mark) { choose({ mark: met.mark }); return true; }
+      if (met.on !== 'build') { choose(null); if (met.on === 'basalt') tellBar('That stone grew here. For now only what you have placed can be moved.'); return false; }
+      if (met.id === 'risers') { choose(null); tellBar('That column rises with the sky, so it stays where it is.'); return false; }
+      choose({ lead: { id: met.id, n: met.item }, whole: false }); return true;
+    }
+    const isChosen = met => Boolean(chosen) && (chosen.mark ? met.mark === chosen.mark : !met.mark && chosen.refs.some(q => q.id === met.id && q.n === met.item));
+
+    /* Changing. `change` is how far it has come since it was last put down: seen at once, saved when let go. */
+    function begin() {
+      if (change || !chosen) return;
+      change = still(); base = chosen.mark ? null : new Map(stones().map(s => [s, { ...s.said }]));
+      if (chosen.mark) {
+        const recipe = JSON.parse(JSON.stringify(builds.recipes.get(chosen.mark))), at = recipe.points ? recipe.points.map(readPoint) : [[...readPoint(recipe.at ?? [0, 0])]], mean = k => at.reduce((sum, p) => sum + (p[k] ?? 0), 0) / at.length;
+        base = recipe; pivot = { x: mean(0), z: mean(2), y: at.some(p => p[1] === null) ? Math.max(island.height(mean(0), mean(2)), 0) : mean(1) };
+      } else { const list = [...base.values()], lead = !chosen.whole && list.length > 1 ? [...base].find(([s]) => s.shape === 'plinth')?.[1] : null, mean = k => list.reduce((sum, s) => sum + s[k], 0) / list.length; pivot = { x: lead?.x ?? mean('x'), z: lead?.z ?? mean('z'), y: Math.min(...list.map(s => s.y)) }; }
+    }
+    const turned = (x, z) => { const { turn, size } = change, c = Math.cos(turn), s = Math.sin(turn), dx = (x - pivot.x) * size, dz = (z - pivot.z) * size; return [pivot.x + dx * c + dz * s + change.x, pivot.z - dx * s + dz * c + change.z]; };
+    function changed(s) { // where one stone now stands
+      const [x, z] = turned(s.x, s.z), k = change.size, to = { ...s, x, z, y: pivot.y + (s.y - pivot.y) * k + change.y + change.fall, turn: s.turn + change.turn, size: s.size * k };
+      for (const side of ['tall', 'deep', 'thick']) if (s[side]) to[side] = s[side] * k; return to;
+    }
+    function changedMark(recipe) {
+      const to = { ...recipe }, k = change.size, up = change.y + change.fall, spot = ([x, y, z]) => { const [a, b] = turned(x, z); return [r(a), y === null ? null : r(y + up), r(b)]; };
+      if (recipe.points) { const flat = recipe.points.map(readPoint); to.points = flat.map(p => pointText(spot(p))); if (change.y && flat.some(p => p[1] === null)) to.lift = r((recipe.lift ?? 0) + change.y); } else { const p = readPoint(recipe.at); to.at = spot(p).filter((v, i) => i !== 1); if (change.y) to.lift = r((recipe.lift ?? 0) + change.y); if (change.turn) to.face = r((+recipe.face || 0) - change.turn / RAD); }
+      if (k !== 1) { if (recipe.mark === 'ring' || recipe.radius) to.radius = r((recipe.radius ?? 10) * k); if (recipe.mark === 'orb' || recipe.size) to.size = r((recipe.size ?? 3) * k); }
+      return to;
+    }
+    function show() {
+      if (chosen.mark) { builds.recipes.set(chosen.mark, changedMark(base)); marks.redraw(); }
+      else { for (const [s, from] of base) builds.nudge(s, changed(from)); nearAt = ''; }
+      draw();
+    }
+    const moved = () => change && (Math.abs(change.x) + Math.abs(change.y) + Math.abs(change.z) + Math.abs(change.fall) + Math.abs(change.turn) + Math.abs(change.size - 1) > 1e-4);
+    const clean = recipe => JSON.parse(JSON.stringify(recipe)); // a database takes no undefined
+    async function keep(entries) { const kept = await marks.change(entries); if (!kept) tellBar('It is only on this screen, not saved.'); }
+    function settle() { // let go: save it where it is
+      if (!change) return;
+      if (!moved()) { change = null; if (carry) { carry = null; bar(); } return; }
+      let entries;
+      if (chosen.mark) { const to = clean(changedMark(base)); builds.recipes.set(chosen.mark, base); entries = [[chosen.mark, to]]; }
+      else {
+        const all = new Map();
+        for (const [s, from] of base) {
+          const to = changed(from), raw = s.raw, recipe = all.get(s.id) ?? all.set(s.id, clean(builds.recipes.get(s.id))).get(s.id);
+          (recipe.shift ??= {})[s.item] = { x: r(to.x - raw.x), y: r(to.y - raw.y), z: r(to.z - raw.z), turn: r(-(to.turn - raw.turn) / RAD), size: r(to.size / raw.size) };
+        }
+        entries = [...all];
+      }
+      change = null; carry = null; keep(entries); renew();
+    }
+    function drop() { // put it back where it was
+      if (!change) return; Object.assign(change, still()); show(); change = null; carry = null; if (chosen.mark) builds.recipes.set(chosen.mark, base); bar();
+    }
+    const renew = () => { seen = builds.stones; choose(chosen?.mark && !builds.recipes.has(chosen.mark) ? null : chosen); };
+
+    /* Carrying. It keeps its distance from the point it was taken at, and its height above whatever lies beneath. */
+    const past = act => laser.past(new Set(stones()), act);
+    const landAt = (x, z, y) => past(() => { const met = laser.cast({ down: [x, Math.max(y, island.height(x, z)) + 1.2, z] }); return met.on === 'sea' || !met.point ? island.height(x, z) : met.point[1]; });
+    const screen = (x, y, z) => { camera.updateMatrixWorld(); centre.set(x, y, z).project(camera); return [centre.x, centre.y]; };
+    const pointAt = c => { const met = past(() => c.by === 'laser' ? headset.through(() => laser.cast({ view: [0, 0] })) : laser.cast({ view: [c.at[0] - c.off[0], c.at[1] - c.off[1]] })); return met.point && met.away < 320 ? met.point : null; };
+    function grab(by, at, held) { // `held`: the very point taken hold of, which then stays under the pointer. Without one, the pointer takes the middle
+      if (!chosen) return; begin();
+      const c = { by, at, off: [0, 0] }; let p;
+      if (by === 'laser') p = pointAt(c); else { const [x, y, z] = Array.isArray(held) ? held : [pivot.x, pivot.y, pivot.z]; p = [x, landAt(x, z, pivot.y), z]; if (held) { const foot = screen(...p); c.off = [at[0] - foot[0], at[1] - foot[1]]; } } if (!p) { change = null; tellBar('Aim at the ground first.'); return; }
+      note = ''; carry = c; c.from = p; c.floor = landAt(pivot.x, pivot.z, pivot.y); c.last = c.by === 'laser' || held ? p.join() : ''; bar(); draw();
+    }
+    function follow() {
+      const p = pointAt(carry); if (!p) return; const mark = p.join(); if (mark === carry.last) return; carry.last = mark;
+      change.x = p[0] - carry.from[0]; change.z = p[2] - carry.from[2];
+      change.fall = change.x || change.z ? landAt(pivot.x + change.x, pivot.z + change.z, p[1]) - carry.floor : 0; show();
+    }
+    const grip = () => { if (carry) settle(); else grab(mouse && !pad.id ? 'mouse' : 'laser', mouse); };
+
+    /* The turning, sizing and raising keys: a tap is a small step, holding runs on. */
+    function step(what, way, much) {
+      if (!chosen) return; begin();
+      if (what === 'turn') change.turn -= way * much * 5 * RAD; else if (what === 'lift') change.y += way * much * 0.25;
+      else { const sizes = chosen.mark ? [base.size ?? base.radius ?? 3] : [...base.values()].map(s => s.size), to = change.size * Math.exp(way * much * 0.05); change.size = clamp(to, 0.3 / Math.min(...sizes), Math.max(60 / Math.max(...sizes), 1)); }
+      show();
+    }
+    function held(what, way) { if (!chosen || hold) return; hold = { what, way, since: performance.now() }; step(what, way, 1); draw(); }
+    function rest() { if (!hold) return; hold = null; if (!carry) settle(); }
+
+    async function remove() {
+      if (!chosen) return; if (change) drop(); let entries;
+      if (chosen.mark) entries = [[chosen.mark, null]];
+      else {
+        const all = new Map(); for (const { id, n } of chosen.refs) (all.get(id) ?? all.set(id, new Set()).get(id)).add(n);
+        entries = [...all].map(([id, gone]) => { const recipe = clean(builds.recipes.get(id)); return [id, builds.stones.some(s => s.id === id && !gone.has(s.item)) ? { ...recipe, without: [...new Set([...(recipe.without ?? []), ...gone])] } : { ...recipe, gone: true }]; });
+      }
+      const name = words(); choose(null); tellBar(`${name} removed. Undo brings it back.`); await keep(entries);
+    }
+    async function undo() {
+      if (moved()) { drop(); return; }
+      try { note = ''; await marks.back(); renew(); if (!chosen) tellBar('Undone.'); } catch (error) { tellBar(error.message); }
+    }
+    function open(want) {
+      if (want === on) return; if (want && $('shape').hidden) return;
+      if (!want) { hold = null; if (change) settle(); choose(null); rim([], GOLD); }
+      on = want; note = ''; mouse = matchMedia('(pointer: fine)').matches ? mouse ?? [0, 0] : null; seen = builds.stones; over = '';
+      if (want) { if ($('laser').getAttribute('aria-pressed') === 'false') $('laser').click(); markBar(false); }
+      $('shaper').open = want; $('shape').setAttribute('aria-pressed', String(want)); if (want) bar(); else if ($('shaper').contains(document.activeElement)) document.activeElement.blur(); draw();
+    }
+
+    /* The mouse and the fingers. These come before the view's own, and keep from it any press that takes hold of something. */
+    let busy = 0; // when the pointer last moved: until it does, the laser chooses
+    canvas.addEventListener('pointerdown', e => {
+      if (!on || e.button) return; const at = view(e), byMouse = e.pointerType === 'mouse'; if (byMouse) { mouse = at; busy = performance.now(); }
+      if (carry) { if (carry.by === 'mouse') { e.stopImmediatePropagation(); settle(); } return; }
+      const met = sight(at); press = { id: e.pointerId, x: e.clientX, y: e.clientY, met, at, holds: false };
+      if (isChosen(met) || (byMouse && met.on === 'build' && !met.mark && met.id !== 'risers') || (byMouse && met.mark)) { press.holds = true; e.stopImmediatePropagation(); window.focus(); try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } }
+    }, true);
+    canvas.addEventListener('pointermove', e => {
+      if (!on) return; if (e.pointerType === 'mouse') { mouse = view(e); busy = performance.now(); if (carry?.by === 'mouse') carry.at = mouse; draw(); }
+      if (press?.id !== e.pointerId || !press.holds) return; e.stopImmediatePropagation();
+      if (carry?.by === press.id) { carry.at = view(e); draw(); return; }
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
+      if (!isChosen(press.met) && !take(press.met)) return;
+      grab(press.id, press.at, press.met.mark ? 'middle' : press.met.point); if (carry) carry.at = view(e);
+    }, true);
+    for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
+      if (!on || press?.id !== e.pointerId) return; const p = press; press = null;
+      if (carry?.by === p.id) { e.stopImmediatePropagation(); if (type === 'pointerup') settle(); else drop(); bar(); return; }
+      if (type === 'pointerup' && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 8 && !isChosen(p.met)) take(p.met);
+    }, true);
+
+    /* The toolbar and the keys. */
+    for (const b of document.querySelectorAll('#shaper [data-do]')) {
+      const [what, way] = b.dataset.do.split(' ');
+      b.addEventListener('pointerdown', e => { if (e.button) return; try { b.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } held(what, +way); });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, rest);
+      b.addEventListener('click', e => { if (!e.detail) { step(what, +way, 1); settle(); } }); // from the keyboard
+      b.addEventListener('contextmenu', e => e.preventDefault());
+    }
+    $('shape').onclick = () => open(!on); $('shapeshut').onclick = () => open(false); $('shapemove').onclick = grip; $('shapedelete').onclick = remove; $('shapeundo').onclick = undo;
+    $('shapeset').onclick = () => { if (chosen?.lead) choose({ ...chosen, whole: !chosen.whole }); };
+    $('shaper').addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }); // so the keys go on steering
+    const KEYS = { KeyQ: ['turn', -1], KeyE: ['turn', 1], Minus: ['size', -1], Equal: ['size', 1], NumpadSubtract: ['size', -1], NumpadAdd: ['size', 1], PageDown: ['lift', -1], PageUp: ['lift', 1] };
+    addEventListener('keydown', e => {
+      if (e.target.matches?.('input') || elsewhere()) return;
+      if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) return open(!on);
+      if (!on) return;
+      if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (KEYS[e.code]) { e.preventDefault(); if (!e.repeat) held(...KEYS[e.code]); }
+      else if (e.code === 'KeyM' && !e.repeat) grip();
+      else if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); if (!e.repeat) remove(); }
+      else if (e.code === 'Escape' && !e.target.closest?.('#controls')) back();
+    });
+    addEventListener('keyup', e => { if (KEYS[e.code]) rest(); });
+    addEventListener('blur', () => { rest(); if (carry && carry.by !== 'laser') settle(); });
+    const back = () => { if (carry) drop(); else if (chosen) choose(null); else open(false); };
+    return {
+      get on() { return on; }, toggle() { open(!on); }, close() { open(false); }, back, held, rest,
+      press() { if (carry) return settle(); const met = sight(null); if (isChosen(met)) grab('laser'); else take(met); },
+      frame() { // before each drawing
+        if (!on) return; const now = performance.now(), dt = Math.min(now - was, 100) / 1000; was = now;
+        if (builds.stones !== seen) { if (change) { change = null; carry = null; hold = null; } renew(); } // someone else has changed the island meanwhile
+        if (hold && now - hold.since > 350) step(hold.what, hold.way, dt * 10);
+        if (carry) follow();
+        if (!chosen) { // what a click would choose
+          const met = sight(mouse && now - busy < 4000 && !pad.id ? mouse : null), name = met.on === 'build' && !met.mark && met.id !== 'risers' ? met.id + '/' + met.item : '';
+          if (name !== over) { over = name; const refs = name ? partsOf({ id: met.id, n: met.item }, false) : []; rim(builds.stones.filter(s => refs.some(q => q.id === s.id && q.n === s.item)), PALE); }
+        }
+        trim(); if (hold || carry) draw();
+      } };
+  })();
+
   calm.addEventListener('change', () => setPaused(calm.matches));
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('Graphics paused by the system…'); });
   canvas.addEventListener('webglcontextrestored', () => { paintAll(); $('status').textContent = hint(); draw(); shown.stuck = false; refresh(); });

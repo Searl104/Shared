@@ -16,10 +16,11 @@
     let on = true, mine = false, busy = false, found = null, sent = '';
     try { on = localStorage.getItem('laser') !== 'off'; } catch { /* then it starts on */ }
     const r = (v, places = 2) => +v.toFixed(places), three = v => [r(v.x), r(v.y), r(v.z)];
+    let skip = null; // stones the ray passes through, while they are being carried
     const trace = () => { camera.getWorldDirection(ray.direction); ray.origin.copy(camera.position); return shoot(2600); };
     function shoot(far) { // what `ray` meets first, no farther off than `far`
       let on = null;
-      for (const plot of stood.concat(builds.plots)) if (ray.intersectsSphere(plot.ball)) for (const s of plot.stones) if (ray.intersectsSphere(s.ball)) {
+      for (const plot of stood.concat(builds.plots)) if (ray.intersectsSphere(plot.ball)) for (const s of plot.stones) if (!skip?.has(s) && ray.intersectsSphere(s.ball)) {
         const g = s.geo ?? shapes[s.kind], p = g.attributes.position.array, of = g.attributes.aColumn.array, rise = g.userData.columns.map(col => grown(col.at, s.m));
         const height = k => { let y = p[k * 3 + 1]; if (s.kind < 5 && y > -0.9) { const at = g.userData.columns.findIndex(col => Math.abs(col.at[0] - of[k * 4]) + Math.abs(col.at[1] - of[k * 4 + 1]) < 1e-4); y += rise[at] ?? 0; } return y; };
         own.copy(ray).applyMatrix4(s.back);
@@ -57,7 +58,7 @@
       try {
         await log.db.doc('laser/now').set(row); // the last position only
         sent = same;
-        if (!mine) { mine = true; $('laser').hidden = $('marks').hidden = $('capture').hidden = false; $('laser').setAttribute('aria-pressed', String(on)); draw(); }
+        if (!mine) { mine = true; $('laser').hidden = $('marks').hidden = $('shape').hidden = $('capture').hidden = false; $('laser').setAttribute('aria-pressed', String(on)); draw(); }
       } catch { if (!mine) clearInterval(timer); } // not the owner: leave it be
       busy = false;
     }
@@ -88,6 +89,6 @@
     }
     const timer = setInterval(save, 1000);
     $('laser').onclick = () => { on = !on; $('laser').setAttribute('aria-pressed', String(on)); try { localStorage.setItem('laser', on ? 'on' : 'off'); } catch { /* only for this visit */ } draw(); };
-    return { trace, cast, meet(from, to, far) { ray.origin.copy(from); ray.direction.copy(to).normalize(); return shoot(far); }, listen(db) { db.doc('laser/ask').onSnapshot(answer, () => {}); }, dot, aim() { if (mine && !on) { dot.visible = false; return; } if (!mine && found) return; found = trace(); dot.visible = mine && found.on !== 'sky'; if (marks.pending) marks.follow(found.point ?? null); } };
+    return { trace, cast, past(stones, act) { skip = stones; try { return act(); } finally { skip = null; } }, meet(from, to, far) { ray.origin.copy(from); ray.direction.copy(to).normalize(); return shoot(far); }, listen(db) { db.doc('laser/ask').onSnapshot(answer, () => {}); }, dot, aim() { if (mine && !on) { dot.visible = false; return; } if (!mine && found) return; found = trace(); dot.visible = mine && found.on !== 'sky'; if (marks.pending) marks.follow(found.point ?? null); } };
   })();
 

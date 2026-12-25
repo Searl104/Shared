@@ -1,5 +1,6 @@
   /* A game controller, where the browser and the app around it hand one over. It has to be asked each frame.
      Left stick: move. Right stick: height and turn. Triggers: tilt. Bumpers: zoom. A: lock the view on the laser's point, and let go. Left stick press: reset the view. Right stick press: down on foot, and up again. Menu: pause.
+     View: shape things. Then A takes and puts down, B lets go, the cross turns and sizes, X and Y lower and raise.
      On foot: left stick walks, right stick looks, right trigger runs, A jumps, and left trigger hurries time inside the stone ring. Nothing tilts or centres. */
   const pad = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, id: '', held: new Set(), above: 0, at: 0, state: '' };
   function readPad(now) {
@@ -27,8 +28,11 @@
     if (Math.abs(tilting) > 0.05) aim(tilting * 130 * dt);
     foot.trigger = walking ? button(7) : 0; foot.hurry = walking ? button(6) : 0;
     if (zooming) lens(Math.exp(zooming * 1.3 * dt));
-    for (const [k, act] of [[0, walking ? leap : lockOn], [10, () => { if (!walking) center(); headset.recenter(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
+    for (const [k, act] of [[0, hands.on ? hands.press : walking ? leap : lockOn], [1, () => { if (hands.on) hands.back(); }], [8, hands.toggle], [10, () => { if (!walking) center(); headset.recenter(); }], [11, () => onFoot(!walking)], [9, () => setPaused(!paused)]]) {
       if (button(k) > 0.5) { if (!pad.held.has(k)) { pad.held.add(k); act(); } } else pad.held.delete(k);
+    }
+    for (const [k, what, way] of [[12, 'size', 1], [13, 'size', -1], [14, 'turn', -1], [15, 'turn', 1], [2, 'lift', -1], [3, 'lift', 1]]) { // while shaping: the cross turns and sizes, X and Y lower and raise
+      if (hands.on && button(k) > 0.5) { if (!pad.held.has(k)) { pad.held.add(k); hands.held(what, way); } } else if (pad.held.delete(k)) hands.rest();
     }
     // A soft tap in the hands as height comes back to centre.
     if (pad.above && pad.look.y * pad.above <= 0) { pad.above = 0; found.vibrationActuator?.playEffect?.('dual-rumble', { duration: 35, weakMagnitude: 0.6, strongMagnitude: 0.25 })?.catch?.(() => {}); }

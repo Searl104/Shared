@@ -59,4 +59,5 @@ engine/scene/sky-clock.js
 engine/ui/controls.js
 engine/ui/marking-bar.js
 engine/ui/capture.js
+engine/builds/hands.js
 engine/core/boot.js

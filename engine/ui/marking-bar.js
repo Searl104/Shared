@@ -13,6 +13,7 @@
   function markBar(on) {
     if (on && $('laser').getAttribute('aria-pressed') === 'false') $('laser').click(); // it is what we mark with
     if (!on && marks.pending) runMark('cancel');
+    if (on) hands.close();
     if (on) { $('marksays').textContent = ''; markKeys(); }
     $('marker').open = on; $('marks').setAttribute('aria-expanded', String(on));
     if (!on && $('marker').contains(document.activeElement)) document.activeElement.blur();

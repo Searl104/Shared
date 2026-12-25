@@ -28,7 +28,7 @@ for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons && !shown.keys.size) { show(); refresh(); } }, true);
 addEventListener('keydown', e => {
   shown.blind = false;
-  if (FLIGHT.test(e.code) && !e.target.matches?.('input')) shown.keys.add(e.code); else if (!/^(Key[LFXC]|Space|Shift(Left|Right))$/.test(e.code)) show(); // the flying and walking keys leave the view clear
+  if (FLIGHT.test(e.code) && !e.target.matches?.('input')) shown.keys.add(e.code); else if (!/^(Key[LFXCGMQE]|Minus|Equal|Page(Up|Down)|Delete|Space|Shift(Left|Right))$/.test(e.code)) show(); // the flying and walking keys leave the view clear
   refresh();
 }, true);
 addEventListener('keyup', e => { shown.keys.delete(e.code); refresh(); }, true);

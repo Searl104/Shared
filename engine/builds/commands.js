@@ -16,6 +16,7 @@
      vary    how much sizes differ, 0 to 1.  loose: how far from perfect the places and turns are, 0 to 1.  lean: degrees
      clean   0 to 1, how free of moss (stones under a roof always are)
      seed    another number, another arrangement       lift: raise it.   without: [stone numbers to leave out]
+     shift   { "3": { x, y, z, turn, size } } how far single stones have since been moved by hand (Shape, in the page). Keep it when you change the rest
      edit    { "3": { size, turn, lean, x, z } } changes single stones
      tall, deep   other proportions: height and depth, where size is the width
      level   for buildings: how far round "at" to look for the highest ground, which then counts as height 0 for every part (see lift)

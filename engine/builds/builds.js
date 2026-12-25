@@ -184,22 +184,31 @@
       const hull = box.clone(); box.applyMatrix4(place);
       return { name, hull, m, kind: kind < 0 ? 99 : kind, geo: g, place, back: place.clone().invert(), box, ball: box.getBoundingSphere(new THREE.Sphere()), id, item: s.n, shape: s.shape, clean: s.clean || (s.shape === 'basket' || s.shape === 'stick' || s.shape === 'book' ? 1 : s.shape === 'seat' ? 0.72 : 0), air: Boolean(s.air) || s.shape !== 'plinth' && box.min.y > island.height(s.x, s.z) + 3 };
     }
+    // How far a stone has been moved by hand from where its recipe put it: { x, y, z, turn (degrees clockwise), size (times) }.
+    const shifted = (s, by) => { if (!by) return s; const k = by.size || 1, to = { ...s, x: s.x + (by.x || 0), y: s.y + (by.y || 0), z: s.z + (by.z || 0), turn: s.turn - (by.turn || 0) * Math.PI / 180, size: s.size * k }; for (const side of ['tall', 'deep', 'thick']) if (s[side]) to[side] = s[side] * k; return to; };
+    const kindOf = s => s.shape === 'cap' ? 1 : s.shape === 'plinth' ? 2 : s.shape === 'basket' ? 3 : s.shape === 'stick' ? 5 : s.shape === 'book' ? 6 : s.shape === 'shelter' ? 7 : 0;
+    api.nudge = (s, said) => { // show a stone somewhere else, while a hand has hold of it. What stands around it is worked out when it is let go
+      const to = stand(said, s.id); Object.assign(s.m, to.m); s.place.copy(to.place); s.back.copy(to.back); s.box.copy(to.box); s.ball.copy(to.ball);
+      if (s.shape === 'book') { s.rest = to.place.clone(); api.version++; }
+      for (const mesh of made[s.name]) { mesh.setMatrixAt(s.slot, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[s.slot * 16 + 3] = s.clean; mesh.instanceMatrix.array[s.slot * 16 + 7] = kindOf(s); } mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere?.union(s.ball); }
+    };
     function build() {
       const lists = {}; api.stones = []; let bares = 0;
       for (const [id, recipe] of recipes) {
         if (isMark(recipe)) continue;
         let list; try { list = layOut({ ...recipe, id }, island.height); } catch (error) { console.warn('That recipe could not be built:', id, error); continue; }
-        for (const s of list) {
+        for (const raw of list) {
+          const s = shifted(raw, recipe.shift?.[raw.n]);
           if (s.shape === 'clearing') { if (bares < 12) bare[bares++].set(s.x, s.z, s.size / 2, 0); continue; }
           const stone = stand(s, id); if (!stone || (lists[stone.name] ??= []).length >= HOLD) continue;
-          lists[stone.name].push(stone); api.stones.push(stone);
+          stone.raw = raw; stone.said = s; lists[stone.name].push(stone); api.stones.push(stone);
         }
       }
       const covered = api.stones.filter(s => s.air && s.shape === 'slab');
       for (const s of api.stones) if (covered.some(roof => roof !== s && roof.m.y > s.box.max.y - 0.4 && Math.abs(v.set(s.m.x, roof.m.y, s.m.z).applyMatrix4(roof.back).x) < 0.5 && Math.abs(v.z) < 0.5)) s.clean = 1;
       for (const name in made) for (const mesh of made[name]) {
         const list = lists[name] ?? [];
-        list.forEach((s, k) => { s.slot = k; mesh.setMatrixAt(k, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = s.shape === 'cap' ? 1 : s.shape === 'plinth' ? 2 : s.shape === 'basket' ? 3 : s.shape === 'stick' ? 5 : s.shape === 'book' ? 6 : s.shape === 'shelter' ? 7 : 0; } });
+        list.forEach((s, k) => { s.slot = k; mesh.setMatrixAt(k, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = s.clean; mesh.instanceMatrix.array[k * 16 + 7] = kindOf(s); } });
         mesh.count = list.length; mesh.visible = list.length > 0; mesh.instanceMatrix.needsUpdate = true;
         if (!list.length) continue;
         const ball = mesh.boundingSphere = list[0].ball.clone(); for (const s of list) ball.union(s.ball); // where they all are, so the lot can be left out when none is in view
@@ -222,7 +231,7 @@
        they turn the hinges, and the halves swing up and out. At sunset the book shuts first, then the stone. When time is hurried, so is this. */
     const CASE = { sink: 0.1675, pinion: 0.08, wheel: 0.2, seconds: 8, t: null, down: 0, on: new THREE.Matrix4(), one: new THREE.Matrix4(), drawn: '' }; api.casing = CASE;
     function encase(dt, still) {
-      const s = api.stones.find(s => s.id === 'book'), sun = uniforms.uSunNow.value.y; const day = sun > (CASE.day ? -0.01 : 0.01); if (day !== CASE.day) { CASE.day = day; CASE.asked = null; } CASE.awake = CASE.asked ?? day; if (!s) return false; // what the button asked for lasts until the sun next rises or sets
+      const s = api.stones.find(s => s.id === 'book'), sun = uniforms.uSunNow.value.y; const day = sun > (CASE.day ? -0.01 : 0.01); if (day !== CASE.day) { CASE.day = day; CASE.asked = null; } CASE.awake = CASE.asked ?? day; if (!s) { if (CASE.drawn) { CASE.drawn = ''; for (const n in CASING.shapes) for (const mesh of made['casing' + n]) mesh.visible = false; } return false; } // what the button asked for lasts until the sun next rises or sets
       const goal = CASE.awake || opened.get(s.id + '/' + s.item)?.t > 0 ? 1 : 0; if (CASE.t === null || still) CASE.t = goal; else if (CASE.t !== goal) CASE.t = Math.min(Math.max(CASE.t + Math.sign(goal - CASE.t) * dt / (heaven.fast ? 1.6 : CASE.seconds), 0), 1);
       const mark = CASE.t + '/' + api.version; if (mark === CASE.drawn) return false; CASE.drawn = mark;
       const t = CASE.t, down = CASE.down = CASE.sink * (0.03 * smooth(0, 0.09, t) + 0.97 * smooth(0.2, 1, t)), used = {}; CASE.on.makeRotationY(s.m.turn).scale(v.setScalar(METER * s.m.wide)).setPosition(s.m.x, s.m.y, s.m.z);
@@ -234,7 +243,7 @@
       return true;
     }
     api.leaf = (dt, eye, still) => { // true while a cover is moving
-      const books = api.stones.filter(s => s.shape === 'book'); let moving = encase(dt, still);
+      const books = api.stones.filter(s => s.shape === 'book'); let moving = encase(dt, still); if (!books.length) for (const name of ['bookcover', 'bookstraps']) for (const mesh of made[name]) mesh.visible = false;
       books.forEach((s, k) => {
         const key = s.id + '/' + s.item, state = opened.get(key) ?? opened.set(key, { t: 0, wants: false, drawn: '' }).get(key); s.rest ??= s.place.clone();
         const off = told.set(s.m.x, s.m.y, s.m.z).distanceTo(eye); state.wants = off < (state.wants ? BOOK.far : BOOK.near) * s.m.wide && (s.id !== 'book' || CASE.awake && CASE.t > 0.92);

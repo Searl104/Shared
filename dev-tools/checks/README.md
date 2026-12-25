@@ -11,6 +11,7 @@ They open `island/index.html` in headless Chromium. They need Node and Playwrigh
 | `node aural-bench.js` | The listening bench: every sound plays, and the sliders change it |
 | `node orrery-follows.js` | The orrery keeps the island's time when both are served from one address |
 | `node walking.js` | Walks set routes: arrivals, how even the ground feels, what a step costs. The high shelves are meant to stop it |
+| `node shaping.js mouse basket` | Shaping by hand: choose, drag, turn, size, raise, delete, undo (`mouse` or `touch`; `basket`, `mark` or `lectern`) |
 | `node headset.js picture.png` | The headset view, with a make-believe Valve Index (branch `xr`) |
 | `node outside-requests.js` | Every address the page asks for |
 | `node rising-columns.js drip 0.9 1.3` | Columns rise between those two days, in the live loop |

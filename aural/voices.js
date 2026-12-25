@@ -3,31 +3,42 @@
    A volume already knows how loud it is where we stand, so distance is not counted again here. */
 import { BOUNCE } from './listening.js';
 const LOOK = { stone: ['highpass', 2600, 0.7, 260], leaves: ['bandpass', 1700, 0.8, 420], sand: ['lowpass', 900, 0.5, 900], water: ['bandpass', 1100, 1.6, 150], surf: ['lowpass', 520, 0.4, 0], roof: ['bandpass', 420, 1.2, 120] }; // filter, its pitch, its sharpness, drops a second (0: a steady wash)
-const SEATS = 16;
+const SEATS = 20;
+// The sources' own stand-ins: each fills d, a loop of T seconds, by adding notes: hum(start, length, pitch at a share of the way through, loudness likewise).
+const TUNES = {
+  fire: [6, (d, rate, hum, T) => { for (let k = 0, low = 0; k < d.length; k++) { low += ((Math.random() * 2 - 1) - low) * 0.02; d[k] = low * 0.5; } for (let n = 0; n < 9 * T; n++) { let k = Math.floor(Math.random() * d.length), a = 0.1 + Math.random() ** 4; for (; a > 0.004; a *= 0.985, k++) d[k % d.length] += (Math.random() * 2 - 1) * a; } }],
+  chime: [11, (d, rate, hum, T) => { for (let n = 0; n < 13; n++) { const f = [784, 880, 1047, 1175, 1397][n * 3 % 5], t = Math.random() * T, a = 0.3 + Math.random() * 0.5; for (const [m, b] of [[1, 1], [2.76, 0.5], [5.4, 0.2]]) hum(t, 2.6 / m ** 0.5, () => f * m, s => a * b * Math.exp(-s * 6)); } }],
+  frog: [5, (d, rate, hum) => { for (const t of [0.2, 0.75, 2.9]) for (let k = 0; k < 9; k++) hum(t + k * 0.034, 0.03, s => 520 - 60 * s, s => Math.sin(s * Math.PI) * (0.4 + k * 0.07)); }],
+  bird: [7, (d, rate, hum) => { for (const [t, m] of [[0.3, 4], [2.1, 6], [4.6, 3]]) for (let k = 0; k < m; k++) hum(t + k * 0.17, 0.11, s => 2700 + 1300 * Math.sin(s * 3 + k), s => Math.sin(s * Math.PI) * 0.7); }] };
 export function makeVoices() {
   let ctx = null, out = null, seats = []; const loops = {};
+  function even(b, level) { const d = b.getChannelData(0); let sum = 0; for (const v of d) sum += v * v; level /= Math.sqrt(sum / d.length); for (let k = 0; k < d.length; k++) d[k] *= level; return b; }
+  function tune(kind) {
+    const rate = ctx.sampleRate, [T, fill] = TUNES[kind], b = ctx.createBuffer(1, rate * T, rate), d = b.getChannelData(0);
+    fill(d, rate, (t, long, pitch, loud) => { const n = Math.floor(long * rate), from = Math.floor(t * rate); for (let k = 0, turn = 0; k < n; k++) { turn += pitch(k / n) / rate; d[(from + k) % d.length] += Math.sin(turn * 2 * Math.PI) * loud(k / n) * Math.min(k / 60, 1); } }, T); return even(b, 0.07);
+  }
   function loop(kind) { // a few seconds of drops, or of wash that swells and sinks
     const rate = ctx.sampleRate, T = kind === 'surf' ? 8 : 3, b = ctx.createBuffer(1, rate * T, rate), d = b.getChannelData(0), many = LOOK[kind][3];
     if (!many) for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (0.35 + 0.65 * Math.sin(k / d.length * Math.PI) ** 4);
     else for (let n = 0; n < many * T; n++) { let k = Math.floor(Math.random() * d.length), a = 0.15 + Math.random() ** 3; const fall = Math.exp(-1 / (rate * (kind === 'roof' ? 0.012 : 0.0035))); for (; a > 0.004; a *= fall, k++) d[k % d.length] += (Math.random() * 2 - 1) * a; }
-    let sum = 0; for (const v of d) sum += v * v; const even = 0.12 / Math.sqrt(sum / d.length); for (let k = 0; k < d.length; k++) d[k] *= even; return b;
+    return even(b, 0.12);
   }
   const seat = () => { const filter = ctx.createBiquadFilter(), dull = ctx.createBiquadFilter(), gain = ctx.createGain(), wide = ctx.createGain(), aimed = ctx.createGain(), pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; gain.gain.value = 0; dull.type = 'lowpass'; dull.Q.value = 0.3; filter.connect(dull).connect(gain); gain.connect(wide).connect(out); gain.connect(aimed).connect(pan).connect(out); return { filter, dull, gain, wide, aimed, pan, id: 0, source: null, quiet: 0 }; };
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.06);
   const api = { get on() { return ctx?.state === 'running'; }, get playing() { return seats.filter(s => s.id).length; },
     async start() { // must be called from a tap
-      if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.connect(ctx.destination); for (const k in LOOK) loops[k] = loop(k); seats = Array.from({ length: SEATS }, seat); }
+      if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.connect(ctx.destination); for (const k in LOOK) loops[k] = loop(k); for (const k in TUNES) loops[k] = tune(k); seats = Array.from({ length: SEATS }, seat); }
       await ctx.resume();
     }, stop: () => ctx?.suspend(),
     play(volumes, head, yaw) { // yaw: which way we face, 0 toward -z
       if (!api.on) return;
       const L = ctx.listener, now = ctx.currentTime, f = [-Math.sin(yaw), 0, -Math.cos(yaw)];
       if (L.positionX) { [L.positionX, L.positionY, L.positionZ].forEach((p, k) => set(p, head[k])); [L.forwardX, L.forwardY, L.forwardZ].forEach((p, k) => set(p, f[k])); } else { L.setPosition(...head); L.setOrientation(...f, 0, 1, 0); }
-      const best = [...volumes].sort((a, b) => b.loud - a.loud).slice(0, SEATS);
+      const claim = v => v.loud * (v.from && !v.via ? 4 : 1), best = [...volumes].sort((a, b) => claim(b) - claim(a)).slice(0, SEATS);
       for (const s of seats) if (s.id && !best.some(v => v.id === s.id)) { set(s.gain.gain, 0); s.id = 0; s.quiet = now + 0.35; }
       for (const v of best) {
         let s = seats.find(s => s.id === v.id);
-        if (!s) { s = seats.find(s => !s.id && s.quiet < now); if (!s) continue; s.id = v.id; s.source?.stop(); const [type, pitch, q] = LOOK[v.of]; s.filter.type = type; s.filter.frequency.value = pitch; s.filter.Q.value = q; s.dull.frequency.value = v.via ? BOUNCE[v.via].above : 20000; s.source = ctx.createBufferSource(); s.source.buffer = loops[v.of]; s.source.loop = true; s.source.connect(s.filter); s.source.start(0, v.id * 0.77 % loops[v.of].duration); s.fresh = true; }
+        if (!s) { s = seats.find(s => !s.id && s.quiet < now); if (!s) continue; s.id = v.id; s.source?.stop(); const [type, pitch, q] = LOOK[v.of] ?? ['lowpass', 18000, 0.3]; s.filter.type = type; s.filter.frequency.value = pitch; s.filter.Q.value = q; s.dull.frequency.value = v.via ? BOUNCE[v.via].above : 20000; s.source = ctx.createBufferSource(); s.source.buffer = loops[v.of]; s.source.loop = true; s.source.connect(s.filter); s.source.start(0, (v.from ? now : v.id * 0.77) % loops[v.of].duration); s.fresh = true; } // a source and its reflections keep time with one another
         const d = v.at.map((x, k) => x - head[k]), far = Math.hypot(...d), round = Math.min(Math.hypot(...v.wide) / Math.max(far, 0.1), 1) * 0.7; // one that is all about us comes from no one side
         [s.pan.positionX, s.pan.positionY, s.pan.positionZ].forEach((p, k) => s.fresh ? p.value = v.at[k] : set(p, v.at[k])); s.fresh = false;
         set(s.gain.gain, Math.min(Math.sqrt(v.loud) * 2.4, 2)); set(s.wide.gain, round * 0.7); set(s.aimed.gain, 1 - round);

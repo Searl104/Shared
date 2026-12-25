@@ -12,6 +12,10 @@ export const room = {
     { box: [-7.5, -0.4, 3.2, -1.5, 2.6, 3.55], of: 'stone' }, // the wall to hide behind, between the yard and the water
     { post: [0.4, -5.6, 0.5, 0, 2.7], of: 'stone' }, { post: [1.25, -5.1, 0.5, 0, 1.7], of: 'stone' }, { post: [0.4, -4.6, 0.5, 0, 0.9], of: 'stone' },
     { post: [8.2, -6.8, 1.3, 0, 1.5], of: 'leaves' }, { post: [9.8, -0.4, 0.9, 0, 1.1], of: 'leaves' }, { post: [5, -8.4, 0.8, 0, 1], of: 'leaves' }] };
+// Things that sound by themselves. power: how loud, as so many square metres of rain on stone would be.
+room.sources = [
+  { of: 'fire', at: [-5.6, 0.35, -7], size: 0.3, power: 8, on: true }, { of: 'chime', at: [1.25, 2.3, -5.3], size: 0.2, power: 7, on: true },
+  { of: 'frog', at: [-4.5, room.land(-4.5, 6.4) + 0.15, 6.4], size: 0.15, power: 9, on: true }, { of: 'bird', at: [5, 3.6, -2], size: 0.2, power: 10, on: true }];
 export const PLACES = [['Open yard', -1.5, -1], ['Under the roof', -7, -6], ['Among the leaves', 7, -3.5], ['By the water', 3, 6.6], ['Behind the wall', -4.5, 2.4]];
 export function blocked(x, z) { // for someone standing there, half a pace wide
   const W = 0.3; if (x < -11.6 || x > 11.6 || z < -9.6 || z > 9) return true;

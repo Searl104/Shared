@@ -25,7 +25,7 @@ function heapAt(x, z) { // 0 on open ground to 1 against the stone
   }
   return most;
 }
-/* The trail: worn earth from the platform down through the ring to the beach. TRAIL is its middle line, smoothed, a point every unit or so. */
+/* The trail: worn earth from the foot of the platform's stair down through the ring to the beach. TRAIL is its middle line, smoothed, a point every unit or so. */
 const smoothed = p => {
   const line = [];
   for (let i = 0; i < p.length - 1; i++) {
@@ -35,10 +35,10 @@ const smoothed = p => {
   line.push(p[p.length - 1]);
   return line;
 };
-const TRAIL = smoothed([[-11.47, 21.5], [-5.7, 33], [-5.6, 38], [-6.8, 45], [-10, 52], [-15, 58], [-22, 64.5], [-30, 70], [-45, 82], [-57, 95], [-66, 108], [-73, 120], [-79.5, 132.5], [-88, 144.5], [-98.5, 155.5], [-107, 167.6], [-112, 180.5], [-114.4, 193.5], [-113.6, 206.5], [-108.4, 218.5], [-99.2, 228.6], [-88.6, 237.2], [-82.6, 245], [-79.6, 254], [-76.21, 265.95]]);
+const TRAIL = smoothed([[-7.2, 5], [-5.6, 10.5], [-3.6, 17], [-3.9, 24], [-6.6, 31.1], [-7.6, 38], [-7.8, 45], [-10, 52], [-15, 58], [-22, 64.5], [-30, 70], [-45, 82], [-57, 95], [-66, 108], [-73, 120], [-79.5, 132.5], [-88, 144.5], [-98.5, 155.5], [-107, 167.6], [-112, 180.5], [-114.4, 193.5], [-113.6, 206.5], [-108.4, 218.5], [-99.2, 228.6], [-88.6, 237.2], [-82.6, 245], [-79.6, 254], [-76.21, 265.95]]);
 const SPUR = smoothed([[-84.4, 242.2], [-81, 245], [-77.4, 246.6], [-73, 246.6]]); // the side path to the pebbles, a little narrower
 const PEBBLES = smoothed([[-52.0, 245.6], [-50.6, 248.4], [-51.0, 251.5], [-53.2, 253.6], [-56.3, 254.3], [-57.6, 256.7], [-59.8, 258.0], [-62.4, 257.7], [-66.3, 259.4], [-70.6, 258.6], [-73.3, 255.2], [-73.6, 250.8], [-75.5, 249.4], [-76.7, 247.4], [-76.5, 245.2], [-75.4, 243.1], [-75.6, 239.6], [-74.1, 236.5], [-71.1, 234.8], [-67.6, 234.7], [-65.9, 233.2], [-63.7, 232.9], [-61.6, 233.9], [-58.6, 233.1], [-55.7, 233.8], [-54.1, 236.4], [-54.0, 239.5], [-51.8, 241.0], [-51.1, 243.2], [-52.0, 245.6]]); // the rim of the pebbled ground
-const TRACK = { x: -136, z: 6, wide: 144, long: 288, reach: 10, half: 3.5 }; // the ground its map covers, how far from the line it measures, half the path's width
+const TRACK = { x: -136, z: -6, wide: 144, long: 300, reach: 10, half: 3.5 }; // the ground its map covers, how far from the line it measures, half the path's width
 let trailField = null;
 function trailMap() { // red: distance from the nearest path's middle; green: how far inside the pebbles, 0.5 at their rim. Half a unit to a cell
   if (trailField) return trailField;

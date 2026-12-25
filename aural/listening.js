@@ -83,20 +83,21 @@ export function makeEar(world) {
     const slant = d[0] * hit.normal[0] + d[1] * hit.normal[1] + d[2] * hit.normal[2]; return stop || slant <= 0 ? null : { from: s, w: live.length * BOUNCE[hit.of].keeps * s.power * slant / (Math.PI * Math.max(far, 0.5) ** 2) };
   }
   const part = v => v - Math.floor(v);
-  /* Listen from `head` for dt seconds with `many` rays. tell(hit or null, direction, kind, second, source) hears of each one; second: { hit or null, d, kind } after the bounce; source: the one heard by way of where it landed, if any. */
+  /* ear.heard(direction, kind, strength), if set, is told of every sound with the direction it reaches the head from.
+     Listen from `head` for dt seconds with `many` rays. tell(hit or null, direction, kind, second, source) hears of each one; second: { hit or null, d, kind } after the bounce; source: the one heard by way of where it landed, if any. */
   ear.listen = (head, dt, many, tell) => {
     const fade = Math.exp(-dt / MEMORY); for (const [key, c] of cells) { c.w *= fade; c.x *= fade; c.y *= fade; c.z *= fade; if (c.w < 0.02) cells.delete(key); }
     counted *= fade; up *= fade; clear *= fade; near *= fade; far_ *= fade;
-    face(head, dt);
+    face(head, dt); if (ear.heard) for (const v of points) if (v.loud > 1e-4) { const d = v.at.map((x, k) => x - head[k]), l = Math.hypot(...d) || 1; ear.heard(d.map(x => x / l), v.of, v.loud * many); }
     for (let k = 0; k < many; k++) {
       n = (n + 1) % 1e6; const y = 1 - 2 * part(n * 0.7548776662), a = 2 * Math.PI * part(n * 0.5698402910), r = Math.sqrt(1 - y * y), d = [Math.cos(a) * r, y, Math.sin(a) * r], hit = cast(head, d), kind = hit && sounds(hit);
       counted++; if (y > 0.1) { up++; if (!hit) clear++; } if (hit && Math.abs(hit.normal[1]) < 0.5) { near++; far_ += hit.far; }
-      if (kind) note(kind, hit.at, strength(kind, hit, d), '');
+      const say = (of, w, ...how) => { note(of, hit.at, w, ...how); ear.heard?.(d, of, w); }; if (kind) say(kind, strength(kind, hit, d), '');
       let second = null, by = null;
       if (hit && ear.bounces) {
         const e = thrown(hit, d), next = cast(hit.at.map((v, j) => v + hit.normal[j] * 0.01), e), found = next && sounds(next); second = { hit: next, d: e, kind: found };
-        if (found) note(found, hit.at, strength(found, next, e) * BOUNCE[hit.of].keeps, hit.of);
-        by = lit(hit); if (by) note(by.from.of, hit.at, by.w, hit.of, by.from);
+        if (found) say(found, strength(found, next, e) * BOUNCE[hit.of].keeps, hit.of);
+        by = lit(hit); if (by) say(by.from.of, by.w, hit.of, by.from);
       }
       tell?.(hit, d, kind, second, by?.from);
     }

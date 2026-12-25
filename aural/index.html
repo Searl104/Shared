@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aural test room</title>
-<meta name="claude:search" content="A 3D test room for a raycast sound system. Walk through a rainy yard of stone, leaves, sand and water while rays leave the listener's head and bounce once to gather sounding surfaces into glowing volumes, with a fire, chimes, a frog and a bird to drag about and a live list of what is loudest and from where. Spatial audio sandbox, acoustic ray tracing demo.">
+<meta name="claude:search" content="A 3D test room for a raycast sound system. Walk through a rainy yard of stone, leaves, sand and water while rays leave the listener's head and bounce once to gather sounding surfaces into glowing volumes, with a fire, chimes, a frog and a bird to drag about and a live list of what is loudest and from where. A panorama for each ear paints every sound in the direction it comes from. Spatial audio sandbox, acoustic ray tracing demo.">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <style>
 :root{color-scheme:dark;--bg:#0f2a2e;--deep:#0a1f22;--ink:#f1f5ee;--soft:#a9c2bd;--sun:#ffe08a}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 'Alegreya Sans',system-ui,sans-serif;display:grid;grid-template-rows:minmax(300px,54%) minmax(0,1fr);overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 'Alegreya Sans',system-ui,sans-serif;display:grid;grid-template-rows:minmax(240px,48%) auto minmax(0,1fr);overflow:hidden}
 #view{position:relative;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+#ears{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--deep)}#ears canvas{height:auto;aspect-ratio:2;cursor:default;touch-action:auto}figure{margin:0;position:relative}figcaption{position:absolute;left:8px;top:4px;font-size:15px;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
 #how{position:absolute;left:0;right:0;bottom:8px;margin:0;padding:0 16px;text-align:center;font-size:15px;text-shadow:0 1px 4px #000;pointer-events:none}
 #side{overflow-y:auto;padding:14px max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 h1{margin:0 0 10px;font:700 32px/1.05 Alegreya,Georgia,serif}h2{margin:18px 0 6px;font:700 20px/1.1 Alegreya,Georgia,serif}
@@ -25,11 +26,12 @@ button:hover{background:#24535a}button[aria-pressed=true]{background:#dcebe6;col
 #heard u{grid-column:2/4;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c) var(--d),color-mix(in srgb,var(--c) 45%,#0f2a2e) 0 var(--w),#ffffff1c 0)}
 #reads{margin:10px 0 0;color:var(--soft);font-variant-numeric:tabular-nums}
 #drag{margin:8px 0 0;color:var(--soft)}label{display:block;margin-top:14px}input{display:block;width:100%;height:44px;margin:0;accent-color:var(--sun)}
-@media(min-width:760px),(orientation:landscape) and (max-height:560px){body{grid-template:minmax(0,1fr)/minmax(0,1fr) min(370px,46%)}#side{padding-top:max(18px,env(safe-area-inset-top))}}
+@media(min-width:760px),(orientation:landscape) and (max-height:560px){body{grid-template:minmax(0,1fr) auto/minmax(0,1fr) min(370px,46%)}#side{grid-area:1/2/3/3;padding-top:max(18px,env(safe-area-inset-top))}}
 </style>
 </head>
 <body>
 <div id="view"><canvas id="room" tabindex="0" role="img" aria-label="A walled yard in the rain with a listener standing in it. Rays leave the head, and glowing shapes show where sound comes from. Use W, A, S and D to walk."></canvas><p id="how">Tap the ground to walk there. Drag to look round.</p></div>
+<div id="ears"><figure><canvas id="left" role="img" aria-label="Everything the left ear hears, all the way round, in the colours of the list, brighter where louder"></canvas><figcaption>Left ear</figcaption></figure><figure><canvas id="right" role="img" aria-label="Everything the right ear hears, painted the same way"></canvas><figcaption>Right ear</figcaption></figure></div>
 <div id="side">
   <h1>Aural test room</h1>
   <div class="row"><button id="sound" aria-pressed="false">Turn sound on</button><button id="eyes" aria-pressed="false">First person</button></div>
@@ -43,11 +45,12 @@ button:hover{background:#24535a}button[aria-pressed=true]{background:#dcebe6;col
 import * as THREE from '../island/three/three.module.js';
 import { KINDS, BOUNCE, makeEar } from './listening.js';
 import { room, SIZE, PLACES, blocked } from './room.js';
+import { makePanorama } from './panorama.js';
 import { makeVoices } from './voices.js';
 {
 const $ = id => document.getElementById(id), canvas = $('room'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, EARS = 1.6, clamp = (v, a, b) => Math.min(Math.max(v, a), b);
-const ear = makeEar(room), voices = makeVoices(), me = { x: PLACES[0][1], z: PLACES[0][2], y: 0, goal: null, stuck: 0 }, head = [me.x, EARS, me.z];
-const show = { bounces: true, rays: true, volumes: true, puffs: true, rain: !calm }; let looked = 0, inside = false, many = 1400, owed = 0, time = 0, spent = 0;
+const ear = makeEar(room), pano = makePanorama([$('left'), $('right')]), voices = makeVoices(), me = { x: PLACES[0][1], z: PLACES[0][2], y: 0, goal: null, stuck: 0 }, head = [me.x, EARS, me.z];
+const show = { bounces: true, ears: true, rays: true, volumes: true, puffs: true, rain: !calm }; let looked = 0, inside = false, many = 1400, owed = 0, time = 0, spent = 0;
 
 /* ---- the room, drawn from the very shapes the rays meet ---- */
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 90); scene.background = new THREE.Color(0x24464c); scene.fog = new THREE.Fog(0x24464c, 24, 60);
@@ -144,8 +147,8 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); orbit.far = clamp(or
 addEventListener('keydown', e => { if (e.target.matches('input') || e.ctrlKey || e.metaKey) return; keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 
 /* ---- the panel ---- */
-$('places').append(...PLACES.map(([name, x, z]) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { Object.assign(me, { x, z, goal: null }); ear.forget(); }; return b; }));
-$('shows').append(...Object.keys(show).map(k => { const b = document.createElement('button'); b.textContent = { bounces: 'Reflections', rays: 'Rays', volumes: 'Volumes', puffs: 'Puffs', rain: 'Rain' }[k]; b.setAttribute('aria-pressed', show[k]); b.onclick = () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); ear.bounces = show.bounces; }; return b; }));
+$('places').append(...PLACES.map(([name, x, z]) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { Object.assign(me, { x, z, goal: null }); ear.forget(); pano.forget(); }; return b; }));
+$('shows').append(...Object.keys(show).map(k => { const b = document.createElement('button'); b.textContent = { bounces: 'Reflections', ears: 'Ear pictures', rays: 'Rays', volumes: 'Volumes', puffs: 'Puffs', rain: 'Rain' }[k]; b.setAttribute('aria-pressed', show[k]); b.onclick = () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); ear.bounces = show.bounces; $('ears').hidden = !show.ears; }; return b; }));
 $('sources').append(...room.sources.map(s => { const b = document.createElement('button'); b.textContent = KINDS[s.of].name; b.setAttribute('aria-pressed', s.on); b.onclick = () => { s.on = !s.on; b.setAttribute('aria-pressed', s.on); }; return b; }));
 const rows = Array.from({ length: 8 }, () => { const li = document.createElement('li'); li.append(...['i', 'b', 'span', 'u'].map(t => document.createElement(t))); $('heard').append(li); return li; });
 $('many').oninput = () => { many = +$('many').value; $('manysays').textContent = many.toLocaleString(); }; $('many').oninput();
@@ -165,7 +168,7 @@ setInterval(() => { if (!document.hidden) tellAll(); }, 250);
 let last = 0;
 function listen(dt) {
   owed = Math.min(owed + many * dt, many * 0.05 + 1); const n = Math.floor(owed), t = performance.now(), lines = [], dots = []; owed -= n;
-  const from = [head[0], head[1] - (inside ? 0.12 : 0), head[2]], thin = Math.max(Math.round(n / 5), 1); let k = 0;
+  ear.heard = show.ears ? pano.heard : null; if (show.ears) pano.age(dt, n); const from = [head[0], head[1] - (inside ? 0.12 : 0), head[2]], thin = Math.max(Math.round(n / 5), 1); let k = 0;
   ear.listen(head, dt, n, (hit, d, kind, second, source) => { if (source && show.puffs && Math.random() < 0.3 * BOUNCE[hit.of].keeps) dots.push([hit.at.map((h, j) => h + hit.normal[j] * 0.06), colors[source.of]]); const heard = kind ?? second?.kind; if (show.rays && k++ % thin === 0) { const c = heard ? colors[heard] : grey; lines.push([from, c], [hit ? hit.at : head.map((h, j) => h + d[j] * 9), c]); if (second) { const e = second.kind ? colors[second.kind] : grey; lines.push([hit.at, e], [second.hit ? second.hit.at : hit.at.map((h, j) => h + second.d[j] * 3), e]); } } if (kind && show.puffs && Math.random() < 0.45) dots.push([[hit.at[0], hit.at[1] + (kind === 'roof' ? -0.05 : 0.05), hit.at[2]], colors[kind]]); if (second?.kind && show.puffs && Math.random() < 0.45 * BOUNCE[hit.of].keeps) dots.push([hit.at.map((h, j) => h + hit.normal[j] * 0.06), colors[second.kind]]); });
   if (show.rays && (looked += dt) > 0.12) { looked = 0; for (const { source: s, clear, stop } of ear.sights) { const c = colors[s.of]; if (clear > 0.05) lines.push([from, c], [s.at, c]); else if (stop) lines.push([from, grey], [stop, grey]); } } // a line to each source, stopping short in grey where something is in the way
   spent += (performance.now() - t - spent) * 0.05; if (lines.length) beams.put(...lines); if (dots.length) puffs.put(...dots);
@@ -173,7 +176,7 @@ function listen(dt) {
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; clock.value += dt;
   const w = canvas.clientWidth, h = canvas.clientHeight, sharp = Math.min(devicePixelRatio, 2); if (w && h && (canvas.width !== Math.floor(w * sharp) || canvas.height !== Math.floor(h * sharp))) { renderer.setPixelRatio(sharp); renderer.setSize(w, h, false); camera.aspect = w / h; }
-  step(dt); aim(dt); live(); listen(dt); voices.play(ear.volumes, head, yaw()); rain.visible = show.rain; if (show.rain) fall(dt); drawVolumes();
+  step(dt); aim(dt); live(); listen(dt); voices.play(ear.volumes, head, yaw()); if (show.ears) pano.draw(yaw(), dt); rain.visible = show.rain; if (show.rain) fall(dt); drawVolumes();
   puffs.material.uniforms.uTall.value = canvas.height / Math.tan(camera.fov * Math.PI / 360); beams.visible = show.rays; puffs.visible = show.puffs; renderer.render(scene, camera);
 }
 requestAnimationFrame(t => { last = t; frame(t); });

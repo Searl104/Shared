@@ -50,9 +50,9 @@ export function makeVoices(world = null, area = null) { // these two only to fin
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.06);
   const api = { fallen: 0, drop: rainOne, get on() { return ready && ctx?.state === 'running'; }, get playing() { return seats.filter(s => s.id).length; },
     async start() { // must be called from a tap
-      if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.connect(ctx.destination); ctx.resume(); await make(); // begun within the tap, as phones insist
+      if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); const guard = ctx.createDynamicsCompressor(); guard.threshold && Object.entries({ threshold: -9, knee: 6, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); guard.connect(ctx.destination); out = ctx.createGain(); out.gain.value = 0.6; out.connect(guard); /* only catches peaks: set any lower it would iron out the swells */ ctx.resume(); await make(); // begun within the tap, as phones insist
         seats = Array.from({ length: SEATS }, seat); ready = true;
-        const beside = ctx.createGain(); beside.gain.value = 1.1; beside.connect(ctx.destination); // past the limiter, or every tick would make the rain duck
+        const beside = ctx.createGain(); beside.gain.value = 0.65; beside.connect(ctx.destination); // past the limiter, or every tick would make the rain duck
         posts = Array.from({ length: 14 }, () => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; p.connect(beside); return p; }); echoes(); bed = makeAmbience(ctx, out, { ...Object.fromEntries(RAIN.map(k => [k, [loops[k], again[k]].filter(Boolean)])), roll: [buffer(water('roll', ctx.sampleRate))], foam: [buffer(water('foam', ctx.sampleRate))] }, world ? shore(world, area) : []); }
       await ctx.resume();
     }, stop: () => ctx?.suspend(),

@@ -25,6 +25,7 @@ In build order (`dev-tools/manifest.txt`).
 | `assets/world/sowing.js` | Where each plant grows |
 | `assets/materials/water-sky.js` | Water and sky dome shaders |
 | `assets/world/island.js` | The island's shape, columns and coast |
+| `kit:aural/sounds.js+aural/ambience.js` | The rain and surf themselves, shared with the test room and wrapped by the build |
 | `engine/core/loaders.js` | Unpacks rocks and textures |
 | `engine/core/tuner.js` | Resolution controller |
 | `engine/scene/setup.js` | start(): renderer, camera, render targets |
@@ -46,6 +47,7 @@ In build order (`dev-tools/manifest.txt`).
 | `engine/input/motion.js` | Phone tilt |
 | `engine/input/sticks-keys.js` | Thumb sticks and keyboard |
 | `dev-tools/in-page/collision-view.js` | Paints what stops you |
+| `engine/sound/sound.js` | The Sound button, what the rain falls on in earshot, and surf timed to the drawn foam |
 | `engine/core/render.js` | The frame loop |
 | `assets/world/calendar-ring.js` | The ring's six signs |
 | `engine/laser/laser.js` | Pointing dot |

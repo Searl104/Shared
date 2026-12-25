@@ -20,11 +20,14 @@
     <button id="marks" hidden aria-expanded="false" aria-controls="marker">Mark</button>
     <button id="walk" aria-pressed="false" title="Drop down and walk. Press again to fly.">Walk</button>
     <button id="lock" aria-pressed="false" title="Hold the view on the point the laser is on, and fly around it">Lock view</button>
+    <button id="sound" aria-pressed="false" title="Hear the rain and the surf">Sound</button>
     <button id="bumps" aria-pressed="false" title="Show what stops you: first the way you are moving now, then the other, then off">Collisions</button>
     <button id="capture" hidden title="Save the middle of the view, 512 by 512, where Claude can look at it">Capture</button>
   </div>
   <label class="plantrow" for="fov"><span>Field of view</span><output id="fovsays"></output></label>
   <input class="plantslide" id="fov" type="range" min="60" max="180" step="5">
+  <div id="loudrow" hidden><label class="plantrow" for="loud"><span>Volume</span><output id="loudsays"></output></label>
+  <input class="plantslide" id="loud" type="range" min="0" max="150" step="5"></div>
   <div id="sizerow" hidden><label class="plantrow" for="size"><span>Your size in the headset</span><output id="sizesays"></output></label>
   <input class="plantslide" id="size" type="range" min="30" max="120" step="5"></div>
   <label class="plantrow" for="plantmost"><span>Plant distance, at most</span><output id="plantsays"></output></label>

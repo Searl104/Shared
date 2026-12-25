@@ -81,7 +81,7 @@ The first version got this wrong: its splash was filtered white noise, so stone 
 
 1. *Done.* **A listening bench**, `bench.html`: a page that plays each sound alone, beside its stand-in, with its spectrum and a few sliders.
 2. *Made, waiting for ears.* **The rain wash** on basalt, leaves and water, from the same drops as the close-up ones.
-3. *Made, waiting for ears.* **Surf**; timing it to the foam comes with the move to the island.
+3. *Made, waiting for ears.* **Surf** On the island it keeps time with the foam the water draws (`engine/sound/sound.js`).
 4. **Fire and chimes**, then the creatures.
 5. **Roof drips**: big drops at the eaves, where the island already draws them.
 

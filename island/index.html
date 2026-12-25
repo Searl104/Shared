@@ -174,11 +174,14 @@
     <button id="marks" hidden aria-expanded="false" aria-controls="marker">Mark</button>
     <button id="walk" aria-pressed="false" title="Drop down and walk. Press again to fly.">Walk</button>
     <button id="lock" aria-pressed="false" title="Hold the view on the point the laser is on, and fly around it">Lock view</button>
+    <button id="sound" aria-pressed="false" title="Hear the rain and the surf">Sound</button>
     <button id="bumps" aria-pressed="false" title="Show what stops you: first the way you are moving now, then the other, then off">Collisions</button>
     <button id="capture" hidden title="Save the middle of the view, 512 by 512, where Claude can look at it">Capture</button>
   </div>
   <label class="plantrow" for="fov"><span>Field of view</span><output id="fovsays"></output></label>
   <input class="plantslide" id="fov" type="range" min="60" max="180" step="5">
+  <div id="loudrow" hidden><label class="plantrow" for="loud"><span>Volume</span><output id="loudsays"></output></label>
+  <input class="plantslide" id="loud" type="range" min="0" max="150" step="5"></div>
   <div id="sizerow" hidden><label class="plantrow" for="size"><span>Your size in the headset</span><output id="sizesays"></output></label>
   <input class="plantslide" id="size" type="range" min="30" max="120" step="5"></div>
   <label class="plantrow" for="plantmost"><span>Plant distance, at most</span><output id="plantsays"></output></label>
@@ -2288,6 +2291,132 @@ function buildIsland(THREE) {
   return { ground: shape(170, 330), far: shape(48, 150), map, bend, offshore, landAt, shore, monoliths: standing.concat(logs).flatMap(g => g.parts).concat(steps, reefs), groups: standing, logs, height: (x, z) => height(x, z) + heapAt(x, z) * HEAP.rise, plain: height, surface: (x, z) => Math.max(surface(x, z), height(x, z) + heapAt(x, z) * HEAP.rise) };
 }
 
+/* Made by dev-tools/build.py from aural/sounds.js+aural/ambience.js */
+function soundKit() {
+/* What everything sounds like. The physics behind it, and what is still a stand-in, is in SOUNDS.md. No browser parts in here, only numbers, so each sound can be checked by itself. */
+/* One raindrop, `mm` across, falling at full speed on a surface: samples at `rate`, all brought to sound as loud as a second of steady sound at 0.12.
+   A drop knocks as it lands and throws up droplets. In water it often leaves a bubble, which rings, and that is the plink. */
+const GRAINS = ['stone', 'leaves', 'sand', 'water', 'roof'], RAIN = [...GRAINS, 'air'];
+const speed = mm => 9.65 - 10.3 * Math.exp(-0.6 * mm); // metres a second
+const vigour = mm => (mm / 4.4) ** 3 * (speed(mm) / speed(4.4)) ** 5; // the energy of its sound beside that of a 4.4 mm drop, from how hard and how suddenly it lands
+const any = (a, b) => a + Math.random() * (b - a), SLAB = [172, 231, 305, 388, 471, 610, 790]; // the roof's own notes: every drop rings the same slab, only at another spot
+/* The landing is made from its force: that rises as the square root of time to a peak a fifth of the way through `touch` (the drop's width over its speed), then dies away, as measured on real drops. What travels to the ear follows how fast the force changes, and a soft or wet surface rounds off its start, which sets the highest pitch.
+   sharp: how hard the surface is; spray: how many droplets are thrown up to land again; ring: how much bubble, blade or slab. All 1 as built. */
+const SOFT = { stone: 0.065, water: 0.15, leaves: 0.22, sand: 0.4, roof: 0.15 }; // how much of `touch` the start is rounded over: judged
+function drop(kind, mm, rate, { sharp = 1, spray = 1, ring: rings = 1 } = {}) {
+  const d = new Float32Array(Math.ceil(rate * 0.12)), touch = mm / 1000 / speed(mm);
+  const land = (long, soft, loud, wait = 0, felt = false) => { // felt: heard through the surface, which moves with the force itself
+    const FINE = 4, n = Math.ceil(long * 6 * rate) * FINE, step = 1 / rate / FINE, x = 1 - Math.exp(-step / (long * soft / sharp)), y = 1 - Math.exp(-step * 2 * Math.PI * 18000), out = new Float32Array(n / FINE); let a = 0, b = 0, c = 0, was = 0, top = 0;
+    for (let k = 0; k < n; k++) { const t = k * step / long, f = t < 0.2 ? Math.sqrt(t / 0.2) : Math.exp(-(t - 0.2) / 0.5); a += (f - a) * x; b += (a - b) * x; c += ((felt ? b : (b - was) / step) - c) * y; was = b; if (k % FINE === 0) { out[k / FINE] = c; top = Math.max(top, Math.abs(c)); } }
+    const from = Math.round(wait * rate); for (let k = 0; k < out.length && from + k < d.length; k++) d[from + k] += out[k] / top * loud;
+  };
+  const ring = (pitch, fall, loud, wait = 0, rise = 0) => { let turn = 0; const from = Math.round(wait * rate); if (pitch < rate * 0.45) for (let k = 0; from + k < d.length && k < 7 / fall * rate; k++) { const t = k / rate; turn += pitch * (1 + rise * fall * t) / rate; d[from + k] += Math.sin(turn * 2 * Math.PI) * loud * rings * Math.exp(-fall * t); } };
+  const bubble = (radius, loud, wait) => ring(3.26 / radius, 0.13 / radius + 0.0072 * radius ** -1.5, loud, wait, 0.1); // Minnaert's pitch for a bubble this many metres in radius, how soon it dies, and the slight rise as it nears the surface
+  const scatter = (many, loud) => { for (let n = Math.round(many * spray * Math.min(mm / 4.4, 1) ** 2 * any(0.6, 1.4)); n > 0; n--) land(any(0.0002, 0.0005), SOFT[kind] * 1.5, loud * Math.random() ** 2, any(0.002, 0.03)); }; // droplets half a millimetre wide, falling back at a metre or two a second
+  land(touch, SOFT[kind], 1, 0, kind === 'roof');
+  if (kind === 'stone') { scatter(14, 0.22); if (Math.random() < 0.35) bubble(any(0.0005, 0.0012), 0.15, any(0.004, 0.012)); } // wet stone: a hard tick, a few droplets, now and then a small bubble in the film
+  else if (kind === 'water') { // the smallest drops always trap a tiny bubble, the middling ones hardly ever, the big ones often, and a large one
+    scatter(6, 0.12); if (mm < 1.2) bubble(any(0.0002, 0.0003), 0.35, 0.002); else if (mm > 2.2) { if (Math.random() < 0.7) bubble(any(0.0006, 0.0022), 0.8, any(0.006, 0.02)); if (Math.random() < 0.4) bubble(any(0.0005, 0.0012), 0.35, any(0.015, 0.04)); } }
+  else if (kind === 'leaves') { const f = any(550, 1250); ring(f, f * 2.2, 1.3); ring(f * any(2, 3), f * 5, 0.5); scatter(5, 0.15); } // a limp blade, dead within a wave or two; recordings under trees are strongest at 600 to 1200 Hz
+  else if (kind === 'roof') SLAB.forEach((f, k) => ring(f * any(0.995, 1.005), 70 + f * 0.2, any(0.1, 1) * 0.14)); // the slab moves with the push, and rings a little
+  return level(d, 0.12, rate, rate);
+}
+/* How much louder or quieter than its plain power the ear finds each pitch: the usual A-weighting, near enough, sample by sample. */
+function heard(d, rate) {
+  const by = f => 1 - Math.exp(-2 * Math.PI * f / rate), low = [20.6, 20.6, 107.7, 737.9].map(by), lows = [0, 0, 0, 0], high = by(12194); let a = 0, b = 0, sum = 0;
+  for (let v of d) { for (let k = 0; k < 4; k++) { lows[k] += (v - lows[k]) * low[k]; v -= lows[k]; } a += (v - a) * high; b += (a - b) * high; sum += b * b; } return sum * 1.585;
+}
+/* What the air takes, in decibels a metre, from ISO 9613-1's formulas, for a damp 15 degrees. */
+function air(f, celsius = 15, damp = 90) {
+  const T = celsius + 273.15, t = T / 293.15, h = damp * 10 ** (-6.8346 * (273.16 / T) ** 1.261 + 4.6151), o = 24 + 40400 * h * (0.02 + h) / (0.391 + h), n = t ** -0.5 * (9 + 280 * h * Math.exp(-4.17 * (t ** (-1 / 3) - 1)));
+  return 8.686 * f * f * (1.84e-11 * t ** 0.5 + t ** -2.5 * (0.01275 * Math.exp(-2239.1 / T) / (o + f * f / o) + 0.1068 * Math.exp(-3352 / T) / (n + f * f / n)));
+}
+/* Steady rain on one kind of surface: a loop of `seconds`, whose end meets its beginning. Every drop is one of drop()'s, its size drawn from Marshall and Palmer's law for `rain` mm an hour, landing at its own distance. Biggest near ones are left to the close-up drops, as one that stands out would give the loop away. */
+function wash(kind, rate, { seconds = 9, rain = 10, sharp = 1, spray = 1, ring = 1 } = {}) {
+  const near = kind === 'air' ? 4 : 1.7, far = kind === 'air' ? 40 : 16, RINGS = 3, layers = Array.from({ length: RINGS }, () => new Float32Array(Math.round(rate * seconds))), d = new Float32Array(layers[0].length), sizes = [1, 1.4, 1.8, 2.3, 2.8, 3.3, 3.9, 4.6], made = {}, thin = 4.1 * rain ** -0.21, mix = kind === 'air' ? ['stone', 'leaves', 'water'] : [kind];
+  for (const of of mix) made[of] = sizes.map(mm => Array.from({ length: 7 }, () => { const x = drop(of, mm, rate, { sharp, spray, ring }); let all = 0, run = 0, n = 0; for (const v of x) all += v * v; while (run < 0.998 * all) run += x[n] * x[n++]; return x.subarray(0, n); }));
+  const share = sizes.map((mm, k) => { const low = k ? (mm + sizes[k - 1]) / 2 : 0.8, high = sizes[k + 1] ? (mm + sizes[k + 1]) / 2 : 6; return speed(mm) * (Math.exp(-thin * low) - Math.exp(-thin * high)); }), total = share.reduce((a, b) => a + b); // how many of each size land
+  // The small are so many that they only make an even hiss. So each size gets the root of its numbers, and each of its drops stands for the rest.
+  const picks = share.map(v => Math.sqrt(v / total)), sum = picks.reduce((a, b) => a + b), many = Math.min(3800 * Math.sqrt(rain / 10), 7000) * seconds;
+  sizes.forEach((mm, k) => { const n = Math.round(many * picks[k] / sum), stands = Math.sqrt(vigour(mm) * share[k] / total * many / n), from = Math.max(near, mm * 1.6);
+    for (let q = 0; q < n; q++) { const set = made[mix[q % mix.length]][k], x = set[Math.floor(Math.random() * 7)], away = Math.sqrt(from ** 2 + Math.random() * (far ** 2 - from ** 2)), to = layers[Math.min(Math.floor(Math.log(away / near) / Math.log(far / near) * RINGS), RINGS - 1)], loud = stands / away * (Math.random() < 0.5 ? -1 : 1); let at = Math.floor(Math.random() * d.length); for (let j = 0; j < x.length; j++) { to[at] += x[j] * loud; if (++at === d.length) at = 0; } } });
+  layers.forEach((l, k) => { const away = near * (far / near) ** ((k + 0.5) / RINGS); let f = 2000; while (f < 20000 && air(f) * away < 3) f *= 1.05; const x = 1 - Math.exp(-2 * Math.PI * f / rate); let a = 0; for (let j = -4000; j < l.length; j++) { a += (l[j < 0 ? j + l.length : j] - a) * x; if (j >= 0) d[j] += a; } }); // the farther ring by ring, the duller; the filter is run in over the end, so the loop still has no seam
+  return level(d, 0.12, rate);
+}
+/* Brings d to a level: by plain power, or as the ear hears it if given the rate. over: how many samples' worth, if not its own length. */
+function level(d, to, rate = 0, over = d.length) { if (rate) { const by = to / Math.sqrt(heard(d, rate) / over); for (let k = 0; k < d.length; k++) d[k] *= by; return d; } let sum = 0; for (const v of d) sum += v * v; const by = to / Math.sqrt(sum / d.length); for (let k = 0; k < d.length; k++) d[k] *= by; return d; }
+
+/* Water moving, for the surf: a loop whose end runs into its beginning. roll is the body of a wave, falling by about 5 decibels an octave as breaking waves do; foam is its fizz, thick with small bubbles. */
+function water(kind, rate, seconds = 11) {
+  const n = Math.round(rate * seconds), over = Math.round(rate), d = new Float32Array(n + over); let a = 0, b = 0, c = 0, e = 0, f = 0, grain = 1; const by = hz => 1 - Math.exp(-2 * Math.PI * hz / rate), x = by(90), y = by(700), z = by(5200), low = by(kind === 'foam' ? 900 : 45);
+  for (let k = 0; k < d.length; k++) { const v = Math.random() * 2 - 1; if (kind === 'foam') { if (k % 48 === 0) grain += ((0.45 + 1.1 * Math.random() ** 2) - grain) * 0.35; a += (v * grain - a) * z; b += (a - b) * low; d[k] = a - b; } else { a += (v - a) * x; b += (v - b) * y; c += (v - c) * z; f = a * 3.2 + b * 1.1 + c * 0.16; e += (f - e) * low; d[k] = f - e; } }
+  const out = d.slice(0, n); for (let k = 0; k < over; k++) { const s = k / over; out[k] = d[k] * Math.sqrt(s) + d[n + k] * Math.sqrt(1 - s); } return level(out, 0.12);
+}
+
+/* ---- stand-ins, for stage two to replace. The rain's are kept only for the bench to compare with ---- */
+const LOOK = { stone: ['highpass', 2600, 0.7, 260], leaves: ['bandpass', 1700, 0.8, 420], sand: ['lowpass', 900, 0.5, 900], water: ['bandpass', 1100, 1.6, 150], surf: ['lowpass', 520, 0.4, 0], roof: ['bandpass', 420, 1.2, 120], air: ['highpass', 3800, 0.5, 1200] }; // filter, its pitch, its sharpness, drops a second (0: a steady wash)
+// The sources' own stand-ins: each fills d, a loop of T seconds, by adding notes: hum(start, length, pitch at a share of the way through, loudness likewise).
+const TUNES = {
+  fire: [6, (d, rate, hum, T) => { for (let k = 0, low = 0; k < d.length; k++) { low += ((Math.random() * 2 - 1) - low) * 0.02; d[k] = low * 0.5; } for (let n = 0; n < 9 * T; n++) { let k = Math.floor(Math.random() * d.length), a = 0.1 + Math.random() ** 4; for (; a > 0.004; a *= 0.985, k++) d[k % d.length] += (Math.random() * 2 - 1) * a; } }],
+  chime: [11, (d, rate, hum, T) => { for (let n = 0; n < 13; n++) { const f = [784, 880, 1047, 1175, 1397][n * 3 % 5], t = Math.random() * T, a = 0.3 + Math.random() * 0.5; for (const [m, b] of [[1, 1], [2.76, 0.5], [5.4, 0.2]]) hum(t, 2.6 / m ** 0.5, () => f * m, s => a * b * Math.exp(-s * 6)); } }],
+  frog: [5, (d, rate, hum) => { for (const t of [0.2, 0.75, 2.9]) for (let k = 0; k < 9; k++) hum(t + k * 0.034, 0.03, s => 520 - 60 * s, s => Math.sin(s * Math.PI) * (0.4 + k * 0.07)); }],
+  bird: [7, (d, rate, hum) => { for (const [t, m] of [[0.3, 4], [2.1, 6], [4.6, 3]]) for (let k = 0; k < m; k++) hum(t + k * 0.17, 0.11, s => 2700 + 1300 * Math.sin(s * 3 + k), s => Math.sin(s * Math.PI) * 0.7); }] };
+
+/* A stand-in as samples: { data, filter } for a surface, with the filter still to be applied, or { data } for a source. */
+function standIn(kind, rate) {
+  if (TUNES[kind]) { const [T, fill] = TUNES[kind], d = new Float32Array(rate * T); fill(d, rate, (t, long, pitch, loud) => { const n = Math.floor(long * rate), from = Math.floor(t * rate); for (let k = 0, turn = 0; k < n; k++) { turn += pitch(k / n) / rate; d[(from + k) % d.length] += Math.sin(turn * 2 * Math.PI) * loud(k / n) * Math.min(k / 60, 1); } }, T); return { data: level(d, 0.12) }; }
+  const T = kind === 'surf' ? 8 : 3, d = new Float32Array(rate * T), many = LOOK[kind][3]; // a few seconds of drops, or of wash that swells and sinks
+  if (!many) for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (0.35 + 0.65 * Math.sin(k / d.length * Math.PI) ** 4);
+  else for (let n = 0; n < many * T; n++) { let k = Math.floor(Math.random() * d.length), a = 0.15 + Math.random() ** 3; const fall = Math.exp(-1 / (rate * (kind === 'roof' ? 0.012 : 0.0035))); for (; a > 0.004; a *= fall, k++) d[k % d.length] += (Math.random() * 2 - 1) * a; }
+  return { data: level(d, 0.12), filter: LOOK[kind] };
+}
+/* The weather: rain and surf as one slow, breathing bed, not as things placed one by one.
+   Rain is a long layer to each kind of surface in earshot. The probes say how much of each there is and which way it mostly lies, and that flavours the tone. The layers swell and sink, brighten and dull, and wander about the head, none in step with another.
+   Surf rolls in at the water's edge, at the stretch nearest the listener and to either side of it. The farther off, the more it gives way to a wide, even wash. */
+const TAU = 2 * Math.PI, sway = (t, seed, slow) => (Math.sin(t / slow * TAU + seed * 2.4) + Math.sin(t / slow * 0.618 * TAU + seed * 5.1) * 0.7 + Math.sin(t / slow * 1.41 * TAU + seed * 3.7) * 0.4) / 2.1; // wanders between -1 and 1 and never quite repeats
+const soft = (a, b, x) => { x = Math.min(Math.max((x - a) / (b - a), 0), 1); return x * x * (3 - 2 * x); };
+/* A stretch of shore, p of the way through a wave of size `big`: how much roll and how much foam, 0 to 1. The wave gathers, breaks, and its foam runs up and drains away. */
+function wave(p, big = 1) { return { roll: big * (0.18 + 0.82 * soft(0, 0.34, p) * (1 - soft(0.36, 0.85, p))), foam: big * (0.06 + 0.94 * soft(0.26, 0.42, p) * (1 - soft(0.45, 1, p)) ** 1.4) }; }
+/* Points along the water's edge, about a metre apart, wherever the land goes under. */
+function shore(world, area, step = 1) { const list = []; for (let x = area.west; x <= area.east; x += step) for (let z = area.north; z < area.south; z += step) for (const [u, w] of [[step, 0], [0, step]]) { const a = world.land(x, z) - world.sea, b = world.land(x + u, z + w) - world.sea; if (a > 0 !== b > 0) { const s = a / (a - b); list.push([x + u * s, world.sea, z + w * s]); } } return list; }
+
+const alone = (spot, n, t) => t / (8.5 + 1.7 * n % 3) + n * 0.37;
+/* beat(spot, n, t): how many waves have come in at a spot by now, to keep time with foam that is drawn; the fullest of the run-up is at 0.45 of each.
+   takes: { kind: [buffer, another] } for the rain, and roll and foam. edge: from shore(). */
+function makeAmbience(ctx, out, takes, edge, beat = alone) {
+  const all = ctx.createGain(); all.gain.value = 0; all.connect(out); let time = 0;
+  const set = (p, v, slow = 0.25) => p.setTargetAtTime(v, ctx.currentTime, slow);
+  const run = (b, into, from) => { const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(); s.buffer = b; s.loop = true; g.gain.value = 0; f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 9000; s.connect(f).connect(g).connect(into); s.start(0, from * b.duration); return { gain: g.gain, tone: f.frequency }; };
+  const seat = () => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; p.connect(all); return p; };
+  const face = (p, head, angle, up, slow = 0.25) => { set(p.positionX, head[0] + Math.sin(angle) * 3, slow); set(p.positionY, head[1] + up, slow); set(p.positionZ, head[2] - Math.cos(angle) * 3, slow); };
+  const rain = ['stone', 'leaves', 'sand', 'water', 'roof', 'air'].map((of, n) => ({ of, n, sides: [0, 1].map(k => { const at = seat(); return { at, ...run(takes[of][k] ?? takes[of][0], at, k * 0.47 + n * 0.13) }; }) }));
+  const stretches = [0, 1, 2].map(n => { const at = seat(); return { at, n, spot: null, roll: run(takes.roll[0], at, n * 0.31), foam: run(takes.foam[0], at, n * 0.29 + 0.1) }; });
+  const wash = [0, 1].map(k => { const at = seat(); return { at, roll: run(takes.roll[0], at, k * 0.5 + 0.15), foam: run(takes.foam[0], at, k * 0.5 + 0.2) }; });
+  const api = { spots: [], level: {},
+    /* heard: [{ of, loud, way }], how loud each kind is here and which way it lies, a short `way` meaning all round; or null for silence. */
+    play(heard, head, dt) {
+      set(all.gain, heard ? 1 : 0, 0.15); if (!heard) { api.spots = []; return; } time += dt;
+      const of = k => heard.find(v => v.of === k), wet = heard.reduce((a, v) => a + (v.of === 'surf' ? 0 : v.loud), 0), gust = sway(time, 1, 21);
+      for (const l of rain) { // a gust passes over the layers one after another, so the rain seems to turn about you
+        const v = of(l.of), loud = l.of === 'air' ? wet * 0.12 : v?.loud ?? 0, way = v?.way ?? [0, 0, 0], sure = Math.min(Math.hypot(way[0], way[2]) * 1.6, 1), breath = 0.6 * sway(time - l.n * 1.3, 1, 21) + 0.4 * sway(time, l.n + 2, 11 + l.n * 1.7);
+        const aim = (sure > 0.03 ? Math.atan2(way[0], -way[2]) : 0) + sway(time, l.n + 9, 47 + l.n * 5) * (0.35 + 1.4 * (1 - sure)), wide = 1.75 - 1.1 * sure; api.level[l.of] = Math.min(Math.sqrt(loud / 2) * 1.2, 0.8) * 10 ** ((breath * 4.5 + gust * 3.5) / 20);
+        l.sides.forEach((s, k) => { set(s.gain, api.level[l.of] * (1 + (k ? 0.2 : -0.2) * sway(time, l.n + 20, 17)), 0.4); set(s.tone, 6500 * 2 ** (breath * 0.7 + gust * 0.25), 0.6); face(s.at, head, aim + (k ? wide : -wide), l.of === 'roof' ? 2.5 : l.of === 'air' ? 1.5 : -0.4, 0.5); });
+      }
+      const loud = of('surf')?.loud ?? 0, full = Math.min(Math.sqrt(loud) * 2.4, 2); api.spots = []; if (!edge.length) return;
+      const dist = edge.map(p => Math.hypot(p[0] - head[0], p[2] - head[2])), near = dist.indexOf(Math.min(...dist)), far = dist[near], close = 1 / (1 + (far / 7) ** 2), to = Math.atan2(edge[near][0] - head[0], head[2] - edge[near][2]);
+      const goals = [[...edge[near], 1], [0, 0, 0, 0], [0, 0, 0, 0]]; edge.forEach((p, k) => { const off = Math.sin(Math.atan2(p[0] - head[0], head[2] - p[2]) - to), w = Math.abs(off) / dist[k], g = goals[off < 0 ? 1 : 2]; if (dist[k] > far + 0.5) { g[0] += p[0] * w; g[1] += p[1] * w; g[2] += p[2] * w; g[3] += w; } });
+      for (const s of stretches) { // each stretch slides along the shore as you walk, never jumps
+        const g = goals[s.n], goal = g[3] ? g.slice(0, 3).map(v => v / g[3]) : edge[near]; s.spot ??= goal; s.spot = s.spot.map((v, k) => v + (goal[k] - v) * (1 - Math.exp(-dt * 1.5))); const at = beat(s.spot, s.n, time), which = Math.floor(at), w = wave(at - which, 0.6 + 0.4 * Math.abs(Math.sin(which * 12.9898 + s.n * 4.1))), part = full * Math.sqrt(close) * (s.n ? 0.5 : 0.75);
+        set(s.roll.gain, part * w.roll, 0.12); set(s.foam.gain, part * w.foam * 0.8, 0.12); set(s.roll.tone, 350 + 2600 * w.roll ** 2 * close, 0.15); set(s.foam.tone, 2500 + 7000 * close, 0.4); face(s.at, head, Math.atan2(s.spot[0] - head[0], head[2] - s.spot[2]), -Math.min(3 / Math.max(far, 0.5), 1.5), 0.15); api.spots.push({ at: s.spot, foam: w.foam });
+      }
+      wash.forEach((s, k) => { const slow = sway(time, 30 + k, 19), part = full * Math.sqrt((1 - close * 0.75) / 2); set(s.roll.gain, part * 0.5 * (1 + 0.25 * slow), 0.6); set(s.foam.gain, part * 0.22 * (1 + 0.3 * sway(time, 40 + k, 13)), 0.6); set(s.roll.tone, 420 + 120 * slow, 0.6); set(s.foam.tone, 2200 + 500 * slow, 0.6); face(s.at, head, to + (k ? 1 : -1) * (0.9 + 0.3 * slow), 0, 0.5); });
+      api.level.edge = full * Math.sqrt(close); api.level.wash = full * Math.sqrt(1 - close * 0.75);
+    } };
+  return api;
+}
+
+return { GRAINS, speed, vigour, drop, heard, air, wash, level, water, LOOK, TUNES, standIn, wave, shore, makeAmbience };
+}
 // Five clusters of three to five whole columns, two fallen lengths and two step columns, sculpted in Sculta and packed small. Each keeps flat, chiselled faces.
 function unpackRocks(THREE, table = ROCKS, packed = ROCK_DATA, first = 0) {
   const bytes = Uint8Array.from(atob(packed), c => c.charCodeAt(0)).buffer;
@@ -2697,6 +2826,7 @@ async function start(saved) {
     const S = 512, read = new Uint8Array(S * S * 4), small = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false });
     paintIsland(small, 1); renderer.readRenderTargetPixels(small, 0, 0, S, S, read); small.dispose();
     const turf = (x, z) => read[(Math.min(Math.max(Math.floor((z / HALF + 1) / 2 * S), 0), S - 1) * S + Math.min(Math.max(Math.floor((x / HALF + 1) / 2 * S), 0), S - 1)) * 4 + 3] / 255;
+    island.turf = turf; // the rain asks it too, to know what it falls on
     for (const p of sowIsland(island, turf)) {
       const key = Math.floor(p.x / 40) + ',' + Math.floor(p.z / 40);
       if (!beds.has(key)) beds.set(key, { plants: [], box: new THREE.Box3() });
@@ -4352,6 +4482,81 @@ async function start(saved) {
     return api;
   })();
 
+  /* What the island sounds like: rain and surf, as one slow bed (aural/ambience.js, worked out in the test room).
+     The rain takes its tone from the ground in earshot: some fifty spots about the head are looked at over and over, a few each time, to see what the rain falls on there. The surf keeps time with the foam that the water draws.
+     Browsers allow no sound before a tap, so it waits for the Sound button, and on later visits for the first touch. */
+  const sound = (() => {
+    const RINGS = [1.5, 3.5, 8, 18, 40], WAYS = 10, LOUD = { stone: 1, leaves: 0.7, sand: 0.35, water: 0.8, roof: 0.45 }, KIND = Object.keys(LOUD); // metres about the head; how loud rain is on each
+    const spots = RINGS.flatMap((r, i) => Array.from({ length: WAYS }, (_, k) => { const a = (k + i * 0.38) / WAYS * Math.PI * 2; return { x: Math.sin(a), z: -Math.cos(a), r, of: 'stone', high: 1.6, eased: null }; }));
+    const heard = [...KIND, 'surf'].map(of => ({ of, loud: 0, way: [0, 0, 0] })), by = Object.fromEntries(heard.map(v => [v.of, v])), eye = new THREE.Vector3(), up = new THREE.Vector3(), ahead = new THREE.Vector3(), head = [0, 0, 0];
+    let ctx = null, out = null, bed = null, edge = [], turn = 0, owed = 0, on = false, loud = 1, making = null;
+    const api = { get on() { return on; }, heard, get bed() { return bed; }, get ctx() { return ctx; } };
+
+    // The water's edge all the way round, in metres, a point every two or so.
+    function shoreline() { const list = []; for (let k = 0; k < 180; k++) { const a = k / 180 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let far = HALF - 10, near = 150; if (island.offshore(c * far, s * far) < 0 || island.offshore(c * near, s * near) > 0) continue; for (let n = 0; n < 12; n++) { const mid = (far + near) / 2; if (island.offshore(c * mid, s * mid) > 0) far = mid; else near = mid; } list.push([c * near / METER, 0, s * near / METER]); } return list; }
+    const beat = spot => time / LOOP * 16 + (1.3 + spot[0] * METER * 0.013 - spot[2] * METER * 0.017) / (Math.PI * 2) + 0.2; // the shore's own breath, as in waterFragment
+
+    // The sounds are worked out beside the page, not in it, so nothing stutters meanwhile.
+    const TAKES = [['stone', 2], ['leaves', 2], ['sand', 2], ['water', 2], ['roof', 1], ['air', 2], ['roll', 1], ['foam', 1]];
+    function make(rate) {
+      const each = (kit, of) => of === 'roll' || of === 'foam' ? kit.water(of, rate) : kit.wash(of, rate), list = TAKES.flatMap(([of, n]) => Array(n).fill(of)), done = {}, keep = (of, d) => { const b = ctx.createBuffer(1, d.length, rate); b.getChannelData(0).set(d); (done[of] ??= []).push(b); };
+      const here = async () => { const kit = soundKit(); for (const k in done) delete done[k]; for (const of of list) { keep(of, each(kit, of)); await new Promise(r => setTimeout(r, 30)); } return done; };
+      return new Promise((yes, no) => {
+        const url = URL.createObjectURL(new Blob([`const kit = (${soundKit})(), rate = ${rate}, each = ${each}; for (const of of ${JSON.stringify(list)}) { const d = each(kit, of); postMessage([of, d], [d.buffer]); }`], { type: 'text/javascript' })), w = new Worker(url); let left = list.length;
+        w.onmessage = e => { keep(...e.data); if (!--left) { w.terminate(); URL.revokeObjectURL(url); yes(done); } }; w.onerror = e => { w.terminate(); no(e); };
+      }).catch(here);
+    }
+    async function start() {
+      if (!ctx) {
+        try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ }
+        ctx = new (window.AudioContext ?? window.webkitAudioContext)(); const guard = ctx.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 6, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); guard.connect(ctx.destination); // only catches peaks
+        out = ctx.createGain(); out.gain.value = 0; out.connect(guard);
+      }
+      const awake = ctx.resume(); making ??= make(ctx.sampleRate).then(takes => { edge = shoreline(); bed = kitOf.makeAmbience(ctx, out, takes, edge, beat); }); await making; await awake; level();
+    }
+    const kitOf = soundKit(), level = () => out?.gain.setTargetAtTime(on ? 0.6 * loud ** 2 : 0, ctx.currentTime, 0.4);
+    const awake = () => { if (ctx) if (on && !paused && !document.hidden) ctx.resume(); else ctx.suspend(); };
+
+    function look(s) { // what the rain falls on at one spot, and how far below the head that is
+      const x = (head[0] + s.x * s.r) * METER, z = (head[2] + s.z * s.r) * METER, y = island.height(x, z), top = y < -0.3 ? Math.max(footing.floor(x, z, 1e9), 0) : footing.floor(x, z, 1e9); let of = 'water';
+      if (y > -0.3 || top > 0.3) { const t = island.turf?.(x, z) ?? 1; of = top > y + 0.5 || t < 0.25 ? 'stone' : t < 0.6 ? 'sand' : 'leaves'; }
+      s.of = of; s.high = Math.max(head[1] - top / METER, 0.8);
+    }
+    function listen(dt) {
+      for (let n = 0; n < 8; n++) look(spots[turn = (turn + 1) % spots.length]);
+      const x = head[0] * METER, y = head[1] * METER, z = head[2] * METER; let under = 0, roof = null;
+      for (const s of builds.stones) if (s.shape === 'shelter') { const m = s.m, wide = m.size * 0.9, d = Math.hypot(m.x - x, m.z - z), high = m.y + m.tall; if (y > m.y - 2 && y < high) { const u = clamp((wide - d) / (METER * 0.8) + 0.5, 0, 1); if (u > under) { under = u; roof = { x: m.x / METER, z: m.z / METER, r: wide / METER }; } } }
+      const goal = {}; for (const v of heard) goal[v.of] = [0, 0, 0, 0];
+      for (const s of spots) { const w = LOUD[s.of] * s.r * s.r / (s.r * s.r + s.high * s.high) / spots.length * (roof && Math.hypot(head[0] + s.x * s.r - roof.x, head[2] + s.z * s.r - roof.z) < roof.r ? 1 - under : 1), g = goal[s.of]; g[0] += w; g[1] += s.x * w; g[2] -= 0.3 * w; g[3] += s.z * w; }
+      if (under) goal.roof = [LOUD.roof * under * 0.6, 0, LOUD.roof * under * 0.6, 0];
+      let far = 1e9; for (const p of edge) far = Math.min(far, Math.hypot(p[0] - head[0], p[2] - head[2])); far = Math.hypot(far, Math.max(head[1] - 1.6, 0)); goal.surf = [0.9 / (1 + far / 8), 0, 0, 0];
+      const ease = 1 - Math.exp(-dt * 2.5); for (const v of heard) { const g = goal[v.of]; v.loud += (g[0] - v.loud) * ease; for (let k = 0; k < 3; k++) v.way[k] += ((g[0] ? g[k + 1] / g[0] : 0) - v.way[k]) * ease; }
+    }
+    // Every frame, from where the head is; the sound itself is steered twenty times a second.
+    api.frame = dt => {
+      if (!bed || !on) return; owed += dt; if (owed < 0.05) return; dt = owed; owed = 0;
+      camera.getWorldPosition(eye); camera.getWorldDirection(ahead); up.set(0, 1, 0).applyQuaternion(camera.quaternion); head[0] = eye.x / METER; head[1] = eye.y / METER; head[2] = eye.z / METER;
+      const L = ctx.listener, now = ctx.currentTime; if (L.positionX) [['positionX', head[0]], ['positionY', head[1]], ['positionZ', head[2]], ['forwardX', ahead.x], ['forwardY', ahead.y], ['forwardZ', ahead.z], ['upX', up.x], ['upY', up.y], ['upZ', up.z]].forEach(([k, v]) => L[k].setTargetAtTime(v, now, 0.05)); else { L.setPosition(...head); L.setOrientation(ahead.x, ahead.y, ahead.z, up.x, up.y, up.z); }
+      listen(dt); bed.play(heard, head, dt);
+    };
+    api.rest = () => awake();
+    document.addEventListener('visibilitychange', awake);
+
+    const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* only for this visit */ } }, says = () => { $('loudsays').textContent = Math.round(loud * 100) + '%'; };
+    api.set = async yes => {
+      on = yes; const b = $('sound'); b.setAttribute('aria-pressed', String(yes)); $('loudrow').hidden = !yes; keep('sound', yes ? 1 : 0); window.removeEventListener('pointerup', first, true); window.removeEventListener('keydown', first, true);
+      if (!yes) { level(); setTimeout(awake, 1500); return; }
+      if (!bed) b.textContent = 'Making sound…'; try { await start(); awake(); } catch (e) { console.warn('No sound here.', e); making = null; on = false; b.setAttribute('aria-pressed', 'false'); $('loudrow').hidden = true; } b.textContent = 'Sound'; draw();
+    };
+    const first = e => { if (!e.target.closest?.('#sound')) api.set(true); };
+    $('sound').onclick = () => api.set(!on);
+    $('loud').oninput = () => { loud = $('loud').value / 100; says(); level(); keep('loud', loud); };
+    try { const v = localStorage.getItem('loud'); if (v !== null && +v >= 0 && +v <= 1.5) loud = +v; if (localStorage.getItem('sound') === '1') { window.addEventListener('pointerup', first, true); window.addEventListener('keydown', first, true); } } catch { /* begin silent */ }
+    $('loud').value = Math.round(loud * 100); says();
+    return api;
+  })();
+
+  let heardAt = 0;
   function render(now) {
     frame = 0;
     if (held) return;
@@ -4386,7 +4591,7 @@ async function start(saved) {
     const moving = flying || controls.update() || gimbal.busy;
     if (!flying) camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z) - 0.8);
     headset.through(() => {
-      laser.aim(); if (orbit) laser.dot.visible = false; bumps.frame();
+      sound.frame(running ? Math.min(now - (heardAt || now), 200) / 1000 : 0); heardAt = now; laser.aim(); if (orbit) laser.dot.visible = false; bumps.frame();
       drawLayers();
     });
     tracer.end();
@@ -4923,7 +5128,7 @@ async function start(saved) {
   function hint() { if (walking) return 'On foot · Left: walk · Right: look · Run, Jump between'; return tilt === 'on' ? 'Tilt phone: fly, turn · Wheel: camera · Right: height' : 'Left: move · Wheel: tilt · Right: height, turn'; }
   setInterval(() => { if (!document.hidden) { if (!pad.id || !frame) readPad(performance.now()); if ($('log').open) $('pads').textContent = 'Controller: ' + pad.state; if ($('controls').open) $('padline').textContent = 'Controller: ' + pad.state, plantLine(), viewLine(); } }, 200); // looks for one, and listens while nothing is being drawn
   function setPaused(on) {
-    paused = on; last = null;
+    paused = on; last = null; sound.rest();
     $('pause').setAttribute('aria-pressed', String(on));
     $('pause').textContent = on ? 'Play' : 'Pause';
     draw();

@@ -29,7 +29,7 @@
   function hint() { if (walking) return 'On foot · Left: walk · Right: look · Run, Jump between'; return tilt === 'on' ? 'Tilt phone: fly, turn · Wheel: camera · Right: height' : 'Left: move · Wheel: tilt · Right: height, turn'; }
   setInterval(() => { if (!document.hidden) { if (!pad.id || !frame) readPad(performance.now()); if ($('log').open) $('pads').textContent = 'Controller: ' + pad.state; if ($('controls').open) $('padline').textContent = 'Controller: ' + pad.state, plantLine(), viewLine(); } }, 200); // looks for one, and listens while nothing is being drawn
   function setPaused(on) {
-    paused = on; last = null;
+    paused = on; last = null; sound.rest();
     $('pause').setAttribute('aria-pressed', String(on));
     $('pause').textContent = on ? 'Play' : 'Pause';
     draw();

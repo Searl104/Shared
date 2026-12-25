@@ -5,6 +5,7 @@
     const S = 512, read = new Uint8Array(S * S * 4), small = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false });
     paintIsland(small, 1); renderer.readRenderTargetPixels(small, 0, 0, S, S, read); small.dispose();
     const turf = (x, z) => read[(Math.min(Math.max(Math.floor((z / HALF + 1) / 2 * S), 0), S - 1) * S + Math.min(Math.max(Math.floor((x / HALF + 1) / 2 * S), 0), S - 1)) * 4 + 3] / 255;
+    island.turf = turf; // the rain asks it too, to know what it falls on
     for (const p of sowIsland(island, turf)) {
       const key = Math.floor(p.x / 40) + ',' + Math.floor(p.z / 40);
       if (!beds.has(key)) beds.set(key, { plants: [], box: new THREE.Box3() });

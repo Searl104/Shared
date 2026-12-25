@@ -1,3 +1,4 @@
+  let heardAt = 0;
   function render(now) {
     frame = 0;
     if (held) return;
@@ -32,7 +33,7 @@
     const moving = flying || controls.update() || gimbal.busy;
     if (!flying) camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z) - 0.8);
     headset.through(() => {
-      laser.aim(); if (orbit) laser.dot.visible = false; bumps.frame();
+      sound.frame(running ? Math.min(now - (heardAt || now), 200) / 1000 : 0); heardAt = now; laser.aim(); if (orbit) laser.dot.visible = false; bumps.frame();
       drawLayers();
     });
     tracer.end();

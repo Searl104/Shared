@@ -10,12 +10,21 @@ const TUNES = {
   chime: [11, (d, rate, hum, T) => { for (let n = 0; n < 13; n++) { const f = [784, 880, 1047, 1175, 1397][n * 3 % 5], t = Math.random() * T, a = 0.3 + Math.random() * 0.5; for (const [m, b] of [[1, 1], [2.76, 0.5], [5.4, 0.2]]) hum(t, 2.6 / m ** 0.5, () => f * m, s => a * b * Math.exp(-s * 6)); } }],
   frog: [5, (d, rate, hum) => { for (const t of [0.2, 0.75, 2.9]) for (let k = 0; k < 9; k++) hum(t + k * 0.034, 0.03, s => 520 - 60 * s, s => Math.sin(s * Math.PI) * (0.4 + k * 0.07)); }],
   bird: [7, (d, rate, hum) => { for (const [t, m] of [[0.3, 4], [2.1, 6], [4.6, 3]]) for (let k = 0; k < m; k++) hum(t + k * 0.17, 0.11, s => 2700 + 1300 * Math.sin(s * 3 + k), s => Math.sin(s * Math.PI) * 0.7); }] };
+/* Who gets a voice, as [{ v, loud }]: each source seen straight, then its loudest two reflections, and the loudest of the rest in what is left. The rain would otherwise drown out every faint reflection by taking all the seats.
+   Whatever goes without lends its loudness to the loudest of its own kind that has one, so nothing goes missing. */
+export function choose(volumes, seats = SEATS) {
+  const list = [...volumes].sort((a, b) => b.loud - a.loud), own = new Map(), first = [], rest = [];
+  for (const v of list) { if (v.from && !v.via) first.push(v); else if (v.from) { const n = own.get(v.from) ?? 0; own.set(v.from, n + 1); (n < 2 ? first : rest).push(v); } else rest.push(v); }
+  const all = [...first, ...rest], best = all.slice(0, seats).map(v => ({ v, loud: v.loud }));
+  for (const v of all.slice(seats)) { const kin = best.filter(b => b.v.of === v.of && b.v.from === v.from), to = kin.find(b => b.v.via === v.via) ?? kin[0]; if (to) to.loud += v.loud; }
+  return best;
+}
 export function makeVoices() {
   let ctx = null, out = null, seats = []; const loops = {};
   function even(b, level) { const d = b.getChannelData(0); let sum = 0; for (const v of d) sum += v * v; level /= Math.sqrt(sum / d.length); for (let k = 0; k < d.length; k++) d[k] *= level; return b; }
   function tune(kind) {
     const rate = ctx.sampleRate, [T, fill] = TUNES[kind], b = ctx.createBuffer(1, rate * T, rate), d = b.getChannelData(0);
-    fill(d, rate, (t, long, pitch, loud) => { const n = Math.floor(long * rate), from = Math.floor(t * rate); for (let k = 0, turn = 0; k < n; k++) { turn += pitch(k / n) / rate; d[(from + k) % d.length] += Math.sin(turn * 2 * Math.PI) * loud(k / n) * Math.min(k / 60, 1); } }, T); return even(b, 0.07);
+    fill(d, rate, (t, long, pitch, loud) => { const n = Math.floor(long * rate), from = Math.floor(t * rate); for (let k = 0, turn = 0; k < n; k++) { turn += pitch(k / n) / rate; d[(from + k) % d.length] += Math.sin(turn * 2 * Math.PI) * loud(k / n) * Math.min(k / 60, 1); } }, T); return even(b, 0.12);
   }
   function loop(kind) { // a few seconds of drops, or of wash that swells and sinks
     const rate = ctx.sampleRate, T = kind === 'surf' ? 8 : 3, b = ctx.createBuffer(1, rate * T, rate), d = b.getChannelData(0), many = LOOK[kind][3];
@@ -34,14 +43,14 @@ export function makeVoices() {
       if (!api.on) return;
       const L = ctx.listener, now = ctx.currentTime, f = [-Math.sin(yaw), 0, -Math.cos(yaw)];
       if (L.positionX) { [L.positionX, L.positionY, L.positionZ].forEach((p, k) => set(p, head[k])); [L.forwardX, L.forwardY, L.forwardZ].forEach((p, k) => set(p, f[k])); } else { L.setPosition(...head); L.setOrientation(...f, 0, 1, 0); }
-      const claim = v => v.loud * (v.from && !v.via ? 4 : 1), best = [...volumes].sort((a, b) => claim(b) - claim(a)).slice(0, SEATS);
-      for (const s of seats) if (s.id && !best.some(v => v.id === s.id)) { set(s.gain.gain, 0); s.id = 0; s.quiet = now + 0.35; }
-      for (const v of best) {
+      const best = choose(volumes);
+      for (const s of seats) if (s.id && !best.some(b => b.v.id === s.id)) { set(s.gain.gain, 0); s.id = 0; s.quiet = now + 0.35; }
+      for (const { v, loud } of best) {
         let s = seats.find(s => s.id === v.id);
         if (!s) { s = seats.find(s => !s.id && s.quiet < now); if (!s) continue; s.id = v.id; s.source?.stop(); const [type, pitch, q] = LOOK[v.of] ?? ['lowpass', 18000, 0.3]; s.filter.type = type; s.filter.frequency.value = pitch; s.filter.Q.value = q; s.dull.frequency.value = v.via ? BOUNCE[v.via].above : 20000; s.source = ctx.createBufferSource(); s.source.buffer = loops[v.of]; s.source.loop = true; s.source.connect(s.filter); s.source.start(0, (v.from ? now : v.id * 0.77) % loops[v.of].duration); s.fresh = true; } // a source and its reflections keep time with one another
         const d = v.at.map((x, k) => x - head[k]), far = Math.hypot(...d), round = Math.min(Math.hypot(...v.wide) / Math.max(far, 0.1), 1) * 0.7; // one that is all about us comes from no one side
         [s.pan.positionX, s.pan.positionY, s.pan.positionZ].forEach((p, k) => s.fresh ? p.value = v.at[k] : set(p, v.at[k])); s.fresh = false;
-        set(s.gain.gain, Math.min(Math.sqrt(v.loud) * 2.4, 2)); set(s.wide.gain, round * 0.7); set(s.aimed.gain, 1 - round);
+        set(s.gain.gain, Math.min(Math.sqrt(loud) * 2.4, 2)); set(s.wide.gain, round * 0.7); set(s.aimed.gain, 1 - round);
       }
     } };
   return api;

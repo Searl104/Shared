@@ -51,7 +51,7 @@ import { makeVoices } from './voices.js';
 {
 const $ = id => document.getElementById(id), canvas = $('room'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, EARS = 1.6, clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 const ear = makeEar(room), pano = makePanorama([$('left'), $('right')]), voices = makeVoices(), me = { x: PLACES[0][1], z: PLACES[0][2], y: 0, goal: null, stuck: 0 }, head = [me.x, EARS, me.z];
-const show = { bounces: true, back: true, ears: true, rays: true, volumes: true, puffs: true, rain: !calm }; let looked = 0, inside = false, many = 1400, owed = 0, time = 0, spent = 0;
+const show = { bounces: true, back: true, ears: true, rays: true, volumes: true, puffs: true, rain: true }; let looked = 0, inside = false, many = 1400, owed = 0, time = 0, spent = 0;
 
 /* ---- the room, drawn from the very shapes the rays meet ---- */
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 90); scene.background = new THREE.Color(0x24464c); scene.fog = new THREE.Fog(0x24464c, 24, 60);
@@ -149,9 +149,9 @@ addEventListener('keydown', e => { if (e.target.matches('input') || e.ctrlKey ||
 
 /* ---- the panel ---- */
 $('places').append(...PLACES.map(([name, x, z]) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { Object.assign(me, { x, z, goal: null }); ear.forget(); pano.forget(); }; return b; }));
-$('shows').append(...Object.keys(show).map(k => { const b = document.createElement('button'); b.textContent = { bounces: 'Reflections', back: 'Source rays', ears: 'Ear pictures', rays: 'Rays', volumes: 'Volumes', puffs: 'Puffs', rain: 'Rain' }[k]; b.setAttribute('aria-pressed', show[k]); b.onclick = () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); ear.bounces = show.bounces; ear.back = show.back; $('deepness').hidden = !show.back; $('ears').hidden = !show.ears; }; return b; }));
+$('shows').append(...Object.keys(show).map(k => { const b = document.createElement('button'); b.textContent = { bounces: 'Reflections', back: 'Source rays', ears: 'Ear pictures', rays: 'Rays', volumes: 'Volumes', puffs: 'Puffs', rain: 'Rain' }[k]; b.setAttribute('aria-pressed', show[k]); b.onclick = () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); ear.bounces = show.bounces; ear.back = show.back; room.dry = !show.rain; $('deepness').hidden = !show.back; $('ears').hidden = !show.ears; }; return b; }));
 $('sources').append(...room.sources.map(s => { const b = document.createElement('button'); b.textContent = KINDS[s.of].name; b.setAttribute('aria-pressed', s.on); b.onclick = () => { s.on = !s.on; b.setAttribute('aria-pressed', s.on); }; return b; }));
-const rows = Array.from({ length: 8 }, () => { const li = document.createElement('li'); li.append(...['i', 'b', 'span', 'u'].map(t => document.createElement(t))); $('heard').append(li); return li; });
+const rows = Array.from({ length: 10 }, () => { const li = document.createElement('li'); li.append(...['i', 'b', 'span', 'u'].map(t => document.createElement(t))); $('heard').append(li); return li; });
 $('many').oninput = () => { many = +$('many').value; $('manysays').textContent = many.toLocaleString(); }; $('many').oninput();
 $('deep').oninput = () => { ear.deep = +$('deep').value; $('deepsays').textContent = ear.deep; };
 $('eyes').onclick = () => { inside = !inside; if (inside) { look.yaw = orbit.yaw; look.tilt = 0; } else orbit.yaw = look.yaw; $('eyes').setAttribute('aria-pressed', inside); $('how').hidden = false; };
@@ -181,7 +181,7 @@ function listen(dt) {
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; clock.value += dt;
   const w = canvas.clientWidth, h = canvas.clientHeight, sharp = Math.min(devicePixelRatio, 2); if (w && h && (canvas.width !== Math.floor(w * sharp) || canvas.height !== Math.floor(h * sharp))) { renderer.setPixelRatio(sharp); renderer.setSize(w, h, false); camera.aspect = w / h; }
-  step(dt); aim(dt); live(); listen(dt); voices.play(ear.volumes, head, yaw()); if (show.ears) pano.draw(yaw(), dt); rain.visible = show.rain; if (show.rain) fall(dt); drawVolumes();
+  step(dt); aim(dt); live(); listen(dt); voices.play(ear.volumes, head, yaw()); if (show.ears) pano.draw(yaw(), dt); rain.visible = show.rain && !calm; if (rain.visible) fall(dt); drawVolumes();
   puffs.material.uniforms.uTall.value = canvas.height / Math.tan(camera.fov * Math.PI / 360); beams.visible = show.rays; puffs.visible = show.puffs; renderer.render(scene, camera);
 }
 requestAnimationFrame(t => { last = t; frame(t); });

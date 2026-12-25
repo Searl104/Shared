@@ -1,6 +1,6 @@
 /* Project Aural, stage one: how the world is heard. No drawing and no sound in here, only the listening, so it can move to the island as it is.
 
-   A world is { land(x, z) height, matter(x, z) what the ground is made of, sea: height of the water, things: [...] }, in metres.
+   A world is { land(x, z) height, matter(x, z) what the ground is made of, sea: height of the water, things: [...], dry: true if it isn't raining }, in metres.
    A thing is { box: [x0, y0, z0, x1, y1, z1], of } or { post: [x, z, radius, low, top], of }, and may be a `roof`. The island's walking shapes are posts already.
 
    Each frame a few rays leave the head, spread evenly. What a ray meets tells us whether something sounds there: rain on anything open to the sky, surf in the shallows, rain drumming on a roof above us.
@@ -52,9 +52,9 @@ export function makeEar(world) {
   }
   const UP = [0, 1, 0];
   function sounds(hit) { // the kind of sound that starts where a ray landed, if any
-    if (hit.normal[1] < -0.5) return hit.thing?.roof ? 'roof' : null;
+    if (hit.normal[1] < -0.5) return hit.thing?.roof && !world.dry ? 'roof' : null;
     if (hit.of === 'water' && hit.deep < SHALLOW) return 'surf';
-    if (hit.normal[1] < 0.5) return null; // rain runs past a wall
+    if (hit.normal[1] < 0.5 || world.dry) return null; // rain runs past a wall
     return cast([hit.at[0], hit.at[1] + 0.02, hit.at[2]], UP, 40, hit.thing) ? null : hit.of; // something overhead keeps it dry
   }
   function thrown(hit, d) { // the way a ray leaves what it met

@@ -30,3 +30,7 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 ## Stones with a test grid
 
 `stones-uv/` holds an unwrapped copy of every model in `stones/` with a labelled test grid on it, made by `stones-uv/uv_grid.py`. `stones-grid.png` shows them and `stones-uv.png` their UV layouts. The page is not packed from these.
+
+## The collection
+
+`collection/render.js` renders every stone together under one world-space basalt shader made from hypbr maps: `collection.png` and `close.png`.

@@ -142,7 +142,7 @@
         const [x, z] = line[n], [ax, az] = line[n - 1], [bx, bz] = line[n + 1], long = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / long, uz = (bz - az) / long, step = Math.hypot(x - ax, z - az);
         along += step; since += step;
         const steep = Math.abs(island.height(x + ux * 4, z + uz * 4) - island.height(x - ux * 4, z - uz * 4)) / 8, y = island.height(x, z);
-        if (y > 5 && pebbled(x, z) < -1.5 && (line === TRAIL || trailOff(x, z) > 0.8) && since > (steep > 0.2 ? 3.7 : 5.2) && (line === SPUR || steep > 0.2 || Math.sin(along * 0.075) > 0.25)) {
+        if (y > 5 && (line === TRAIL || trailOff(x, z) > 0.8) && since > (steep > 0.2 ? 3.7 : 5.2) && (line === SPUR || steep > 0.2 || Math.sin(along * 0.075) > 0.25)) {
           const side = (luck(n, 1) - 0.5) * 2.2, tx = x - uz * side, tz = z + ux * side;
           const size = 8.5 + 3.5 * luck(n, 2); let top = island.height(tx, tz);
           for (let k = 0; k < 6; k++) top = Math.max(top, island.height(tx + Math.cos(k * Math.PI / 3) * size * 0.19, tz + Math.sin(k * Math.PI / 3) * size * 0.19));
@@ -150,13 +150,8 @@
         }
         for (const hand of [-1, 1]) if (luck(n, 6 + hand) < 0.42) {
           const out = hand * (TRACK.half - (line === SPUR ? 0.9 : 0) + (luck(n, 9 + hand) - 0.35) * 1.9), cx = x - uz * out, cz = z + ux * out, big = luck(n, 13 + hand);
-          if (pebbled(cx, cz) < 0 && trailOff(cx, cz) > TRACK.half - 1.2 && island.surface(cx, cz) < island.height(cx, cz) + 0.3 && island.height(cx, cz) > 1) cobbles.push({ x: cx, z: cz, size: 0.55 + 1.5 * big ** 3, turn: luck(n, 17 + hand) * 6.28 });
+          if (trailOff(cx, cz) > TRACK.half - 1.2 && island.surface(cx, cz) < island.height(cx, cz) + 0.3 && island.height(cx, cz) > 1) cobbles.push({ x: cx, z: cz, size: 0.55 + 1.5 * big ** 3, turn: luck(n, 17 + hand) * 6.28 });
         }
-      }
-      const loose = [];
-      for (let n = 0; n < 900 && loose.length < 230; n++) { // thick at the rim, where feet have pushed them, and strewn over the middle
-        const x = -79 + 32 * luck(n, 31), z = 230 + 32 * luck(n, 32), deep = pebbled(x, z); if (deep < -1.3 || trailOff(x, z) < 1.5 || luck(n, 33) > (deep < 1.2 ? 0.9 : 0.35)) continue;
-        loose.push({ x, z, size: 0.42 + 0.85 * luck(n, 34) ** 3, turn: luck(n, 35) * 6.28 });
       }
       // In stretches of forty, so those out of view are left out.
       const lay = (name, all, put) => { const g = geometry[name]; g.computeBoundingBox(); for (let from = 0; from < all.length; from += 40) for (const [to, look] of [[scene, lookOf(name)], [casters, caster]]) {
@@ -167,7 +162,6 @@
       } };
       lay('cap2', treads, (s, box) => { pose.position.set(s.x, s.y - box.max.y * s.size, s.z);
         pose.rotation.set(0, s.turn, 0); pose.scale.setScalar(s.size); });
-      lay('pebble', loose, s => { pose.position.set(s.x, island.height(s.x, s.z) + 0.05 * s.size, s.z); pose.rotation.set(0, s.turn, 0); pose.scale.set(s.size, s.size * 0.8, s.size); });
       lay('boulder', cobbles, s => { pose.position.set(s.x, island.height(s.x, s.z) - 0.04 * s.size, s.z); pose.rotation.set(0, s.turn, 0); pose.scale.set(s.size, s.size * 0.75, s.size * 0.85); });
     }
     const recipes = new Map(), api = { bare, steps, bares: { value: 0 }, dry, roofs: 0, stones: [], plots: [], version: 0, recipes, after: null };
@@ -222,7 +216,7 @@
       for (let k = 0; k < 16; k++) { const f = roofs[k] ?? [0, 0, 0, 0, 0, -1e4]; dry[k * 2].set(f[0], f[1], f[2], f[3]); dry[k * 2 + 1].set(Math.cos(f[4]), Math.sin(f[4]), f[5], 0); }
       api.roofs = roofs.length; api.plots = api.stones.map(s => ({ ball: s.ball, stones: [s] }));
       // Nothing grows through a stone.
-      for (const { plants } of beds.values()) for (const p of plants) p.gone = heapAt(p.x, p.z) > 0.12 || wellAt(p.x, p.z) > 0.25 || trailOff(p.x, p.z) < TRACK.half + (p.kind === 0 ? 2.6 : 1.5) || pebbled(p.x, p.z) > -1.1 || bare.some((c, k) => k < bares && Math.hypot(p.x - c.x, p.z - c.y) < c.z + 0.8) || api.stones.some(({ box, air }) => !air && p.x > box.min.x - 0.6 && p.x < box.max.x + 0.6 && p.z > box.min.z - 0.6 && p.z < box.max.z + 0.6);
+      for (const { plants } of beds.values()) for (const p of plants) p.gone = heapAt(p.x, p.z) > 0.12 || wellAt(p.x, p.z) > 0.25 || trailOff(p.x, p.z) < TRACK.half + (p.kind === 0 ? 2.6 : 1.5) || bare.some((c, k) => k < bares && Math.hypot(p.x - c.x, p.z - c.y) < c.z + 0.8) || api.stones.some(({ box, air }) => !air && p.x > box.min.x - 0.6 && p.x < box.max.x + 0.6 && p.z > box.min.z - 0.6 && p.z < box.max.z + 0.6);
       api.bares.value = bares; api.version++; hangDrips(); api.after?.();
     }
     /* The book opens as someone comes near, and shuts when they go. First the clasps let go and the straps swing free, then the cover goes over. The

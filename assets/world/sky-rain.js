@@ -5,7 +5,7 @@
   add(scene, new THREE.Mesh(new THREE.CircleGeometry(REACH, 64).rotateX(-Math.PI / 2).translate(0, 0.1, 0), material(waterVertex, waterFragment, { transparent: true, depthWrite: false })), 3);
 
   // Rain: a box of fine streaks that travels with the eye, though each drop falls straight through the world.
-  { const { W, H, far } = trailMap(), map = new THREE.DataTexture(far, W, H, THREE.RGFormat); map.magFilter = map.minFilter = THREE.LinearFilter; map.unpackAlignment = 1; map.needsUpdate = true; uniforms.uTrail = { value: map }; uniforms.uPebble = { value: buildPebbles(THREE) }; }
+  { const { W, H, far } = trailMap(), map = new THREE.DataTexture(far, W, H, THREE.RedFormat); map.magFilter = map.minFilter = THREE.LinearFilter; map.unpackAlignment = 1; map.needsUpdate = true; uniforms.uTrail = { value: map }; }
   uniforms.uDry = { value: builds.dry }; uniforms.uBare = { value: builds.bare }; uniforms.uBares = builds.bares;
   const DROPS = 7200, BOX = [130, 90, 130], drops = new Float32Array(DROPS * 6 * 3), ends = new Float32Array(DROPS * 6 * 2);
   for (let n = 0; n < DROPS; n++) {

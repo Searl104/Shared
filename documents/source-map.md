@@ -16,8 +16,7 @@ In build order (`dev-tools/manifest.txt`).
 | `assets/world/recipes.js` | Placed objects and column kinds |
 | `engine/builds/layout.js` | Turns a recipe into stones |
 | `assets/data/seats.js` | Sculpted seats |
-| `assets/world/land.js` | Calendar times, wells, heaps, trail and pebbled ground |
-| `assets/materials/pebbles.js` | Washed pebble tile |
+| `assets/world/land.js` | Calendar times, wells, heaps, trail and trodden yard |
 | `assets/materials/ground-stone.js` | Ground and stone shaders |
 | `engine/foliage/plant-maker.js` | Grows and shades a plant from its packed model |
 | `assets/plants/plants.js` | What the six plant models can't say: fading, sway, far-off stand-ins. The models are in `assets/sources/plants/` |

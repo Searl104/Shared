@@ -17,7 +17,6 @@ assets/data/seats.js
 assets/data/shelter.js
 assets/data/casing.js
 assets/world/land.js
-assets/materials/pebbles.js
 assets/materials/ground-stone.js
 engine/foliage/plant-maker.js
 assets/plants/plants.js

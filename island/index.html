@@ -1113,52 +1113,35 @@ const smoothed = p => {
   return line;
 };
 const TRAIL = smoothed([[-7.2, 5], [-5.6, 10.5], [-3.6, 17], [-3.9, 24], [-6.6, 31.1], [-7.6, 38], [-7.8, 45], [-10, 52], [-15, 58], [-22, 64.5], [-30, 70], [-45, 82], [-57, 95], [-66, 108], [-73, 120], [-79.5, 132.5], [-88, 144.5], [-98.5, 155.5], [-107, 167.6], [-112, 180.5], [-114.4, 193.5], [-113.6, 206.5], [-108.4, 218.5], [-99.2, 228.6], [-88.6, 237.2], [-82.6, 245], [-79.6, 254], [-76.21, 265.95]]);
-const SPUR = smoothed([[-84.4, 242.2], [-81, 245], [-77.4, 246.6], [-73, 246.6]]); // the side path to the pebbles, a little narrower
-const PEBBLES = smoothed([[-52.0, 245.6], [-50.6, 248.4], [-51.0, 251.5], [-53.2, 253.6], [-56.3, 254.3], [-57.6, 256.7], [-59.8, 258.0], [-62.4, 257.7], [-66.3, 259.4], [-70.6, 258.6], [-73.3, 255.2], [-73.6, 250.8], [-75.5, 249.4], [-76.7, 247.4], [-76.5, 245.2], [-75.4, 243.1], [-75.6, 239.6], [-74.1, 236.5], [-71.1, 234.8], [-67.6, 234.7], [-65.9, 233.2], [-63.7, 232.9], [-61.6, 233.9], [-58.6, 233.1], [-55.7, 233.8], [-54.1, 236.4], [-54.0, 239.5], [-51.8, 241.0], [-51.1, 243.2], [-52.0, 245.6]]); // the rim of the pebbled ground
+const SPUR = smoothed([[-84.4, 242.2], [-81, 245], [-77.4, 246.6], [-73, 246.6]]); // the side path to the sitting stones, a little narrower
+const YARD = smoothed([[-52.0, 245.6], [-50.6, 248.4], [-51.0, 251.5], [-53.2, 253.6], [-56.3, 254.3], [-57.6, 256.7], [-59.8, 258.0], [-62.4, 257.7], [-66.3, 259.4], [-70.6, 258.6], [-73.3, 255.2], [-73.6, 250.8], [-75.5, 249.4], [-76.7, 247.4], [-76.5, 245.2], [-75.4, 243.1], [-75.6, 239.6], [-74.1, 236.5], [-71.1, 234.8], [-67.6, 234.7], [-65.9, 233.2], [-63.7, 232.9], [-61.6, 233.9], [-58.6, 233.1], [-55.7, 233.8], [-54.1, 236.4], [-54.0, 239.5], [-51.8, 241.0], [-51.1, 243.2], [-52.0, 245.6]]); // the rim of the trodden ground where the baskets and the sitting stones are
 const TRACK = { x: -136, z: -6, wide: 144, long: 300, reach: 10, half: 3.5 }; // the ground its map covers, how far from the line it measures, half the path's width
 let trailField = null;
-function trailMap() { // red: distance from the nearest path's middle; green: how far inside the pebbles, 0.5 at their rim. Half a unit to a cell
+function trailMap() { // how far from the nearest path's middle. The trodden yard counts as path all over. Half a unit to a cell
   if (trailField) return trailField;
-  const W = TRACK.wide * 2, H = TRACK.long * 2, far = new Uint8Array(W * H * 2).fill(255), R = TRACK.reach;
-  for (let k = 1; k < far.length; k += 2) far[k] = 0;
+  const W = TRACK.wide * 2, H = TRACK.long * 2, far = new Uint8Array(W * H).fill(255), R = TRACK.reach;
   const each = (line, put) => {
     for (let n = 0; n < line.length - 1; n++) {
       const [ax, az] = line[n], [bx, bz] = line[n + 1], ux = bx - ax, uz = bz - az, ll = ux * ux + uz * uz || 1;
       const i0 = Math.max(Math.floor((Math.min(ax, bx) - R - TRACK.x) * 2), 0), i1 = Math.min(Math.ceil((Math.max(ax, bx) + R - TRACK.x) * 2), W - 1), j0 = Math.max(Math.floor((Math.min(az, bz) - R - TRACK.z) * 2), 0), j1 = Math.min(Math.ceil((Math.max(az, bz) + R - TRACK.z) * 2), H - 1);
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const x = TRACK.x + (i + 0.5) / 2, z = TRACK.z + (j + 0.5) / 2, t = Math.min(Math.max(((x - ax) * ux + (z - az) * uz) / ll, 0), 1); put((j * W + i) * 2, Math.hypot(x - ax - ux * t, z - az - uz * t), x, z);
+        const x = TRACK.x + (i + 0.5) / 2, z = TRACK.z + (j + 0.5) / 2, t = Math.min(Math.max(((x - ax) * ux + (z - az) * uz) / ll, 0), 1); put(j * W + i, Math.hypot(x - ax - ux * t, z - az - uz * t), x, z);
       }
     }
   };
   each(TRAIL, (k, d) => { far[k] = Math.min(far[k], d / R * 255); });
   each(SPUR, (k, d) => { far[k] = Math.min(far[k], (d + 0.9) / R * 255); });
-  const rim = new Map(); each(PEBBLES, (k, d, x, z) => { if (d < (rim.get(k)?.[0] ?? 99)) rim.set(k, [d, x, z]); });
-  for (const [k, [d, x, z]] of rim) { let inside = false; for (let n = 0; n < PEBBLES.length - 1; n++) { const [ax, az] = PEBBLES[n], [bx, bz] = PEBBLES[n + 1]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside; } far[k + 1] = Math.min(Math.max(0.5 + (inside ? d : -d) / (2 * R), 0), 1) * 255; }
-  for (let j = 0; j < H; j++) { let last = 0; for (let i = 0; i < W; i++) { const k = (j * W + i) * 2; if (rim.has(k)) last = far[k + 1]; else if (last > 230) far[k + 1] = 255; } } // the middle, farther in than we measured
+  const rim = new Map(); each(YARD, (k, d) => { if (d < (rim.get(k) ?? 99)) rim.set(k, d); });
+  const within = (x, z) => { let inside = false; for (let n = 0; n < YARD.length - 1; n++) { const [ax, az] = YARD[n], [bx, bz] = YARD[n + 1]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside; } return inside; };
+  const xs = YARD.map(q => q[0]), zs = YARD.map(q => q[1]), cell = (v, from) => Math.floor((v - from) * 2);
+  for (let j = cell(Math.min(...zs) - R, TRACK.z); j <= cell(Math.max(...zs) + R, TRACK.z); j++) for (let i = cell(Math.min(...xs) - R, TRACK.x); i <= cell(Math.max(...xs) + R, TRACK.x); i++) {
+    const k = j * W + i, d = rim.get(k) ?? R; far[k] = Math.min(far[k], (within(TRACK.x + (i + 0.5) / 2, TRACK.z + (j + 0.5) / 2) ? Math.max(TRACK.half - d, 1.4) : Math.min(TRACK.half + d, R)) / R * 255);
+  }
   return trailField = { W, H, far };
 }
 function trailOff(x, z) { // how far from the middle of the nearest path, up to TRACK.reach
   const { W, H, far } = trailMap(), i = Math.floor((x - TRACK.x) * 2), j = Math.floor((z - TRACK.z) * 2);
-  return i < 0 || j < 0 || i >= W || j >= H ? TRACK.reach : far[(j * W + i) * 2] / 255 * TRACK.reach;
-}
-function pebbled(x, z) { // how far inside the pebbled ground; less than nothing outside it
-  const { W, H, far } = trailMap(), i = Math.floor((x - TRACK.x) * 2), j = Math.floor((z - TRACK.z) * 2);
-  return i < 0 || j < 0 || i >= W || j >= H ? -TRACK.reach : (far[(j * W + i) * 2 + 1] / 255 - 0.5) * 2 * TRACK.reach;
-}
-function buildPebbles(THREE) { // a tile of washed pebbles: which way each spot faces, how high it stands, and its stone's tone
-  const N = 512, high = new Float32Array(N * N), data = new Uint8Array(N * N * 4), rand = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
-  for (let k = 0; k < N * N; k++) { data[k * 4] = data[k * 4 + 1] = 128; data[k * 4 + 2] = 40; data[k * 4 + 3] = 70; }
-  for (let n = 0; n < 3600; n++) {
-    const cx = rand(n, 1) * N, cy = rand(n, 2) * N, big = 5 + 15 * rand(n, 3) ** 2.4, thin = 0.62 + 0.36 * rand(n, 4), a = rand(n, 5) * 6.28, ca = Math.cos(a), sa = Math.sin(a), tone = 255 * rand(n, 6), sit = rand(n, 7) * 4, r = Math.ceil(big);
-    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
-      const u = (i * ca + j * sa) / big, v = (j * ca - i * sa) / (big * thin), d = Math.abs(u) ** 2.4 + Math.abs(v) ** 2.4; if (d >= 1) continue;
-      const k = (((Math.round(cy) + j + N) % N) * N + (Math.round(cx) + i + N) % N), h = sit + Math.sqrt(1 - d) * big * 0.55; if (h <= high[k]) continue;
-      high[k] = h; const edge = d * 0.95, l = Math.hypot(i, j) || 1;
-      data[k * 4] = 128 + 120 * edge * i / l; data[k * 4 + 1] = 128 + 120 * edge * j / l; data[k * 4 + 2] = 255 * Math.min(0.22 + h / 11, 1) * (1 - 0.45 * d ** 5); data[k * 4 + 3] = tone;
-    }
-  }
-  const map = new THREE.DataTexture(data, N, N, THREE.RGBAFormat); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 4; map.needsUpdate = true;
-  return map;
+  return i < 0 || j < 0 || i >= W || j >= H ? TRACK.reach : far[j * W + i] / 255 * TRACK.reach;
 }
 const groundVertex = '\n#ifdef HEAPED\nattribute float aHeap; varying float vHeap; varying vec3 vUp;\n#endif\nvarying vec3 vWorld; void main() {\n#ifdef HEAPED\nvHeap = aHeap; vUp = normal;\n#endif\nvWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }';
 const groundFragment = /* glsl */`
@@ -1183,8 +1166,6 @@ const groundFragment = /* glsl */`
   uniform vec4 uBare[12]; // clearings: middle, half width
   uniform int uBares;
   uniform sampler2D uTrail;
-  uniform sampler2D uPebble;
-  float pebbledAt(vec2 q) { return (textureLod(uTrail, (q - vec2(${TRACK.x}.0, ${TRACK.z}.0)) / vec2(${TRACK.wide}.0, ${TRACK.long}.0), 0.0).g - 0.5) * ${TRACK.reach * 2}.0; }
   float trailAt(vec2 q) { return textureLod(uTrail, (q - vec2(${TRACK.x}.0, ${TRACK.z}.0)) / vec2(${TRACK.wide}.0, ${TRACK.long}.0), 0.0).r * ${TRACK.reach}.0; }
   vec3 bendAt(vec2 q) { return vec3(textureLod(uBend, q / ${SPAN}.0 + 0.5, 0.0).rg, textureLod(uLand, q / ${SPAN}.0 + 0.5, 0.0).g); }
   void main() {
@@ -1230,7 +1211,7 @@ const groundFragment = /* glsl */`
       if (off < 6.5) {
         float sway = texture2D(uDetail, vWorld.xz / 41.0).b - 0.5, tuft = texture2D(uDetail, vWorld.zx / 7.0).r - 0.5, nick = texture2D(uDetail, vWorld.xz / 2.9).r - 0.5;
         float rim = off - ${TRACK.half} + sway * 3.0 + tuft * 1.9 + nick * 0.9;
-        trail = (1.0 - smoothstep(-0.55, 0.45, rim)) * mix(0.30, 1.0, smoothstep(0.44, 0.60, paint.a)); // on the beach it is only a track in the sand
+        trail = (1.0 - smoothstep(-0.55, 0.45, rim)) * mix(0.30, 1.0, max(smoothstep(0.44, 0.60, paint.a), 1.0 - smoothstep(13.0, 16.0, distance(vWorld.xz, vec2(-62.5, 246.0))))); // on the beach it is only a track in the sand, but the yard is earth all over
         trod = trail * (1.0 - smoothstep(0.3, 2.7, off + sway * 2.0));
         puddle = smoothstep(0.545, 0.60, texture2D(uDetail, vWorld.xz / 23.0 + 0.17).b + nick * 0.05) * trod;
         // Worn a little below the turf: the bank facing the sun is lit, the one that turns away is dim.
@@ -1238,14 +1219,6 @@ const groundFragment = /* glsl */`
         float bank = smoothstep(-1.5, -0.3, rim) * (1.0 - smoothstep(0.0, 1.0, rim));
         paint.rgb *= 1.0 - bank * clamp(dot(fall, normalize(SUN.xz)) * 0.75 + 0.14, -0.35, 0.55);
         bare = max(bare, trail);
-      }
-      // The pebbled ground: washed stones packed together, spilling a little into the grass.
-      float shingle = 0.0; vec4 stones_ = vec4(0.5, 0.5, 0.0, 0.5);
-      if (vWorld.x > -80.0 && vWorld.x < -46.0 && vWorld.z > 228.0 && vWorld.z < 264.0) {
-        stones_ = texture2D(uPebble, vWorld.xz / 15.0);
-        float inside = pebbledAt(vWorld.xz) + (texture2D(uDetail, vWorld.xz / 13.0).b - 0.5) * 2.6 + (stones_.b - 0.5) * 1.5;
-        shingle = smoothstep(-0.25, 0.25, inside);
-        bare = max(bare, shingle); trail *= 1.0 - shingle; trod *= 1.0 - shingle; puddle *= 1.0 - shingle;
       }
       if (bare > 0.0) {
         vec3 lit = paint.rgb / vec3(0.22, 0.36, 0.11);
@@ -1257,12 +1230,6 @@ const groundFragment = /* glsl */`
           vec3 packed_ = mix(earth * mix(1.10, 0.66, trod), vec3(0.30, 0.29, 0.31), pebble * 0.55) * (0.72 + 0.56 * grit);
           packed_ *= 1.0 - 0.30 * smoothstep(0.54, 0.66, texture2D(uDetail, vWorld.xz / 5.3 + 0.4).b) * trod; // scuffs
           earth = mix(earth, mix(packed_, vec3(0.085, 0.075, 0.075), puddle * 0.8), trail);
-        }
-        if (shingle > 0.0) {
-          vec3 pale = mix(vec3(0.100, 0.105, 0.128), vec3(0.400, 0.390, 0.395), smoothstep(0.15, 1.0, stones_.a));
-          pale = mix(pale, vec3(0.330, 0.215, 0.160), smoothstep(0.78, 0.84, fract(stones_.a * 7.3)) * 0.7); // a few rusty ones
-          pale *= (0.16 + 1.10 * stones_.b) * (0.86 + 0.28 * mottle) * (1.0 + clamp(dot(stones_.rg - 0.5, normalize(SUN.xz)) * 1.7, -0.55, 0.9));
-          earth = mix(earth, pale, shingle);
         }
         paint = mix(paint, vec4(mix(develop(earth * 0.85 * light_), earth * lit, uHour.w), 0.62), bare);
       }
@@ -1301,7 +1268,7 @@ const groundFragment = /* glsl */`
         c *= max(1.0 + mix(grit * 0.75, blade * 1.25, turf) * reach, 0.25);
       }
       // Micro-bumps on sand, bare rock and trodden earth. The paint has its light in it already, so a bump only makes it brighter where it leans to the sun and darker where it leans away.
-      vec2 lean = vec2(0.0); float rough_ = max(max(sand, stone), bare * 0.6) * (1.0 - puddle) * (1.0 - shingle), off_ = length(vWorld - cameraPosition), feel = (1.0 - smoothstep(45.0, 170.0, off_)) * rough_;
+      vec2 lean = vec2(0.0); float rough_ = max(max(sand, stone), bare * 0.6) * (1.0 - puddle), off_ = length(vWorld - cameraPosition), feel = (1.0 - smoothstep(45.0, 170.0, off_)) * rough_;
       if (feel > 0.01) {
         float close = 1.0 - smoothstep(12.0, 42.0, off_); // finer grains by our feet
         if (sand > max(stone, 0.01)) { // sand is combed along the shore, like the ripples painted on it
@@ -1320,12 +1287,11 @@ const groundFragment = /* glsl */`
       c += c * vec3(0.55, 0.50, 0.20) * smoothstep(0.54, 0.78, gust) * turf;
       float shade = texture2D(uDetail, vWorld.zx / 1150.0 + vec2(1.0, 0.0) * uTime / ${LOOP}.0).b;
       c *= mix(vec3(1.0), vec3(0.84, 0.87, 0.93), smoothstep(0.54, 0.68, shade));
-      float wet = max(sandy * 0.85, stone * 0.60) + turf * 0.16 + bare * 0.10 + trod * 0.16 + puddle * 1.1 + shingle * stones_.b * 0.75;
+      float wet = max(sandy * 0.85, stone * 0.60) + turf * 0.16 + bare * 0.10 + trod * 0.16 + puddle * 1.1;
       vec3 up = normalize(cross(dFdy(vWorld), dFdx(vWorld))); // the slope itself, roughened a little
       up = normalize(up * sign(up.y + 1e-4) + vec3((wide.r - 0.5) * 0.30 + blades * 0.10, 0.0, (wide.g - 0.5) * 0.30));
       up = normalize(up + vec3(lean.x, 0.0, lean.y) * 0.6);
       up = normalize(mix(up, vec3(0.0, 1.0, 0.0), puddle * 0.9));
-      if (shingle > 0.0) up = normalize(mix(up, vec3(stones_.r - 0.5, 0.6, stones_.g - 0.5), shingle));
       c += sheen(normalize(vWorld - cameraPosition), up, 0.35 + 0.65 * smoothstep(0.10, 0.45, dot(paint.rgb, vec3(0.6, 0.5, -0.4)))) * wet;
     #endif
     gl_FragColor = vec4(haze(c, vWorld - cameraPosition), SOLID);
@@ -3150,7 +3116,7 @@ async function start(saved) {
         const [x, z] = line[n], [ax, az] = line[n - 1], [bx, bz] = line[n + 1], long = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / long, uz = (bz - az) / long, step = Math.hypot(x - ax, z - az);
         along += step; since += step;
         const steep = Math.abs(island.height(x + ux * 4, z + uz * 4) - island.height(x - ux * 4, z - uz * 4)) / 8, y = island.height(x, z);
-        if (y > 5 && pebbled(x, z) < -1.5 && (line === TRAIL || trailOff(x, z) > 0.8) && since > (steep > 0.2 ? 3.7 : 5.2) && (line === SPUR || steep > 0.2 || Math.sin(along * 0.075) > 0.25)) {
+        if (y > 5 && (line === TRAIL || trailOff(x, z) > 0.8) && since > (steep > 0.2 ? 3.7 : 5.2) && (line === SPUR || steep > 0.2 || Math.sin(along * 0.075) > 0.25)) {
           const side = (luck(n, 1) - 0.5) * 2.2, tx = x - uz * side, tz = z + ux * side;
           const size = 8.5 + 3.5 * luck(n, 2); let top = island.height(tx, tz);
           for (let k = 0; k < 6; k++) top = Math.max(top, island.height(tx + Math.cos(k * Math.PI / 3) * size * 0.19, tz + Math.sin(k * Math.PI / 3) * size * 0.19));
@@ -3158,13 +3124,8 @@ async function start(saved) {
         }
         for (const hand of [-1, 1]) if (luck(n, 6 + hand) < 0.42) {
           const out = hand * (TRACK.half - (line === SPUR ? 0.9 : 0) + (luck(n, 9 + hand) - 0.35) * 1.9), cx = x - uz * out, cz = z + ux * out, big = luck(n, 13 + hand);
-          if (pebbled(cx, cz) < 0 && trailOff(cx, cz) > TRACK.half - 1.2 && island.surface(cx, cz) < island.height(cx, cz) + 0.3 && island.height(cx, cz) > 1) cobbles.push({ x: cx, z: cz, size: 0.55 + 1.5 * big ** 3, turn: luck(n, 17 + hand) * 6.28 });
+          if (trailOff(cx, cz) > TRACK.half - 1.2 && island.surface(cx, cz) < island.height(cx, cz) + 0.3 && island.height(cx, cz) > 1) cobbles.push({ x: cx, z: cz, size: 0.55 + 1.5 * big ** 3, turn: luck(n, 17 + hand) * 6.28 });
         }
-      }
-      const loose = [];
-      for (let n = 0; n < 900 && loose.length < 230; n++) { // thick at the rim, where feet have pushed them, and strewn over the middle
-        const x = -79 + 32 * luck(n, 31), z = 230 + 32 * luck(n, 32), deep = pebbled(x, z); if (deep < -1.3 || trailOff(x, z) < 1.5 || luck(n, 33) > (deep < 1.2 ? 0.9 : 0.35)) continue;
-        loose.push({ x, z, size: 0.42 + 0.85 * luck(n, 34) ** 3, turn: luck(n, 35) * 6.28 });
       }
       // In stretches of forty, so those out of view are left out.
       const lay = (name, all, put) => { const g = geometry[name]; g.computeBoundingBox(); for (let from = 0; from < all.length; from += 40) for (const [to, look] of [[scene, lookOf(name)], [casters, caster]]) {
@@ -3175,7 +3136,6 @@ async function start(saved) {
       } };
       lay('cap2', treads, (s, box) => { pose.position.set(s.x, s.y - box.max.y * s.size, s.z);
         pose.rotation.set(0, s.turn, 0); pose.scale.setScalar(s.size); });
-      lay('pebble', loose, s => { pose.position.set(s.x, island.height(s.x, s.z) + 0.05 * s.size, s.z); pose.rotation.set(0, s.turn, 0); pose.scale.set(s.size, s.size * 0.8, s.size); });
       lay('boulder', cobbles, s => { pose.position.set(s.x, island.height(s.x, s.z) - 0.04 * s.size, s.z); pose.rotation.set(0, s.turn, 0); pose.scale.set(s.size, s.size * 0.75, s.size * 0.85); });
     }
     const recipes = new Map(), api = { bare, steps, bares: { value: 0 }, dry, roofs: 0, stones: [], plots: [], version: 0, recipes, after: null };
@@ -3230,7 +3190,7 @@ async function start(saved) {
       for (let k = 0; k < 16; k++) { const f = roofs[k] ?? [0, 0, 0, 0, 0, -1e4]; dry[k * 2].set(f[0], f[1], f[2], f[3]); dry[k * 2 + 1].set(Math.cos(f[4]), Math.sin(f[4]), f[5], 0); }
       api.roofs = roofs.length; api.plots = api.stones.map(s => ({ ball: s.ball, stones: [s] }));
       // Nothing grows through a stone.
-      for (const { plants } of beds.values()) for (const p of plants) p.gone = heapAt(p.x, p.z) > 0.12 || wellAt(p.x, p.z) > 0.25 || trailOff(p.x, p.z) < TRACK.half + (p.kind === 0 ? 2.6 : 1.5) || pebbled(p.x, p.z) > -1.1 || bare.some((c, k) => k < bares && Math.hypot(p.x - c.x, p.z - c.y) < c.z + 0.8) || api.stones.some(({ box, air }) => !air && p.x > box.min.x - 0.6 && p.x < box.max.x + 0.6 && p.z > box.min.z - 0.6 && p.z < box.max.z + 0.6);
+      for (const { plants } of beds.values()) for (const p of plants) p.gone = heapAt(p.x, p.z) > 0.12 || wellAt(p.x, p.z) > 0.25 || trailOff(p.x, p.z) < TRACK.half + (p.kind === 0 ? 2.6 : 1.5) || bare.some((c, k) => k < bares && Math.hypot(p.x - c.x, p.z - c.y) < c.z + 0.8) || api.stones.some(({ box, air }) => !air && p.x > box.min.x - 0.6 && p.x < box.max.x + 0.6 && p.z > box.min.z - 0.6 && p.z < box.max.z + 0.6);
       api.bares.value = bares; api.version++; hangDrips(); api.after?.();
     }
     /* The book opens as someone comes near, and shuts when they go. First the clasps let go and the straps swing free, then the cover goes over. The
@@ -3589,7 +3549,7 @@ async function start(saved) {
   add(scene, new THREE.Mesh(new THREE.CircleGeometry(REACH, 64).rotateX(-Math.PI / 2).translate(0, 0.1, 0), material(waterVertex, waterFragment, { transparent: true, depthWrite: false })), 3);
 
   // Rain: a box of fine streaks that travels with the eye, though each drop falls straight through the world.
-  { const { W, H, far } = trailMap(), map = new THREE.DataTexture(far, W, H, THREE.RGFormat); map.magFilter = map.minFilter = THREE.LinearFilter; map.unpackAlignment = 1; map.needsUpdate = true; uniforms.uTrail = { value: map }; uniforms.uPebble = { value: buildPebbles(THREE) }; }
+  { const { W, H, far } = trailMap(), map = new THREE.DataTexture(far, W, H, THREE.RedFormat); map.magFilter = map.minFilter = THREE.LinearFilter; map.unpackAlignment = 1; map.needsUpdate = true; uniforms.uTrail = { value: map }; }
   uniforms.uDry = { value: builds.dry }; uniforms.uBare = { value: builds.bare }; uniforms.uBares = builds.bares;
   const DROPS = 7200, BOX = [130, 90, 130], drops = new Float32Array(DROPS * 6 * 3), ends = new Float32Array(DROPS * 6 * 2);
   for (let n = 0; n < DROPS; n++) {

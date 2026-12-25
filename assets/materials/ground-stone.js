@@ -21,8 +21,6 @@ const groundFragment = /* glsl */`
   uniform vec4 uBare[12]; // clearings: middle, half width
   uniform int uBares;
   uniform sampler2D uTrail;
-  uniform sampler2D uPebble;
-  float pebbledAt(vec2 q) { return (textureLod(uTrail, (q - vec2(${TRACK.x}.0, ${TRACK.z}.0)) / vec2(${TRACK.wide}.0, ${TRACK.long}.0), 0.0).g - 0.5) * ${TRACK.reach * 2}.0; }
   float trailAt(vec2 q) { return textureLod(uTrail, (q - vec2(${TRACK.x}.0, ${TRACK.z}.0)) / vec2(${TRACK.wide}.0, ${TRACK.long}.0), 0.0).r * ${TRACK.reach}.0; }
   vec3 bendAt(vec2 q) { return vec3(textureLod(uBend, q / ${SPAN}.0 + 0.5, 0.0).rg, textureLod(uLand, q / ${SPAN}.0 + 0.5, 0.0).g); }
   void main() {
@@ -68,7 +66,7 @@ const groundFragment = /* glsl */`
       if (off < 6.5) {
         float sway = texture2D(uDetail, vWorld.xz / 41.0).b - 0.5, tuft = texture2D(uDetail, vWorld.zx / 7.0).r - 0.5, nick = texture2D(uDetail, vWorld.xz / 2.9).r - 0.5;
         float rim = off - ${TRACK.half} + sway * 3.0 + tuft * 1.9 + nick * 0.9;
-        trail = (1.0 - smoothstep(-0.55, 0.45, rim)) * mix(0.30, 1.0, smoothstep(0.44, 0.60, paint.a)); // on the beach it is only a track in the sand
+        trail = (1.0 - smoothstep(-0.55, 0.45, rim)) * mix(0.30, 1.0, max(smoothstep(0.44, 0.60, paint.a), 1.0 - smoothstep(13.0, 16.0, distance(vWorld.xz, vec2(-62.5, 246.0))))); // on the beach it is only a track in the sand, but the yard is earth all over
         trod = trail * (1.0 - smoothstep(0.3, 2.7, off + sway * 2.0));
         puddle = smoothstep(0.545, 0.60, texture2D(uDetail, vWorld.xz / 23.0 + 0.17).b + nick * 0.05) * trod;
         // Worn a little below the turf: the bank facing the sun is lit, the one that turns away is dim.
@@ -76,14 +74,6 @@ const groundFragment = /* glsl */`
         float bank = smoothstep(-1.5, -0.3, rim) * (1.0 - smoothstep(0.0, 1.0, rim));
         paint.rgb *= 1.0 - bank * clamp(dot(fall, normalize(SUN.xz)) * 0.75 + 0.14, -0.35, 0.55);
         bare = max(bare, trail);
-      }
-      // The pebbled ground: washed stones packed together, spilling a little into the grass.
-      float shingle = 0.0; vec4 stones_ = vec4(0.5, 0.5, 0.0, 0.5);
-      if (vWorld.x > -80.0 && vWorld.x < -46.0 && vWorld.z > 228.0 && vWorld.z < 264.0) {
-        stones_ = texture2D(uPebble, vWorld.xz / 15.0);
-        float inside = pebbledAt(vWorld.xz) + (texture2D(uDetail, vWorld.xz / 13.0).b - 0.5) * 2.6 + (stones_.b - 0.5) * 1.5;
-        shingle = smoothstep(-0.25, 0.25, inside);
-        bare = max(bare, shingle); trail *= 1.0 - shingle; trod *= 1.0 - shingle; puddle *= 1.0 - shingle;
       }
       if (bare > 0.0) {
         vec3 lit = paint.rgb / vec3(0.22, 0.36, 0.11);
@@ -95,12 +85,6 @@ const groundFragment = /* glsl */`
           vec3 packed_ = mix(earth * mix(1.10, 0.66, trod), vec3(0.30, 0.29, 0.31), pebble * 0.55) * (0.72 + 0.56 * grit);
           packed_ *= 1.0 - 0.30 * smoothstep(0.54, 0.66, texture2D(uDetail, vWorld.xz / 5.3 + 0.4).b) * trod; // scuffs
           earth = mix(earth, mix(packed_, vec3(0.085, 0.075, 0.075), puddle * 0.8), trail);
-        }
-        if (shingle > 0.0) {
-          vec3 pale = mix(vec3(0.100, 0.105, 0.128), vec3(0.400, 0.390, 0.395), smoothstep(0.15, 1.0, stones_.a));
-          pale = mix(pale, vec3(0.330, 0.215, 0.160), smoothstep(0.78, 0.84, fract(stones_.a * 7.3)) * 0.7); // a few rusty ones
-          pale *= (0.16 + 1.10 * stones_.b) * (0.86 + 0.28 * mottle) * (1.0 + clamp(dot(stones_.rg - 0.5, normalize(SUN.xz)) * 1.7, -0.55, 0.9));
-          earth = mix(earth, pale, shingle);
         }
         paint = mix(paint, vec4(mix(develop(earth * 0.85 * light_), earth * lit, uHour.w), 0.62), bare);
       }
@@ -139,7 +123,7 @@ const groundFragment = /* glsl */`
         c *= max(1.0 + mix(grit * 0.75, blade * 1.25, turf) * reach, 0.25);
       }
       // Micro-bumps on sand, bare rock and trodden earth. The paint has its light in it already, so a bump only makes it brighter where it leans to the sun and darker where it leans away.
-      vec2 lean = vec2(0.0); float rough_ = max(max(sand, stone), bare * 0.6) * (1.0 - puddle) * (1.0 - shingle), off_ = length(vWorld - cameraPosition), feel = (1.0 - smoothstep(45.0, 170.0, off_)) * rough_;
+      vec2 lean = vec2(0.0); float rough_ = max(max(sand, stone), bare * 0.6) * (1.0 - puddle), off_ = length(vWorld - cameraPosition), feel = (1.0 - smoothstep(45.0, 170.0, off_)) * rough_;
       if (feel > 0.01) {
         float close = 1.0 - smoothstep(12.0, 42.0, off_); // finer grains by our feet
         if (sand > max(stone, 0.01)) { // sand is combed along the shore, like the ripples painted on it
@@ -158,12 +142,11 @@ const groundFragment = /* glsl */`
       c += c * vec3(0.55, 0.50, 0.20) * smoothstep(0.54, 0.78, gust) * turf;
       float shade = texture2D(uDetail, vWorld.zx / 1150.0 + vec2(1.0, 0.0) * uTime / ${LOOP}.0).b;
       c *= mix(vec3(1.0), vec3(0.84, 0.87, 0.93), smoothstep(0.54, 0.68, shade));
-      float wet = max(sandy * 0.85, stone * 0.60) + turf * 0.16 + bare * 0.10 + trod * 0.16 + puddle * 1.1 + shingle * stones_.b * 0.75;
+      float wet = max(sandy * 0.85, stone * 0.60) + turf * 0.16 + bare * 0.10 + trod * 0.16 + puddle * 1.1;
       vec3 up = normalize(cross(dFdy(vWorld), dFdx(vWorld))); // the slope itself, roughened a little
       up = normalize(up * sign(up.y + 1e-4) + vec3((wide.r - 0.5) * 0.30 + blades * 0.10, 0.0, (wide.g - 0.5) * 0.30));
       up = normalize(up + vec3(lean.x, 0.0, lean.y) * 0.6);
       up = normalize(mix(up, vec3(0.0, 1.0, 0.0), puddle * 0.9));
-      if (shingle > 0.0) up = normalize(mix(up, vec3(stones_.r - 0.5, 0.6, stones_.g - 0.5), shingle));
       c += sheen(normalize(vWorld - cameraPosition), up, 0.35 + 0.65 * smoothstep(0.10, 0.45, dot(paint.rgb, vec3(0.6, 0.5, -0.4)))) * wet;
     #endif
     gl_FragColor = vec4(haze(c, vWorld - cameraPosition), SOLID);

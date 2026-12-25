@@ -19,8 +19,8 @@ In build order (`dev-tools/manifest.txt`).
 | `assets/world/land.js` | Calendar times, wells, heaps, trail and pebbled ground |
 | `assets/materials/pebbles.js` | Washed pebble tile |
 | `assets/materials/ground-stone.js` | Ground and stone shaders |
-| `engine/foliage/plant-maker.js` | Builds and shades a plant from a description |
-| `assets/plants/plants.js` | The six plant designs |
+| `engine/foliage/plant-maker.js` | Grows and shades a plant from its packed model |
+| `assets/plants/plants.js` | What the six plant models can't say: fading, sway, far-off stand-ins. The models are in `assets/sources/plants/` |
 | `engine/foliage/shaders.js` | Plant shaders |
 | `assets/world/sowing.js` | Where each plant grows |
 | `assets/materials/water-sky.js` | Water and sky dome shaders |

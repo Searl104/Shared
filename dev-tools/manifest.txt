@@ -6,6 +6,7 @@ assets/data/packed-art.js
 assets/data/column-parts.js
 assets/data/bump.js
 assets/data/skins.js
+assets/data/plant-models.js
 engine/shaders/common.js
 assets/materials/paintings.js
 engine/shaders/shadows.js

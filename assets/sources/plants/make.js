@@ -1,16 +1,9 @@
-/* Writes one .sculta per plant in assets/plants/plants.js, from the same code that builds them on the island.
+/* Writes one .sculta per plant in first-plants.js: the plants as first drawn. It writes OVER thorn.sculta and the rest, so changes sculpted since are lost.
    Run from this folder: node make.js   (needs `npm install three@0.188.0` somewhere on NODE_PATH)
    Then: sculta eval --no-strict --scene -o thorn.glb --render thorn.png thorn.sculta
-   Sculta is Z-up and in metres: 5 island units = 1 m. Understudy leaves (rank below 0) are left out.
-   After the export, run `node atlas.js` to unwrap each stalk, blade, leaf and head and overlay them by kind in one atlas per plant. */
-const fs = require('fs'), path = require('path'), THREE = require('three');
-const root = path.join(__dirname, '../../..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const maker = read('engine/foliage/plant-maker.js')
-  .replace('parts.push({ rank, index: index = [] });', 'parts.push({ rank, index: index = [], kind });')
-  .replace(/^(    )(blade|leaf|ball|tube)\((\{.*\}\) \{)$/gm, '$1$2($3 kind = "$2";')
-  .replace('  build(kit);', '  build(kit);\n  return { places, tints, parts };')
-  .replace('let index = [], count = 0, last = 0;', 'let index = [], count = 0, last = 0, kind;');
-const { PLANTS, makePlant } = new Function(maker + read('assets/plants/plants.js') + '; return { PLANTS, makePlant };')();
+   Sculta is Z-up and in metres: 5 island units = 1 m. Stand-in leaves (rank below 0) are left out.
+   After the export, run `node atlas.js`, `python3 texture.py` and `node pack-plants.js`. */
+const fs = require('fs'), path = require('path'), THREE = require('three'), { PLANTS, makePlant } = require('./first-plants.js');
 
 const n = v => +v.toFixed(3), pt = p => `(${n(p[0] * 0.2)},${n(-p[2] * 0.2)},${n(p[1] * 0.2)})`;
 for (const plant of PLANTS) {
@@ -35,7 +28,7 @@ for (const plant of PLANTS) {
       const c = mean(ps), size = [0, 1, 2].map(k => Math.max(...ps.map(p => Math.abs(p[k] - c[k]))) * 0.2);
       shape = `icosphere(1, subdiv=2) | scale(${n(size[0])},${n(size[2])},${n(size[1])}) | move(${pt(c).slice(1, -1)})`;
     } else {
-      const ring = o => ps.slice(0, -2).filter((_, i) => i % 2 === o), a = mean(ring(0)), b = mean(ring(1));
+      const ring = o => ps.filter((_, i) => i % 2 === o), a = mean(ring(0)), b = mean(ring(1));
       const radius = (c, o) => mean(ring(o).map(p => [Math.hypot(...p.map((v, k) => v - c[k]))]).map(x => x))[0];
       shape = `tube([${pt(a)},${pt(b)}], r=${n((radius(a, 0) + radius(b, 1)) / 2 * 0.2)})`;
     }

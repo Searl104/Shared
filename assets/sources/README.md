@@ -14,7 +14,14 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 | `BUMP` | `textures/maps/` | hypbr | `bump.py`, then move `bump.js` to `assets/data/` |
 | `SKINS` | the textures inside `plants/*.glb` | hypbr, `texture.py` | `pack-skins.py`, then move `skins.js` to `assets/data/` |
 
-The plants' shapes go the other way: `assets/plants/plants.js` grows them on the island, and `plants/make.js` writes the same shapes out as models. The page takes only the skins, because its own plants sway and furl with distance.
+## Plants
+The island grows its plants from `plants/*.glb`: `PLANT_MODELS`, packed by `node pack-plants.js` (move `plant-models.js` to `assets/data/`). To change one:
+
+1. Edit its `.sculta` file. Keep every blade, leaf, stalk and head a piece of its own, named as now with a number.
+2. In `plants/`: run `sculta` as at the top of `make.js`, then `node atlas.js`, `python3 texture.py`, `node pack-plants.js` and `python3 pack-skins.py`.
+3. Move the two `.js` files to `assets/data/` and run `python3 dev-tools/build.py`.
+
+The packing adds what a model can't hold: how leaves fold with distance, the plain stand-ins for far off, and the sway. A new plant also needs a line in `assets/plants/plants.js` and a place to grow in `assets/world/sowing.js`. `make.js` made the first models from `first-plants.js`; running it writes over the `.sculta` files.
 
 - `.sculta` files are the editable models; `.glb` files are the same shapes, exported.
 - Run each script from its own folder. Packing needs Python with numpy and Pillow, and writes a `.js` file to copy into `assets/data/`. Then run `python3 dev-tools/build.py`.

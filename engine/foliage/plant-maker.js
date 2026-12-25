@@ -1,4 +1,4 @@
-/* ---------- foliage: six plants, modelled in code ----------
+/* ---------- foliage: six plants, grown from their models ----------
    Every plant is one opaque mesh, so many can stand together without the cost of see-through layers.
    aLeaf: along (0 root to 1 tip), across (-1 to 1), how much it sways, and a tone. aTint: colour.
    There are no simpler models to swap to, so nothing ever pops. Every leaf has a rank and a spine (aOrder: spine xyz, rank w). As a plant
@@ -30,76 +30,48 @@ function shadePlant(THREE, shape, solid) {
   }
   shape.setAttribute('aShade', new THREE.BufferAttribute(out, 4, true));
 }
-function makePlant(THREE, { build, understudies, skins = {} }, seed = 7) {
-  let s = seed * 7919 + 13;
-  const dice = (a = 0, b = 1) => a + (b - a) * ((s = s * 48271 % 2147483647) / 2147483647);
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), places = [], normals = [], leaves = [], tints = [], spines = [], parts = [], skinned = [];
-  let skin = LEAF;
-  let index = [], count = 0, last = 0;
-  const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
-  const put = (p, n, leaf, tint, spine = p, round = leaf[1] * 0.5 + 0.5) => { skinned.push(Math.round(round * 120), skin, 0, 0); spines.push(spine.x, spine.y, spine.z); places.push(p.x, p.y, p.z); normals.push(n.x, n.y, n.z); leaves.push(...leaf); tints.push(...tint); return places.length / 3 - 1; };
-  // Ranks are dealt out evenly, so what is left at any distance is spread through the whole plant.
-  const enter = rank => { if (rank === undefined) { const low = understudies ? STAY : 0.01; rank = low + (0.76 - low) * (++count * 0.7548777 % 1); } last = rank; parts.push({ rank, index: index = [] }); };
-  let own = seed + 91; const grit = () => (own = own * 48271 % 2147483647) / 2147483647 * 2 - 1;
-  const kit = {
-    last: () => last,
-    dice, V, mix, LEE: V(0.72, 0, -0.35),       // the way the wind has combed everything
-    around: (k, n, wobble = 0.5) => (k + dice(-wobble, wobble)) / n * Math.PI * 2,
-    /* A blade: a ribbon that rises, leans and bows over. */
-    blade({ from, turn = dice(0, 6.283), lean = 0.2, bow = 0.6, long, wide, steps = 5, low, high, face = null, lee = 0.25, sway = 1, shape = t => Math.pow(1 - t, 0.7), dark = 0.45, twist = 0, base = 0, rank }) {
-      enter(rank); skin = skins.blade?.(long, wide, last) ?? BLADE;
-      const out = V(Math.cos(turn), 0, Math.sin(turn)).addScaledVector(kit.LEE, lee), p = from.clone(), tone = dice(), rows = [], bend = face ?? turn + Math.PI / 2;
-      for (let k = 0; k <= steps; k++) {
-        const t = k / steps, tilt = lean + bow * t * t, way = V(out.x * Math.sin(tilt), Math.cos(tilt), out.z * Math.sin(tilt)).normalize();
-        const side = V(Math.cos(bend + twist * t), 0, Math.sin(bend + twist * t)), w = wide * shape(t), n = side.clone().cross(way).normalize();
-        if (n.y < 0) n.negate();
-        n.addScaledVector(V(out.x, 0.5, out.z), 0.45).normalize();
-        const tint = mix(low, high, t), leaf = x => [t, x, base + sway * t * t * long * 0.10, tone];
-        const shaded = tint.map(v => v * (dark + (1 - dark) * Math.min(t * 2.2, 1)));
-        rows.push(k === steps ? [put(p, n, leaf(0), shaded)] : [put(p.clone().addScaledVector(side, -w), n, leaf(-1), shaded, p), put(p.clone().addScaledVector(side, w), n, leaf(1), shaded, p)]);
-        if (k < steps) p.addScaledVector(way, long / steps);
+/* Grows a plant from its packed model (PLANT_MODELS, from assets/sources/plants/pack-plants.js). Each piece comes as: skin, corners, triangles, form (0 sheet, 1 leaf, 2 tube,
+   3 ball), rank, colour, the sway of what it hangs on, its own sway at the tip; then its corners (x, y, z, along and round); then its triangles, three corners to a number. */
+function makePlant(THREE, { id, fade }) {
+  const raw = atob(PLANT_MODELS[id]), bytes = Uint8Array.from(raw, c => c.charCodeAt(0)), read = new Int16Array(bytes.buffer), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const places = [], normals = [], leaves = [], tints = [], spines = [], skinned = [], parts = [], UP = V(0, 1, 0);
+  const tintAt = (keys, t) => { const k = t < 0.45 ? 0 : 1, u = k ? (t - 0.45) / 0.55 : t / 0.45; return [0, 1, 2].map(c => { const at = q => q[c] ?? q; return at(keys[k]) * (1 - u) + at(keys[k + 1]) * u; }); };
+  for (let at = 0, piece = 0; at < read.length; piece++) {
+    const [skin, corners, count, form, rank, r, g, b, hung, own] = read.subarray(at, at += 10), points = [], along = [], round = [], faces = [], from = places.length / 3;
+    for (let k = 0; k < corners; k++, at += 4) { points.push(V(read[at], read[at + 1], read[at + 2]).divideScalar(2000)); along.push((read[at + 3] >> 8) / 120); round.push(read[at + 3] & 255); }
+    for (let k = 0; k < count; k++) { const f = read[at++]; faces.push(f & 31, f >> 5 & 31, f >> 10 & 31); }
+    // The line it narrows into: the middle of each row of corners.
+    const rows = new Map(); points.forEach((p, k) => { const row = rows.get(along[k]) ?? rows.set(along[k], []).get(along[k]); row.push(p); });
+    const mids = new Map([...rows].map(([t, row]) => { const edge = form === 2 ? row.slice(1) : row; return [t, edge.reduce((s, p) => s.add(p), V(0, 0, 0)).divideScalar(edge.length)]; })), heart = points.reduce((s, p) => s.add(p), V(0, 0, 0)).divideScalar(corners);
+    const middle = k => form === 3 ? heart : mids.get(along[k]);
+    // Which way it faces: sheets toward the sky and a little outward, round things out from their middle.
+    const face = points.map(() => V(0, 0, 0));
+    if (form < 2) {
+      for (let k = 0; k < faces.length; k += 3) { const [i, j, l] = faces.slice(k, k + 3), n = points[j].clone().sub(points[i]).cross(points[l].clone().sub(points[i])); for (const q of [i, j, l]) face[q].add(n); }
+      const ts = [...mids.keys()].sort((p, q) => p - q), out = mids.get(ts[ts.length - 1]).clone().sub(mids.get(ts[0])).setY(0).normalize();
+      face.forEach((n, k) => {
+        n.normalize(); if (n.y < 0) n.negate();
+        if (form) { n.lerp(UP, hung ? 0.1 : 0.4); const side = points[k].clone().sub(middle(k)); if (side.lengthSq() > 1e-6) n.addScaledVector(side.normalize(), 0.4); } else n.addScaledVector(V(out.x, 0.5, out.z), 0.45);
+        n.normalize();
+      });
+    } else points.forEach((p, k) => face[k].copy(p).sub(middle(k)).normalize());
+    const tone = piece * 0.7548777 % 1, colour = [r, g, b].map(v => (v / 32767) ** 2), keys = fade[skin] ?? [1, 1, 1];
+    const put = (k, turn = round[k]) => {
+      const p = points[k], s = middle(k), n = face[k], t = form === 3 ? n.y * 0.5 + 0.5 : along[k], sway = (hung + own * t * t * (form < 2 ? 1 : 0)) / 5000;
+      places.push(p.x, p.y, p.z); spines.push(s.x, s.y, s.z); normals.push(n.x, n.y, n.z); leaves.push(t, form < 2 ? turn / 60 - 1 : 0, sway, tone);
+      tints.push(...tintAt(keys, t).map((v, c) => v * colour[c])); skinned.push(turn, skin, 0, 0);
+    };
+    let index;
+    if (form < 3) { points.forEach((_, k) => put(k)); index = faces.map(k => from + k); }
+    else { // how far round each corner is, with no triangle astride the join
+      for (let k = 0; k < faces.length; k += 3) {
+        const three = faces.slice(k, k + 3), turn = three.map(q => Math.atan2(face[q].z, face[q].x) / 6.2832 + 0.5), split = Math.max(...turn) - Math.min(...turn) > 0.5;
+        three.forEach((q, j) => put(q, Math.round((split && turn[j] < 0.5 ? turn[j] + 1 : turn[j]) * 120)));
       }
-      for (let k = 0; k < steps; k++) { const [a, b] = rows[k], [c, d] = rows[k + 1]; index.push(a, b, c); if (d !== undefined) index.push(b, d, c); }
-      return p;
-    },
-    /* A leaf: a kite with a crease. */
-    leaf({ at, way, size, wide = 0.4, tint, sway = 0.15, up = V(0, 1, 0), tip = 1.25, rank }) {
-      const tone = dice();
-      enter(rank); skin = LEAF;
-      const side = way.clone().cross(up).normalize(), n = side.clone().cross(way).normalize();
-      if (side.lengthSq() < 0.1) side.set(1, 0, 0);
-      const soft = n.clone().lerp(up, 0.4).normalize(), mid = at.clone().addScaledVector(way, size * 0.45);
-      const a = put(at, soft, [0, 0, sway, tone], tint.map(v => v * 0.6)), z = put(at.clone().addScaledVector(way, size), soft, [1, 0, sway, tone], tint.map(v => v * tip));
-      const l = put(mid.clone().addScaledVector(side, -size * wide).addScaledVector(n, size * 0.08), soft.clone().addScaledVector(side, -0.4).normalize(), [0.5, -1, sway, tone], tint, mid);
-      const r = put(mid.clone().addScaledVector(side, size * wide).addScaledVector(n, size * 0.08), soft.clone().addScaledVector(side, 0.4).normalize(), [0.5, 1, sway, tone], tint, mid);
-      index.push(a, r, z, a, z, l);
-    },
-    /* A rounded thing: heart of a bush, seed head, flower. */
-    ball({ at, size, detail = 0, tint, sway = 0, rough = 0, shade = 0.4, rank = 0 }) {
-      enter(rank); skin = skins.ball ?? HEAD;
-      const g = new THREE.IcosahedronGeometry(1, detail), q = g.attributes.position, from = places.length / 3, known = new Map();
-      for (let k = 0; k < q.count; k++) {
-        const v = V(q.getX(k), q.getY(k), q.getZ(k)), key = v.toArray().map(x => x.toFixed(2)).join();
-        if (!known.has(key)) known.set(key, 1 + grit() * rough);
-        const n = v.clone(); v.multiplyScalar(known.get(key));
-        put(V(at.x + v.x * size.x, at.y + v.y * size.y, at.z + v.z * size.z), n, [0.5 + n.y * 0.5, 0, sway, 0.5 + grit() * 0.5], tint.map(c => c * (1 - shade + shade * (n.y * 0.5 + 0.5))), at);
-        index.push(from + k);
-      }
-      for (let k = from; k < from + q.count; k += 3) { // how far round each corner is, with no triangle astride the join
-        const round = [0, 1, 2].map(j => Math.atan2(places[(k + j) * 3 + 2] - at.z, places[(k + j) * 3] - at.x) / 6.2832 + 0.5), split = Math.max(...round) - Math.min(...round) > 0.5;
-        round.forEach((r, j) => { skinned[(k + j) * 4] = Math.round((split && r < 0.5 ? r + 1 : r) * 120); });
-      }
-    },
-    tube({ a, b, thick, thin = thick, sides = 5, tint, swayA = 0, swayB = 0, rank = 0 }) {
-      enter(rank); skin = BARK;
-      const way = b.clone().sub(a).normalize(), u = way.clone().cross(Math.abs(way.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).normalize(), w = way.clone().cross(u), from = places.length / 3;
-      for (let k = 0; k <= sides; k++) { const t = k / sides * 6.283, n = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)); put(a.clone().addScaledVector(n, thick), n, [0, 0, swayA, 0.5], tint.map(v => v * 0.7), a, k / sides); put(b.clone().addScaledVector(n, thin), n, [1, 0, swayB, 0.5], tint, b, k / sides); }
-      for (let k = 0; k < sides; k++) { const p = from + k * 2, q = p + 2; index.push(p, q, p + 1, q, q + 1, p + 1); }
-    },
-    /* A spot on a dome, and which way it faces. */
-    dome(k, n, w, h, low = 0.02) { const y = low + (1 - low) * (k + 0.5) / n, a = k * 2.39996 + dice(-0.3, 0.3), r = Math.sqrt(1 - y * y); return { at: V(Math.cos(a) * r * w, y * h, Math.sin(a) * r * w), way: V(Math.cos(a) * r / w, y / h, Math.sin(a) * r / w).normalize() }; },
-  };
-  build(kit);
+      index = faces.map((_, k) => from + k);
+    }
+    parts.push({ rank: rank / 32000, index });
+  }
   const shape = new THREE.BufferGeometry(), set = (name, list, n) => shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), n));
   set('position', places, 3); set('normal', normals, 3); set('aLeaf', leaves, 4); set('aTint', tints, 3);
   shape.setAttribute('aSkin', new THREE.BufferAttribute(new Uint8Array(skinned), 4));

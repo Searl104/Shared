@@ -29,6 +29,11 @@ score = open_sides(P)
 # The flat rim left above the honeycomb, inside the beams, is seen only from below.
 rim = (np.abs(P[:, :, 1] - 13.62) < 1e-3).all(1); up = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])[:, 1]
 score[rim] = np.where(up[rim, None] < 0, [1, 0], [0, 1])
+# The column heads' tops and undersides (caps and the narrow bevels round them): tops face up, undersides down.
+near = (np.abs(np.hypot(P[:, :, 0], P[:, :, 2]) - 12.68) < 2.3).all(1); ys = P[:, :, 1]
+for low, high, way in ((12.219, 12.241, 1), (10.999, 11.021, -1)):
+    flat_ = near & (ys >= low).all(1) & (ys <= high).all(1) & (ys.max(1) > low + .012 if way > 0 else True)
+    score[flat_] = np.where((up[flat_, None] * way) > 0, [1, 0], [0, 1])
 order = np.tile(np.arange(3), (len(P), 1)); order[score[:, 1] > score[:, 0]] = [0, 2, 1]
 Q = np.take_along_axis(P, order[:, :, None], 1)
 flat, islands = unfold(Q); uv = pack(flat, islands)

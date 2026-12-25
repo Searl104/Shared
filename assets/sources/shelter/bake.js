@@ -5,6 +5,33 @@
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const root = path.join(__dirname, '../../../island'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'shelter-'));
 const SIZE = 2048, swap = (text, from, to) => { if (!text.includes(from)) throw Error('the page no longer has: ' + from); return text.replace(from, () => to); };
+/* The page's ceiling has one flat sheet, from 8.6 out to the beams, to close the space round the honeycomb. It cuts across the
+   outer cells. Here it is replaced by one that stops at the honeycomb's own outline, with the slit beside the beams closed. */
+const SHEET = 'const SOFFIT = 13.40, CELL = 4.06; for (let k = 0; k < 6; k++) face([side(k, 12.1, -6.05, SOFFIT + 0.22), side(k, 12.1, 6.05, SOFFIT + 0.22), side(k, 8.6, 4.3, SOFFIT + 0.22), side(k, 8.6, -4.3, SOFFIT + 0.22)], 0, 0.4, 0.58);';
+const TRIMMED = `const SOFFIT = 13.40, CELL = 4.06; {
+  const Y = SOFFIT + 0.22, R = 12.1;
+  const rim = a => { const k = Math.round(a / SIXTH), r = R * 0.866 / Math.cos(a - k * SIXTH); return [Math.cos(a) * r, Y, Math.sin(a) * r]; };
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+    if (Math.abs(i + j) > 2) continue;
+    const x = (Math.cos(SIXTH / 2) * i + Math.cos(SIXTH * 1.5) * j) * CELL, z = (Math.sin(SIXTH / 2) * i + Math.sin(SIXTH * 1.5) * j) * CELL;
+    for (let n = 0; n < 6; n++) {
+      const t = SIXTH * (n + 0.5); if (Math.hypot(x + Math.cos(t) * CELL, z + Math.sin(t) * CELL) <= CELL * 2.02) continue; // an edge with a neighbour
+      const corner = m => [x + Math.cos(SIXTH * m) * CELL / 2 / 0.866, Y, z + Math.sin(SIXTH * m) * CELL / 2 / 0.866];
+      let p = corner(n), q = corner(n + 1), a = Math.atan2(p[2], p[0]), b = Math.atan2(q[2], q[0]), d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+      const ends = [p, q, rim(a + d)]; // out from each end to the beams, taking in a corner of the beams if one lies between
+      for (let c = -6; c <= 6; c++) { const at = SIXTH * (c + 0.5), along = Math.atan2(Math.sin(at - a), Math.cos(at - a)); if (along * d > 0 && Math.abs(along) < Math.abs(d)) ends.push(rim(at)); }
+      ends.push(rim(a));
+      face(ends, 0, 0.4, 0.58);
+    }
+  }
+  for (let k = 0; k < 6; k++) face([side(k, R, -R / 2, Y), side(k, R, R / 2, Y), side(k, 11.94, 5.97, 13.46), side(k, 11.94, -5.97, 13.46)], 0, 0.4, 0.58);
+}`;
+
+/* The column heads are left open: the top has a hole under the beam, and nothing closes the head where the shaft runs into it. */
+const HEADS = 'turned([[1.10, 11.0], [1.30, 11.02], [1.34, 11.10], [1.34, 11.22], [1.95, 11.78], [2.02, 11.86], [2.02, 12.22], [1.2, 12.24]], 0, p => lerp(0.75, 0.6, sm((p[1] - 11.2) / 0.8)));';
+const CAPPED = HEADS + `
+        for (const [r, y, seed] of [[1.2, 12.24, 2], [1.10, 11.0, 4]]) face(Array.from({ length: 6 }, (_, n) => spoke(n, r * (1 + 0.016 * noise(n % 6 * 3.1 + k, seed)), y)), 0, tone, 0.6);`;
+
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 640, height: 400 } });
@@ -13,7 +40,7 @@ const SIZE = 2048, swap = (text, from, to) => { if (!text.includes(from)) throw 
     const u = path.posix.normalize(new URL(route.request().url()).pathname), file = path.join(root, u === '/' ? 'index.html' : u);
     if (!fs.existsSync(file)) return route.fulfill({ status: 404 });
     let body = fs.readFileSync(file);
-    if (file.endsWith('index.html')) body = swap(body.toString(), 'const lists = {}; api.stones = []; let bares = 0;', 'window.__island = { THREE, renderer, camera, made, stoneVertex, stoneFragment }; const lists = {}; api.stones = []; let bares = 0;');
+    if (file.endsWith('index.html')) body = swap(swap(swap(body.toString(), HEADS, CAPPED), SHEET, TRIMMED), 'const lists = {}; api.stones = []; let bares = 0;', 'window.__island = { THREE, renderer, camera, made, stoneVertex, stoneFragment }; const lists = {}; api.stones = []; let bares = 0;');
     route.fulfill({ contentType: file.endsWith('.js') ? 'text/javascript' : file.endsWith('.html') ? 'text/html' : 'application/octet-stream', body });
   });
   await p.goto('http://island/');

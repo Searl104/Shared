@@ -152,5 +152,5 @@ doc = {'asset': {'version': '2.0', 'generator': 'assets/sources/tower/build.py'}
        'samplers': [{'wrapS': 10497, 'wrapT': 10497}], 'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(data)}]}
 js = json.dumps(doc, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
 (here / 'tower.glb').write_bytes(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(data)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(data), b'BIN\0') + data)
-print('tower.glb', (here / 'tower.glb').stat().st_size // 1024, 'KB;', len(placed), 'stones; steps', rows, 'rise %.2f m run %.2f m' % (RISE / 5, ROW / 5), '; floor %.1f m over origin' % extras['floor_m'])
+print('tower.glb', (here / 'tower.glb').stat().st_size // 1024, 'KB;', len(placed), 'stones; steps', rows, 'rise %.2f m run %.2f m' % (extras['step_rise_m'], extras['step_run_m']), '; floor %.1f m over origin' % extras['floor_m'])
 print('sites seen from the floor:', sum(seen(FLOOR)), 'of', len(S['sites']))

@@ -41,4 +41,4 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 
 ## The tower
 
-`tower/tower.glb` is a raised hilltop built from the stones in `stones/parts`, carrying `shelter/shelter.glb`, with the hill's broad top drawn in to its foot (the GLB holds that ground) and a stair down to the island's trail. Metres; `scenes[0].extras.island_origin` says where it stands. `node tower/survey.js` reads the ground, trail and small stone sites off the island page, `python3 tower/build.py` builds the model and checks the sites are in sight from its floor (terrain only), and `tower/tower.png` shows it.
+`tower/tower.glb` is a raised hilltop built from the stones in `stones/parts`, carrying `shelter/shelter.glb`, with the hill's broad top drawn in to its foot (the GLB holds that ground) and a thin stair that leaves the island's trail and winds up round the tower. Metres; `scenes[0].extras.island_origin` says where it stands. `node tower/survey.js` reads the ground, trail and small stone sites off the island page, `python3 tower/build.py` builds the model and checks the sites are in sight from its floor (terrain only), and `tower/tower.png` shows it.

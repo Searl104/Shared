@@ -33,6 +33,7 @@ In build order (`dev-tools/manifest.txt`).
 | `engine/scene/heavens.js` | Sun and moons over time |
 | `engine/builds/builds.js` | Instanced builds |
 | `engine/builds/hands.js` | Shape: choose, move, turn, resize and remove placed things by hand |
+| `engine/builds/tree.js` | The tree of everything on the island, shown while Shape is open |
 | `engine/builds/marks.js` | Glowing orbs, lines, rings and previews |
 | `assets/world/sky-rain.js` | Sky dome, sea and rain |
 | `engine/scene/paint-draw.js` | One-time painting and reflection |

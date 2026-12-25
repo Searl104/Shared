@@ -48,8 +48,8 @@
       const lead = builds.stones.find(s => s.id === first.id && s.item === first.n), name = NAMES[lead?.shape] ?? (lead ? lead.shape[0].toUpperCase() + lead.shape.slice(1) : 'Gone'), kin = builds.stones.filter(s => s.id === first.id && s.shape === lead?.shape);
       return chosen.whole ? `Whole set “${first.id}”, ${chosen.refs.length} pieces` : kin.length > 1 ? `${name} ${kin.indexOf(lead) + 1} of ${kin.length}` : name;
     };
-    const hint = () => pad.id ? 'Aim the laser at something and press A.' : mouse ? 'Click something you have placed. Shift-click adds more.' : 'Tap something you have placed.';
-    const tellBar = text => { if (text) note = text; $('shapesays').textContent = note || (chosen ? words() + (carry ? '. ' + (carry.by === 'laser' ? 'It follows the laser.' : 'It follows the pointer.') : '') : hint()); };
+    const hint = () => pad.id ? 'Aim the laser at something and press A.' : mouse ? gaze ? 'Look at something and click it. Tab frees the pointer.' : 'Click the view to look around with the mouse.' : 'Tap something you have placed.';
+    const tellBar = text => { if (text) note = text; $('shapesays').textContent = note || (chosen ? words() + (carry ? '. ' + (carry.by === 'laser' ? 'It follows the laser.' : gaze ? 'It follows your view.' : 'It follows the pointer.') : gaze ? ' · Tab for the buttons' : '') : hint()); };
     function bar() {
       const none = !chosen, set = chosen && !chosen.mark && builds.stones.filter(s => s.id === chosen.leads[0].id).length > 1;
       for (const b of $('shaper').querySelectorAll('[data-do]')) b.disabled = none;
@@ -65,14 +65,28 @@
         chosen.refs = [...all.values()]; chosen.keys = new Set(all.keys());
       }
       if (chosen && !chosen.mark && !chosen.refs.length) chosen = null;
-      over = ''; rim(stones(), GOLD); trim(); bar(); draw();
+      over = ''; rim(stones(), GOLD); trim(); bar(); api.told?.(); draw();
     }
     const sight = at => { // what lies there: the middle of the view, or a point on the screen
       const met = at ? laser.cast({ view: at }) : headset.through(() => laser.cast({ view: [0, 0] }));
       if (at) { camera.updateMatrixWorld(); look.set(at[0], at[1], 0.5).unproject(camera).sub(camera.position).normalize(); } else camera.getWorldDirection(look);
       return { ...met, mark: marks.under(met.away ?? Infinity, look) };
     };
-    const view = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; };
+    /* Mouse look: with Shape open the mouse turns the view and what lies in the middle, under the laser, is what a click takes. The pointer is caught if the browser allows it;
+       if not, it turns the view as it crosses it, and runs on at the edges. Tab lets the pointer go to the buttons, and a click on the view takes it back. Holding a handle holds the view still. */
+    let gaze = null, refused = 0, edge = null, roam = [0, 0], went = 0; // gaze: null, 'lock' or 'free'
+    const fine = () => matchMedia('(pointer: fine)').matches && !headset.on;
+    function look_(on_) {
+      if (on_ && !fine()) return; const had = gaze; gaze = on_ ? 'free' : null; shown.looking = Boolean(gaze); ui.toggle('looking', shown.looking); edge = null; hot = 0; canvas.style.cursor = ''; mouse = on_ ? [0, 0] : mouse;
+      if (on_ && refused < 2) { try { Promise.resolve(canvas.requestPointerLock?.()).catch(() => { refused++; }); } catch { refused++; } } else if (had === 'lock') document.exitPointerLock?.();
+      if (on) tellBar();
+    }
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) { if (!on || !gaze) document.exitPointerLock(); else { gaze = 'lock'; edge = null; refused = 0; } } else if (gaze === 'lock') look_(false); if (on) tellBar(); });
+    function turnBy(x, y) { // in pixels
+      if (orbit || !(x || y)) return; const k = camera.fov * RAD / camera.zoom / canvas.clientHeight; facing.y -= x * k;
+      gimbal.spin = 0; gimbal.toPitch = gimbal.pitch = clamp(gimbal.pitch - y * k, DOWN, UP); gimbal.busy = true; draw();
+    }
+    const view = e => { if (gaze && e.pointerType === 'mouse') return [0, 0]; const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; };
     function take(met, more = adding) { // choose what was met, alone or with the rest. False if it can't be
       note = ''; more &&= Boolean(chosen?.leads);
       if (more && (met.mark || met.on !== 'build' || met.id === 'risers')) return false; // a stray click loses nothing
@@ -233,28 +247,35 @@
     function open(want) {
       if (want === on) return; if (want && $('shape').hidden) return;
       if (!want) { hold = pull = null; adding = false; if (change) settle(); choose(null); rim([], GOLD); }
-      canvas.style.cursor = ''; hot = 0; on = want; note = ''; mouse = matchMedia('(pointer: fine)').matches ? mouse ?? [0, 0] : null; seen = builds.stones; over = '';
+      look_(false); hot = 0; on = want; note = ''; mouse = matchMedia('(pointer: fine)').matches ? mouse ?? [0, 0] : null; seen = builds.stones; over = '';
       if (want) { if ($('laser').getAttribute('aria-pressed') === 'false') $('laser').click(); markBar(false); }
-      $('shaper').open = want; $('shape').setAttribute('aria-pressed', String(want)); if (want) bar(); else if ($('shaper').contains(document.activeElement)) document.activeElement.blur(); draw();
+      $('shaper').open = want; $('shape').setAttribute('aria-pressed', String(want)); if (want) look_(true); api.opened?.(want); if (want) bar(); else if ($('shaper').contains(document.activeElement)) document.activeElement.blur(); draw();
     }
 
     /* The mouse and the fingers. These come before the view's own, and keep from it any press that takes hold of something. */
     let busy = 0; // when the pointer last moved: until it does, the laser chooses
     canvas.addEventListener('pointerdown', e => {
-      if (!on || e.button) return; const at = view(e), byMouse = e.pointerType === 'mouse'; if (byMouse) { mouse = at; busy = performance.now(); }
+      if (!on || e.button) return; const byMouse = e.pointerType === 'mouse'; if (byMouse && !gaze && fine()) { e.stopImmediatePropagation(); window.focus(); look_(true); return; }
+      const at = view(e); if (gaze && byMouse) { e.stopImmediatePropagation(); if (gaze === 'free' && refused < 2) look_(true); } went = 0; roam = [0, 0]; if (byMouse) { mouse = at; busy = performance.now(); }
       if (carry) { if (carry.by === 'mouse') { e.stopImmediatePropagation(); settle(); } return; }
-      const part = pull || press ? 0 : handleAt(at, byMouse ? 11 : 24);
+      const part = pull || press ? 0 : handleAt(at, byMouse ? 14 : 24);
       if (part) { e.stopImmediatePropagation(); window.focus(); try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } pullOn(part, e.pointerId, at); return; }
       const met = sight(at); press = { id: e.pointerId, x: e.clientX, y: e.clientY, met, at, holds: false, more: e.shiftKey || adding };
       if (isChosen(met) || (byMouse && met.on === 'build' && !met.mark && met.id !== 'risers') || (byMouse && met.mark)) { press.holds = true; e.stopImmediatePropagation(); window.focus(); try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } }
     }, true);
     canvas.addEventListener('pointermove', e => {
-      if (!on) return; if (e.pointerType === 'mouse') { mouse = view(e); busy = performance.now(); if (carry?.by === 'mouse') carry.at = mouse; draw(); }
+      if (!on) return; const turning = gaze && e.pointerType === 'mouse';
+      if (turning) {
+        e.stopImmediatePropagation(); const x = e.movementX || 0, y = e.movementY || 0; went += Math.hypot(x, y);
+        if (pull) { roam = [roam[0] + x * 2 / canvas.clientWidth, roam[1] - y * 2 / canvas.clientHeight]; pulled(roam, e.shiftKey); return; }
+        turnBy(x, y); if (gaze === 'free') { const u = e.clientX / innerWidth * 2 - 1, v = e.clientY / innerHeight * 2 - 1, over_ = q => Math.sign(q) * Math.max(Math.abs(q) - 0.86, 0) / 0.14; edge = over_(u) || over_(v) ? [over_(u), over_(v)] : null; }
+      }
+      if (e.pointerType === 'mouse') { mouse = view(e); busy = performance.now(); if (carry?.by === 'mouse') carry.at = mouse; draw(); }
       if (pull?.id === e.pointerId) { e.stopImmediatePropagation(); pulled(view(e), e.shiftKey); return; }
-      if (e.pointerType === 'mouse' && !e.buttons) { hot = handleAt(mouse, 11); canvas.style.cursor = hot ? 'grab' : ''; }
+      if (!turning && e.pointerType === 'mouse' && !e.buttons) { hot = handleAt(mouse, 11); canvas.style.cursor = hot ? 'grab' : ''; }
       if (press?.id !== e.pointerId || !press.holds) return; e.stopImmediatePropagation();
       if (carry?.by === press.id) { carry.at = view(e); draw(); return; }
-      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
+      if ((turning ? went : Math.hypot(e.clientX - press.x, e.clientY - press.y)) < 6) return;
       if (!isChosen(press.met) && !take(press.met, press.more)) return;
       grab(press.id, press.at, press.met.mark ? 'middle' : press.met.point); if (carry) carry.at = view(e);
     }, true);
@@ -262,8 +283,10 @@
       if (pull?.id === e.pointerId) { e.stopImmediatePropagation(); pull = null; if (type === 'pointerup') settle(); else drop(); draw(); return; }
       if (!on || press?.id !== e.pointerId) return; const p = press; press = null;
       if (carry?.by === p.id) { e.stopImmediatePropagation(); if (type === 'pointerup') settle(); else drop(); bar(); return; }
-      if (type === 'pointerup' && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 8) { if (!isChosen(p.met)) take(p.met, p.more); else if (p.more && chosen.leads) leave(p.met); else if (chosen.leads?.length > 1 && !chosen.whole) take(p.met, false); }
+      if (type === 'pointerup' && (gaze && e.pointerType === 'mouse' ? went : Math.hypot(e.clientX - p.x, e.clientY - p.y)) < 8) { if (!isChosen(p.met)) take(p.met, p.more); else if (p.more && chosen.leads) leave(p.met); else if (chosen.leads?.length > 1 && !chosen.whole) take(p.met, false); }
     }, true);
+
+    canvas.addEventListener('pointerleave', () => { edge = null; });
 
     /* The toolbar and the keys. */
     for (const b of document.querySelectorAll('#shaper [data-do]')) {
@@ -300,6 +323,7 @@
       if (e.target.matches?.('input') || elsewhere()) return;
       if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) return open(!on);
       if (!on) return;
+      if (e.code === 'Tab' && fine() && (gaze || !document.activeElement?.closest?.('dialog'))) { e.preventDefault(); if (!e.repeat) look_(!gaze); return; }
       if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (KEYS[e.code]) { e.preventDefault(); if (!e.repeat) held(...KEYS[e.code]); }
@@ -310,12 +334,15 @@
     addEventListener('keyup', e => { if (KEYS[e.code]) rest(); });
     addEventListener('blur', () => { rest(); if (pull || carry && carry.by !== 'laser') { pull = null; settle(); } });
     const back = () => { if (pull) { pull = null; drop(); } else if (carry) drop(); else if (chosen) choose(null); else open(false); };
-    return {
+    const api = {
+      names: NAMES, told: null, opened: null, get chosen() { return chosen; }, // for the tree
+      pick(next, more) { if (carry) settle(); note = ''; choose(more && next.leads && chosen?.leads && !chosen.whole ? { leads: next.leads.every(q => chosen.keys.has(q.id + '/' + q.n)) ? chosen.leads.filter(q => !next.leads.some(o => o.id === q.id && o.n === q.n)) : [...chosen.leads, ...next.leads], whole: false } : next); },
       get on() { return on; }, toggle() { open(!on); }, close() { open(false); }, back, held, rest,
       press() { if (carry) return settle(); const met = sight(null); if (!isChosen(met)) take(met); else if (adding && chosen.leads) leave(met); else grab('laser'); },
       frame() { // before each drawing
         if (!on) { handles.visible = false; return; } const now = performance.now(), dt = Math.min(now - was, 100) / 1000; was = now;
         if (builds.stones !== seen) { if (change) { change = null; carry = null; hold = null; pull = null; } renew(); } // someone else has changed the island meanwhile
+        if (gaze && edge && !pull) turnBy(edge[0] * 900 * dt, edge[1] * 600 * dt); if (gaze && !pull && !press) hot = handleAt([0, 0], 14);
         if (hold && now - hold.since > 350) step(hold.what, hold.way, dt * 10);
         if (carry) follow();
         if (!chosen) { // what a click would choose
@@ -324,5 +351,6 @@
         }
         trim(); seat(); if (hold || carry || pull) draw();
       } };
+    return api;
   })();
 

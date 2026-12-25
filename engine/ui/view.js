@@ -16,7 +16,7 @@ function show() {
 function refresh() {
   const steering = shown.keys.size > 0 || [...shown.touches.values()].includes('stick');
   if (steering) for (const [id, on] of shown.touches) if (on === 'view') shown.touches.set(id, 'flight');
-  if (shown.stuck || !$('note').hidden || document.activeElement?.matches('button:focus-visible') || [...shown.touches.values()].includes('view')) return show();
+  if (shown.stuck || !$('note').hidden || document.activeElement?.matches('button:focus-visible') || (!shown.looking && [...shown.touches.values()].includes('view'))) return show();
   ui.toggle('fly', steering || shown.tilting); ui.toggle('air', steering && shown.keys.size > 0);
   if (ui.contains('quiet')) return;
   ui.add('quiet');
@@ -25,10 +25,10 @@ function refresh() {
 addEventListener('pointerdown', e => { shown.blind = ui.contains('gone'); if (!e.target.closest?.('#fps, dialog')) shown.touches.set(e.pointerId, e.target.closest?.('.stick, .wheel, .leg') ? 'stick' : 'view'); refresh(); }, true);
 addEventListener('click', e => { if (shown.blind && !e.target.closest?.('#fps, dialog')) { shown.blind = false; e.stopPropagation(); e.preventDefault(); } }, true); // that finger could not see the button
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { shown.touches.delete(e.pointerId); refresh(); }, true);
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons && !shown.keys.size) { show(); refresh(); } }, true);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons && !shown.keys.size && !shown.looking) { show(); refresh(); } }, true);
 addEventListener('keydown', e => {
   shown.blind = false;
-  if (FLIGHT.test(e.code) && !e.target.matches?.('input')) shown.keys.add(e.code); else if (!/^(Key[LFXCGMQE]|Minus|Equal|Page(Up|Down)|Delete|Space|Shift(Left|Right))$/.test(e.code)) show(); // the flying and walking keys leave the view clear
+  if (FLIGHT.test(e.code) && !e.target.matches?.('input')) shown.keys.add(e.code); else if (!/^(Key[LFXCGMQE]|Tab|Minus|Equal|Page(Up|Down)|Delete|Space|Shift(Left|Right))$/.test(e.code)) show(); // the flying and walking keys leave the view clear
   refresh();
 }, true);
 addEventListener('keyup', e => { shown.keys.delete(e.code); refresh(); }, true);

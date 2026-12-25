@@ -131,9 +131,11 @@
     const undone = [], redone = [], said = { orb: 'Orb', line: 'Line', path: 'Path', ring: 'Ring' };
     const saveAll = async entries => { const all = await Promise.all(entries.map(([id, recipe]) => builds.save(api.db?.(), id, recipe))); draw(); return all.every(Boolean); };
     const asIs = entries => entries.map(([id]) => [id, builds.recipes.has(id) ? JSON.parse(JSON.stringify(builds.recipes.get(id))) : null]);
-    api.change = entries => { redone.length = 0; undone.push(asIs(entries)); if (undone.length > 50) undone.shift(); return saveAll(entries); }; // several at once count as one step back
-    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); redone.push(asIs(last)); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
-    api.again = async () => { const next = redone.pop(); if (!next) throw new Error('Nothing to redo.'); undone.push(asIs(next)); return saveAll(next); };
+    api.past = undone; api.future = redone; // each step: [[id, recipe before]], with a title and a time
+    const step = (entries, from) => Object.assign(asIs(entries), { title: from?.title ?? 'Change', time: from?.time ?? Date.now() });
+    api.change = (entries, title) => { redone.length = 0; undone.push(step(entries, { title })); if (undone.length > 200) undone.shift(); return saveAll(entries); }; // several at once count as one step back
+    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); redone.push(step(last, last)); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
+    api.again = async () => { const next = redone.pop(); if (!next) throw new Error('Nothing to redo.'); undone.push(step(next, next)); return saveAll(next); };
     const put = async (id, recipe) => { const kept = await api.change([[id, recipe]]); return kept ? '' : ' It is only on this screen, not saved.'; };
     const fresh = kind => { let n = 1; while (builds.recipes.has(`${kind}-${n}`)) n++; return `${kind}-${n}`; };
     const previews = () => [...builds.recipes].filter(([, r]) => r.preview).map(([id]) => id);

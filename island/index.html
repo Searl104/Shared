@@ -3214,6 +3214,7 @@ async function start(saved) {
       if (s.shape === 'book') { s.rest = to.place.clone(); api.version++; }
       for (const mesh of made[s.name]) { mesh.setMatrixAt(s.slot, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[s.slot * 16 + 3] = s.clean; mesh.instanceMatrix.array[s.slot * 16 + 7] = kindOf(s); } mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere?.union(s.ball); }
     };
+    api.stand = (said, id) => stand(said, id); // where a piece would stand, without building it
     function build() {
       const lists = {}; api.stones = []; api.hidden = []; let bares = 0;
       for (const [id, recipe] of recipes) {
@@ -3541,9 +3542,11 @@ async function start(saved) {
     const undone = [], redone = [], said = { orb: 'Orb', line: 'Line', path: 'Path', ring: 'Ring' };
     const saveAll = async entries => { const all = await Promise.all(entries.map(([id, recipe]) => builds.save(api.db?.(), id, recipe))); draw(); return all.every(Boolean); };
     const asIs = entries => entries.map(([id]) => [id, builds.recipes.has(id) ? JSON.parse(JSON.stringify(builds.recipes.get(id))) : null]);
-    api.change = entries => { redone.length = 0; undone.push(asIs(entries)); if (undone.length > 50) undone.shift(); return saveAll(entries); }; // several at once count as one step back
-    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); redone.push(asIs(last)); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
-    api.again = async () => { const next = redone.pop(); if (!next) throw new Error('Nothing to redo.'); undone.push(asIs(next)); return saveAll(next); };
+    api.past = undone; api.future = redone; // each step: [[id, recipe before]], with a title and a time
+    const step = (entries, from) => Object.assign(asIs(entries), { title: from?.title ?? 'Change', time: from?.time ?? Date.now() });
+    api.change = (entries, title) => { redone.length = 0; undone.push(step(entries, { title })); if (undone.length > 200) undone.shift(); return saveAll(entries); }; // several at once count as one step back
+    api.back = async () => { const last = undone.pop(); if (!last) throw new Error('Nothing to undo.'); redone.push(step(last, last)); return { ids: last.map(([id]) => id).join(', '), kept: await saveAll(last) }; };
+    api.again = async () => { const next = redone.pop(); if (!next) throw new Error('Nothing to redo.'); undone.push(step(next, next)); return saveAll(next); };
     const put = async (id, recipe) => { const kept = await api.change([[id, recipe]]); return kept ? '' : ' It is only on this screen, not saved.'; };
     const fresh = kind => { let n = 1; while (builds.recipes.has(`${kind}-${n}`)) n++; return `${kind}-${n}`; };
     const previews = () => [...builds.recipes].filter(([, r]) => r.preview).map(([id]) => id);
@@ -4308,7 +4311,7 @@ async function start(saved) {
     b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); b.classList.add('live'); if (id === 'run') foot.held = true; else leap(); try { b.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, () => { b.classList.remove('live'); if (id === 'run') foot.held = false; });
   }
-  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker, #shaper, #tree, #inspector, #palette)'); // those stay open while we move about
+  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker, #shaper, #tree, #inspector, #palette, .editor)'); // those stay open while we move about
   window.addEventListener('keydown', e => {
     if (!walking || e.target.matches?.('input') || e.target.closest?.('dialog') || elsewhere()) return;
     if (e.key === 'Shift') foot.shift = true;
@@ -5710,7 +5713,7 @@ function islandPhysics(rate) {
     }
     const moved = () => change && (Math.abs(change.x) + Math.abs(change.y) + Math.abs(change.z) + Math.abs(change.fall) + Math.abs(change.turn) + Math.abs(change.size - 1) > 1e-4);
     const clean = recipe => JSON.parse(JSON.stringify(recipe)); // a database takes no undefined
-    async function keep(entries) { const kept = await marks.change(entries); if (!kept) tellBar('It is only on this screen, not saved.'); }
+    async function keep(entries, title = 'Change') { const kept = await marks.change(entries, title); if (!kept) tellBar('It is only on this screen, not saved.'); }
     function settle() { // let go: save it where it is
       if (!change) return;
       if (!moved()) { change = null; if (carry) { carry = null; bar(); } return; }
@@ -5724,7 +5727,7 @@ function islandPhysics(rate) {
         }
         entries = [...all];
       }
-      change = null; carry = null; keep(entries); renew();
+      const title = 'Move ' + words(); change = null; carry = null; keep(entries, title); renew();
     }
     function drop() { // put it back where it was
       if (!change) return; Object.assign(change, still()); show(); change = null; carry = null; if (chosen.mark) builds.recipes.set(chosen.mark, base); bar();
@@ -5820,7 +5823,7 @@ function islandPhysics(rate) {
         const all = new Map(); for (const { id, n } of chosen.refs) (all.get(id) ?? all.set(id, new Set()).get(id)).add(n);
         entries = [...all].map(([id, gone]) => { const recipe = clean(builds.recipes.get(id)); return [id, [...builds.stones, ...builds.hidden].some(s => s.id === id && !gone.has(s.item)) ? { ...recipe, without: [...new Set([...(recipe.without ?? []), ...gone])] } : { ...recipe, gone: true }]; });
       }
-      const name = words(); choose(null); tellBar(`${name} removed. Undo brings it back.`); await keep(entries);
+      const name = words(); choose(null); tellBar(`${name} removed. Undo brings it back.`); await keep(entries, 'Delete ' + name);
     }
     async function undo() {
       if (moved()) { drop(); return; }
@@ -5848,9 +5851,9 @@ function islandPhysics(rate) {
       show(); settle();
     }
     function dropDown() { if (!chosen || !free() || carry) return; begin(); change.y = landAt(pivot.x, pivot.z, pivot.y) - pivot.y; show(); settle(); }
-    async function alter(ids, how) { // change what recipes say about themselves
+    async function alter(ids, how, title = 'Settings') { // change what recipes say about themselves
       if (change) settle(); const entries = [...new Set(ids)].filter(id => builds.recipes.has(id)).map(id => { const recipe = clean(builds.recipes.get(id)); how(recipe, id); return [id, clean(recipe)]; });
-      if (!entries.length) return; await keep(entries); renew();
+      if (!entries.length) return; await keep(entries, title); renew();
     }
     const flag = (refs, what, want) => alter(refs.map(q => q.id ?? q.mark), (recipe, id) => {
       const mine = refs.filter(q => (q.id ?? q.mark) === id), all = [...builds.stones, ...builds.hidden].filter(s => s.id === id).map(s => s.item), now = new Set(recipe[what] === true ? all : recipe[what] ?? []);
@@ -5871,21 +5874,46 @@ function islandPhysics(rate) {
         const recipe = clean(builds.recipes.get(from)), id = unused(from + '-copy', entries.map(q => q[0])), mine = list.filter(s => s.id === from); recipe.seed ??= from; recipe.only = mine.map(s => s.item); recipe.shift = { ...recipe.shift }; for (const k of ['lock', 'hide', 'without']) delete recipe[k]; recipe.name = titled(from) + ' copy';
         for (const s of mine) recipe.shift[s.item] = { ...recipe.shift[s.item], x: r((recipe.shift[s.item]?.x ?? 0) + wide) }; entries.push([id, recipe]); leads.push(...mine.map(s => ({ id, n: s.item })));
       }
-      await keep(entries); seen = builds.stones; choose({ leads, whole: false }); tellBar('Copied beside the first. Move it where you like.');
+      await keep(entries, 'Copy'); seen = builds.stones; choose({ leads, whole: false }); tellBar('Copied beside the first. Move it where you like.');
     }
     const KINDS = { column: { shape: 'column', size: 3.3, tall: 12 }, boulder: { shape: 'boulder', size: 4 }, menhir: { shape: 'menhir', size: 10 }, slab: { shape: 'slab', size: 6 }, block: { shape: 'block', size: 4 }, seat: { shape: 'seat', size: 3 }, cap: { shape: 'cap', size: 19 }, basket: { shape: 'basket', size: 2.3 } };
     async function make(kind) { // something new, where the laser points
       const met = headset.through(() => laser.cast({ view: [0, 0] })); if (!KINDS[kind]) return; if (!met.point || met.away > 320) { tellBar('Look at the ground where it should stand, then choose again.'); return; }
-      if (change) settle(); const id = unused(kind), [x, y, z] = met.point, recipe = { how: 'one', at: [r(x), r(z)], loose: 0, seed: id, name: NAMES[kind] ?? kind, folder: 'Added', ...KINDS[kind] };
-      await keep([[id, recipe]]); const s = builds.stones.find(s => s.id === id); if (!s) { tellBar('That could not be made here.'); return; }
-      seen = builds.stones; choose({ leads: [{ id, n: s.item }], whole: false }); if (fine()) look_(true); if (y - island.height(x, z) > 0.3) set({ y: s.said.y + y - island.height(x, z) });
+      if (change) settle(); const id = unused(kind), [x, y, z] = met.point, recipe = { how: 'one', at: [r(x), r(z)], loose: 0, seed: id, name: NAMES[kind] ?? kind, folder: 'Added', ...KINDS[kind] }; if (y - island.height(x, z) > 0.3) recipe.lift = r(y - island.height(x, z)); // on top of what is there
+      await keep([[id, recipe]], 'Add ' + recipe.name); const s = builds.stones.find(s => s.id === id); if (!s) { tellBar('That could not be made here.'); return; }
+      seen = builds.stones; choose({ leads: [{ id, n: s.item }], whole: false }); if (fine()) look_(true);
     }
+    /* For the tools in engine/builds/editor. */
+    const pieceOf = s => ({ id: s.id, n: s.item, shape: s.shape, x: s.said.x, y: s.said.y, z: s.said.z, turn: around(-s.said.turn / RAD), size: s.said.size, box: s.box, locked: isLocked(s.id, s.item) });
+    async function edit(entries, title) { if (change) settle(); entries = entries.map(([id, recipe]) => [id, recipe && clean(recipe)]); if (!entries.length) return; await keep(entries, title); renew(); }
+    function transform(list, title = 'Arrange') { // put pieces at exact places: [{ id, n, x, y, z, turn (degrees clockwise), size }], leaving out what stays
+      const all = new Map(); if (change) settle();
+      for (const to of list) {
+        const s = builds.stones.find(s => s.id === to.id && s.item === to.n); if (!s || isLocked(to.id, to.n) || s.id === 'risers') continue;
+        const now = { ...pieceOf(s), ...Object.fromEntries(Object.entries(to).filter(([, v]) => Number.isFinite(v))) }, recipe = all.get(s.id) ?? all.set(s.id, clean(builds.recipes.get(s.id))).get(s.id), raw = s.raw;
+        (recipe.shift ??= {})[s.item] = { x: r(now.x - raw.x), y: r(now.y - raw.y), z: r(now.z - raw.z), turn: r(now.turn + raw.turn / RAD), size: +(now.size / raw.size).toFixed(6) };
+      }
+      return edit([...all], title);
+    }
+    const ghosts = [], GHOST = material(`attribute vec3 aSoft; varying vec3 vN; ${GROW}
+      void main() { vN = normalize(mat3(instanceMatrix) * aSoft); gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position.x, position.y + grow(instanceMatrix[3].xyz), position.z, 1.0); }`,
+      'precision highp float; varying vec3 vN; void main() { gl_FragColor = vec4(vec3(0.45, 0.78, 1.0) * (0.75 + 0.35 * vN.y), 0.5); }', { transparent: true, depthWrite: false });
+    function ghost(recipes) { // show what recipes would make, as pale shapes, before they are kept. Nothing: take them away
+      for (const mesh of ghosts.splice(0)) { scene.remove(mesh); mesh.dispose(); } const by = {}; let count = 0;
+      for (const recipe of recipes ? [recipes].flat() : []) try {
+        for (const raw of layOut({ id: 'ghost', ...recipe }, island.height)) { if (raw.shape === 'clearing' || recipe.only && !recipe.only.includes(raw.n) || count >= 600) continue; const by_ = recipe.shift?.[raw.n], k = by_?.size || 1, said = by_ ? { ...raw, x: raw.x + (by_.x || 0), y: raw.y + (by_.y || 0), z: raw.z + (by_.z || 0), turn: raw.turn - (by_.turn || 0) * RAD, size: raw.size * k, ...Object.fromEntries(['tall', 'deep', 'thick'].filter(q => raw[q]).map(q => [q, raw[q] * k])) } : raw; const s = builds.stand(said, 'ghost'); if (s) { (by[s.name] ??= []).push(s); count++; } }
+      } catch (error) { console.warn('That could not be shown:', error); }
+      for (const name in by) { const mesh = add(scene, new THREE.InstancedMesh(softened(by[name][0].geo), GHOST, by[name].length), 5); mesh.frustumCulled = false; by[name].forEach((s, k) => mesh.setMatrixAt(k, s.place)); mesh.instanceMatrix.needsUpdate = true; ghosts.push(mesh); }
+      draw(); return count;
+    }
+    const aim = () => sight(gaze || pad.id || !mouse ? null : mouse); let using = null; // the pointer an editor's tool has hold of
+
     const offer = () => { look_(false); inspector.palette(); };
     function focus() { if (!chosen) return; seat(); let wide = 5; const list = stones(); if (list.length) { const box = list[0].box.clone(); for (const s of list) box.union(s.box); wide = box.getSize(new THREE.Vector3()).length() / 2; } tree.goTo({ x: heart.x, y: heart.y, z: heart.z, wide: Math.max(wide, 3) }); }
 
     function open(want) {
       if (want === on) return; if (want && $('shape').hidden) return;
-      if (!want) { hold = pull = null; adding = false; if (change) settle(); choose(null); rim([], GOLD); }
+      if (!want) { editor.use(null); ghost(null); using = null; hold = pull = null; adding = false; if (change) settle(); choose(null); rim([], GOLD); }
       look_(false); hot = 0; on = want; note = ''; mouse = matchMedia('(pointer: fine)').matches ? mouse ?? [0, 0] : null; seen = builds.stones; over = '';
       if (want) { if ($('laser').getAttribute('aria-pressed') === 'false') $('laser').click(); markBar(false); }
       $('shaper').open = want; $('shape').setAttribute('aria-pressed', String(want)); if (want) look_(true); api.opened?.(want); heed(); if (want) bar(); else if ($('shaper').contains(document.activeElement)) document.activeElement.blur(); draw();
@@ -5897,6 +5925,7 @@ function islandPhysics(rate) {
       if (!on || e.button) return; const byMouse = e.pointerType === 'mouse'; if (byMouse && !gaze && fine()) { e.stopImmediatePropagation(); window.focus(); look_(true); return; }
       const at = view(e); if (gaze && byMouse) { e.stopImmediatePropagation(); if (gaze === 'free' && refused < 2) look_(true); } went = 0; roam = [0, 0]; if (byMouse) { mouse = at; busy = performance.now(); }
       if (carry) { if (carry.by === 'mouse') { e.stopImmediatePropagation(); settle(); } return; }
+      if (editor.tool) { if (editor.tool.down?.(sight(at), e) !== false) { using = e.pointerId; e.stopImmediatePropagation(); window.focus(); try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } return; } if (!editor.tool) return; }
       const part = pull || press ? 0 : handleAt(at, byMouse ? 14 : 24);
       if (part) { e.stopImmediatePropagation(); window.focus(); try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } pullOn(part, e.pointerId, at); return; }
       const met = sight(at); press = { id: e.pointerId, x: e.clientX, y: e.clientY, met, at, holds: false, more: e.shiftKey || adding };
@@ -5910,6 +5939,7 @@ function islandPhysics(rate) {
         turnBy(x, y); if (gaze === 'free') { const u = e.clientX / innerWidth * 2 - 1, v = e.clientY / innerHeight * 2 - 1, over_ = q => Math.sign(q) * Math.max(Math.abs(q) - 0.86, 0) / 0.14; edge = over_(u) || over_(v) ? [over_(u), over_(v)] : null; }
       }
       if (e.pointerType === 'mouse') { mouse = view(e); busy = performance.now(); if (carry?.by === 'mouse') carry.at = mouse; draw(); }
+      if (using === e.pointerId) { e.stopImmediatePropagation(); editor.tool?.drag?.(sight(view(e)), e); draw(); return; }
       if (pull?.id === e.pointerId) { e.stopImmediatePropagation(); pulled(view(e), e.shiftKey); return; }
       if (!turning && e.pointerType === 'mouse' && !e.buttons) { hot = handleAt(mouse, 11); canvas.style.cursor = hot ? 'grab' : ''; }
       if (press?.id !== e.pointerId || !press.holds) return; e.stopImmediatePropagation();
@@ -5919,6 +5949,7 @@ function islandPhysics(rate) {
       grab(press.id, press.at, press.met.mark ? 'middle' : press.met.point); if (carry) carry.at = view(e);
     }, true);
     for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
+      if (using === e.pointerId) { using = null; e.stopImmediatePropagation(); editor.tool?.up?.(sight(view(e)), e); draw(); return; }
       if (pull?.id === e.pointerId) { e.stopImmediatePropagation(); pull = null; if (type === 'pointerup') settle(); else drop(); draw(); return; }
       if (!on || press?.id !== e.pointerId) return; const p = press; press = null;
       if (carry?.by === p.id) { e.stopImmediatePropagation(); if (type === 'pointerup') settle(); else drop(); bar(); return; }
@@ -5974,10 +6005,11 @@ function islandPhysics(rate) {
     });
     addEventListener('keyup', e => { if (KEYS[e.code]) rest(); });
     addEventListener('blur', () => { rest(); if (pull || carry && carry.by !== 'laser') { pull = null; settle(); } });
-    const back = () => { if (pull) { pull = null; drop(); } else if (carry) drop(); else if (chosen) choose(null); else open(false); };
+    const back = () => { if (editor.tool) editor.use(null); else if (pull) { pull = null; drop(); } else if (carry) drop(); else if (chosen) choose(null); else open(false); };
     const api = {
       names: NAMES, told: null, opened: null, get chosen() { return chosen; }, // for the tree
-      snap, values, set, flag, isLocked, rename, file, nameOf, target, duplicate, remove, focus, drop: dropDown, add: make, watch(f) { heeds.push(f); },
+      snap, values, set, flag, isLocked, rename, file, nameOf, target, duplicate, remove, focus, drop: dropDown, add: make, edit, transform, ghost, aim, ray: sight, undo, redo, choose, unused, kinds: KINDS, titled, pieces: () => stones().map(pieceOf), all: () => builds.stones.map(pieceOf),
+      say: tellBar, look: look_, get looking() { return gaze; }, landAt, handles, watch(f) { heeds.push(f); },
       pick(next, more) { if (carry) settle(); note = ''; choose(more && next.leads && chosen?.leads && !chosen.whole ? { leads: next.leads.every(q => chosen.keys.has(q.id + '/' + q.n)) ? chosen.leads.filter(q => !next.leads.some(o => o.id === q.id && o.n === q.n)) : [...chosen.leads, ...next.leads], whole: false } : next); },
       get on() { return on; }, toggle() { open(!on); }, close() { open(false); }, back, held, rest,
       press() { if (carry) return settle(); const met = sight(null); if (!isChosen(met)) take(met); else if (adding && chosen.leads) leave(met); else grab('laser'); },
@@ -5986,8 +6018,8 @@ function islandPhysics(rate) {
         if (builds.stones !== seen) { if (change) { change = null; carry = null; hold = null; pull = null; } renew(); } // someone else has changed the island meanwhile
         if (gaze && edge && !pull) turnBy(edge[0] * 900 * dt, edge[1] * 600 * dt); if (gaze && !pull && !press) hot = handleAt([0, 0], 14);
         if (hold && now - hold.since > 350) step(hold.what, hold.way, dt * 10);
-        if (carry) follow();
-        if (!chosen) { // what a click would choose
+        if (carry) follow(); editor.frame(now, dt);
+        if (!chosen && !editor.tool) { // what a click would choose
           const met = sight(mouse && now - busy < 4000 && !pad.id ? mouse : null), name = met.on === 'build' && !met.mark && met.id !== 'risers' ? met.id + '/' + met.item : '';
           if (name !== over) { over = name; const refs = name ? partsOf({ id: met.id, n: met.item }, false) : []; rim(builds.stones.filter(s => refs.some(q => q.id === s.id && q.n === s.item)), PALE); }
         }
@@ -6225,6 +6257,72 @@ function islandPhysics(rate) {
     hands.watch(() => { if (hands.on !== was) { was = hands.on; if (was) { if (wide.matches) toggle(true); } else close(); } show(); });
     return { toggle, palette, close };
   })();
+  /* The level editor's middle: what every tool, panel and command of Shape signs up with. The looks are in chrome.js; each tool has a file of its own in this folder.
+     See documents/editor.md for how to add one. */
+  const editor = (() => {
+    const commands = new Map(), panels = new Map(), tools = new Map(), ears = {};
+    let tool = null;
+    const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const on = (what, f) => { (ears[what] ??= []).push(f); }, emit = (what, more) => { for (const f of ears[what] ?? []) try { f(more); } catch (error) { console.warn('The editor:', what, error); } };
+    const kept = (key, or) => { try { return JSON.parse(localStorage.getItem('editor.' + key)) ?? or; } catch { return or; } };
+    const keep = (key, value) => { try { localStorage.setItem('editor.' + key, JSON.stringify(value)); } catch { /* it lasts for this visit */ } };
+
+    /* The parts panels are made of, so they all look and behave alike. Typing in one never steers. */
+    const quiet = input => { for (const type of ['keydown', 'keyup']) input.addEventListener(type, e => { e.stopPropagation(); if (type === 'keydown' && (e.key === 'Enter' && input.tagName !== 'TEXTAREA' || e.key === 'Escape')) input.blur(); }); return input; };
+    const line = (label, ...what) => { const e = el('label', 'ed-line'); e.append(el('span', '', label), ...what); return e; };
+    const ui = {
+      el, quiet, line,
+      button(label, act, title) { const b = el('button', 'ed-button', label); b.type = 'button'; if (title) b.title = title; b.onclick = e => { act(e); if (e.detail) b.blur(); }; return b; },
+      row(...what) { const e = el('div', 'ed-row'); e.append(...what); return e; },
+      group(title, ...what) { const e = el('div', 'ed-group'); if (title) e.append(el('b', 'ed-title', title)); e.append(...what); return e; },
+      note(text) { return el('p', 'ed-note', text); },
+      number(label, value, set, { min = -1e6, max = 1e6, step = 'any' } = {}) { const i = quiet(el('input')); i.type = 'number'; i.step = step; i.value = value; i.onchange = () => { const v = parseFloat(i.value); if (Number.isFinite(v)) set(clamp(v, min, max)); }; const e = line(label, i); e.input = i; return e; },
+      slider(label, value, set, { min = 0, max = 1, step = 0.01, show = v => String(+(+v).toFixed(2)), done } = {}) { const i = el('input'), out = el('output', '', show(value)); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = value; quiet(i); i.oninput = () => { out.textContent = show(+i.value); set(+i.value); }; i.onchange = () => { done?.(+i.value); i.blur(); }; const e = line(label, i, out); e.input = i; e.put = v => { i.value = v; out.textContent = show(v); }; return e; },
+      toggle(label, value, set) { const b = ui.button(label, () => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(v)); set(v); }); b.setAttribute('aria-pressed', String(Boolean(value))); b.put = v => b.setAttribute('aria-pressed', String(Boolean(v))); return b; },
+      select(label, value, options, set) { const s = quiet(el('select')); for (const [v, name] of options) { const o = el('option', '', name); o.value = v; s.append(o); } s.value = value; s.onchange = () => { set(s.value); s.blur(); }; const e = line(label, s); e.input = s; return e; },
+      text(label, value, set) { const i = quiet(el('input')); i.type = 'text'; i.value = value; i.autocomplete = 'off'; i.onchange = () => set(i.value.trim()); const e = line(label, i); e.input = i; return e; },
+    };
+
+    /* Commands. Keys are written like 'Ctrl+KeyK' or 'Shift+Digit1', in the order Ctrl, Alt, Shift. Ctrl is also a Mac's ⌘. */
+    const command = c => { commands.set(c.id, { group: 'Other', keys: [], enabled: () => true, ...c, keys: [c.keys ?? []].flat() }); emit('commands'); return c; };
+    const run = id => { const c = commands.get(id); if (!c || !hands.on || !c.enabled()) return false; try { Promise.resolve(c.run()).catch(error => { console.warn(error); hands.say(error.message); }); } catch (error) { console.warn(error); hands.say(error.message); } emit('ran', c); draw(); return true; };
+    addEventListener('keydown', e => {
+      if (!hands.on || e.target.matches?.('input, textarea, select') || document.querySelector('dialog[open]:not(#controls, #marker, #shaper, #tree, #inspector, #palette, .editor)')) return;
+      const pressed = (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + e.code;
+      for (const c of commands.values()) if (c.keys.includes(pressed)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat || c.repeats) run(c.id); return; }
+    }, true);
+
+    /* Tools: while one is in use, presses on the view go to it before anything can be chosen. */
+    const addTool = t => { tools.set(t.id, t); emit('tools'); return t; };
+    function use(id) {
+      const next = id ? tools.get(id) : null; if (next === tool || (next && !hands.on)) return; const was = tool; tool = null;
+      try { was?.leave?.(); } catch (error) { console.warn(error); } tool = next ?? null; try { tool?.enter?.(); } catch (error) { console.warn(error); tool = null; } emit('tool', tool); hands.say(tool?.hint ?? ''); draw();
+    }
+
+    /* Panels. chrome.js puts them where they belong. `build(el)` is called once, when one is first opened; `refresh()` whenever the choice or the scene changes while it is open. */
+    function panel(p) {
+      const box = el('section', 'ed-panel editor'); box.id = 'ed-' + p.id; box.setAttribute('aria-label', p.title); let made = false;
+      const one = { side: 'left', order: 50, icon: '', ...p, el: box, open: false,
+        set(want) { want = Boolean(want); if (want === one.open) return; if (want && !made) { made = true; try { p.build(box); } catch (error) { console.warn('That panel could not be made:', p.id, error); } } one.open = want; if (want) one.refresh(); (want ? p.opened : p.closed)?.(); emit('panel', one); },
+        toggle() { one.set(!one.open); }, refresh() { if (one.open) try { p.refresh?.(); } catch (error) { console.warn(error); } } };
+      panels.set(p.id, one); emit('panels'); return one;
+    }
+    const style = css => { const s = el('style', '', css); document.head.append(s); };
+    let was = false; hands.watch(() => { for (const p of panels.values()) p.refresh(); if (hands.on !== was) { was = hands.on; emit('shape', was); } emit('change'); });
+
+    return { commands, panels, tools, command, run, addTool, use, panel, on, emit, ui, style, kept, keep, get tool() { return tool; },
+      frame(now, dt) { try { tool?.frame?.(now, dt); } catch (error) { console.warn(error); use(null); } if (ears.frame) emit('frame', dt); } };
+  })();
+
+  // chrome
+  // select
+  // transform
+  // assets
+  // generate
+  // paint
+  // environment
+  // history
+  // viewport
   calm.addEventListener('change', () => setPaused(calm.matches));
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('Graphics paused by the system…'); });
   canvas.addEventListener('webglcontextrestored', () => { paintAll(); $('status').textContent = hint(); draw(); shown.stuck = false; refresh(); });

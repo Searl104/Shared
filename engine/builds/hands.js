@@ -133,7 +133,7 @@
     }
     const moved = () => change && (Math.abs(change.x) + Math.abs(change.y) + Math.abs(change.z) + Math.abs(change.fall) + Math.abs(change.turn) + Math.abs(change.size - 1) > 1e-4);
     const clean = recipe => JSON.parse(JSON.stringify(recipe)); // a database takes no undefined
-    async function keep(entries) { const kept = await marks.change(entries); if (!kept) tellBar('It is only on this screen, not saved.'); }
+    async function keep(entries, title = 'Change') { const kept = await marks.change(entries, title); if (!kept) tellBar('It is only on this screen, not saved.'); }
     function settle() { // let go: save it where it is
       if (!change) return;
       if (!moved()) { change = null; if (carry) { carry = null; bar(); } return; }
@@ -147,7 +147,7 @@
         }
         entries = [...all];
       }
-      change = null; carry = null; keep(entries); renew();
+      const title = 'Move ' + words(); change = null; carry = null; keep(entries, title); renew();
     }
     function drop() { // put it back where it was
       if (!change) return; Object.assign(change, still()); show(); change = null; carry = null; if (chosen.mark) builds.recipes.set(chosen.mark, base); bar();
@@ -243,7 +243,7 @@
         const all = new Map(); for (const { id, n } of chosen.refs) (all.get(id) ?? all.set(id, new Set()).get(id)).add(n);
         entries = [...all].map(([id, gone]) => { const recipe = clean(builds.recipes.get(id)); return [id, [...builds.stones, ...builds.hidden].some(s => s.id === id && !gone.has(s.item)) ? { ...recipe, without: [...new Set([...(recipe.without ?? []), ...gone])] } : { ...recipe, gone: true }]; });
       }
-      const name = words(); choose(null); tellBar(`${name} removed. Undo brings it back.`); await keep(entries);
+      const name = words(); choose(null); tellBar(`${name} removed. Undo brings it back.`); await keep(entries, 'Delete ' + name);
     }
     async function undo() {
       if (moved()) { drop(); return; }
@@ -271,9 +271,9 @@
       show(); settle();
     }
     function dropDown() { if (!chosen || !free() || carry) return; begin(); change.y = landAt(pivot.x, pivot.z, pivot.y) - pivot.y; show(); settle(); }
-    async function alter(ids, how) { // change what recipes say about themselves
+    async function alter(ids, how, title = 'Settings') { // change what recipes say about themselves
       if (change) settle(); const entries = [...new Set(ids)].filter(id => builds.recipes.has(id)).map(id => { const recipe = clean(builds.recipes.get(id)); how(recipe, id); return [id, clean(recipe)]; });
-      if (!entries.length) return; await keep(entries); renew();
+      if (!entries.length) return; await keep(entries, title); renew();
     }
     const flag = (refs, what, want) => alter(refs.map(q => q.id ?? q.mark), (recipe, id) => {
       const mine = refs.filter(q => (q.id ?? q.mark) === id), all = [...builds.stones, ...builds.hidden].filter(s => s.id === id).map(s => s.item), now = new Set(recipe[what] === true ? all : recipe[what] ?? []);
@@ -294,21 +294,46 @@
         const recipe = clean(builds.recipes.get(from)), id = unused(from + '-copy', entries.map(q => q[0])), mine = list.filter(s => s.id === from); recipe.seed ??= from; recipe.only = mine.map(s => s.item); recipe.shift = { ...recipe.shift }; for (const k of ['lock', 'hide', 'without']) delete recipe[k]; recipe.name = titled(from) + ' copy';
         for (const s of mine) recipe.shift[s.item] = { ...recipe.shift[s.item], x: r((recipe.shift[s.item]?.x ?? 0) + wide) }; entries.push([id, recipe]); leads.push(...mine.map(s => ({ id, n: s.item })));
       }
-      await keep(entries); seen = builds.stones; choose({ leads, whole: false }); tellBar('Copied beside the first. Move it where you like.');
+      await keep(entries, 'Copy'); seen = builds.stones; choose({ leads, whole: false }); tellBar('Copied beside the first. Move it where you like.');
     }
     const KINDS = { column: { shape: 'column', size: 3.3, tall: 12 }, boulder: { shape: 'boulder', size: 4 }, menhir: { shape: 'menhir', size: 10 }, slab: { shape: 'slab', size: 6 }, block: { shape: 'block', size: 4 }, seat: { shape: 'seat', size: 3 }, cap: { shape: 'cap', size: 19 }, basket: { shape: 'basket', size: 2.3 } };
     async function make(kind) { // something new, where the laser points
       const met = headset.through(() => laser.cast({ view: [0, 0] })); if (!KINDS[kind]) return; if (!met.point || met.away > 320) { tellBar('Look at the ground where it should stand, then choose again.'); return; }
-      if (change) settle(); const id = unused(kind), [x, y, z] = met.point, recipe = { how: 'one', at: [r(x), r(z)], loose: 0, seed: id, name: NAMES[kind] ?? kind, folder: 'Added', ...KINDS[kind] };
-      await keep([[id, recipe]]); const s = builds.stones.find(s => s.id === id); if (!s) { tellBar('That could not be made here.'); return; }
-      seen = builds.stones; choose({ leads: [{ id, n: s.item }], whole: false }); if (fine()) look_(true); if (y - island.height(x, z) > 0.3) set({ y: s.said.y + y - island.height(x, z) });
+      if (change) settle(); const id = unused(kind), [x, y, z] = met.point, recipe = { how: 'one', at: [r(x), r(z)], loose: 0, seed: id, name: NAMES[kind] ?? kind, folder: 'Added', ...KINDS[kind] }; if (y - island.height(x, z) > 0.3) recipe.lift = r(y - island.height(x, z)); // on top of what is there
+      await keep([[id, recipe]], 'Add ' + recipe.name); const s = builds.stones.find(s => s.id === id); if (!s) { tellBar('That could not be made here.'); return; }
+      seen = builds.stones; choose({ leads: [{ id, n: s.item }], whole: false }); if (fine()) look_(true);
     }
+    /* For the tools in engine/builds/editor. */
+    const pieceOf = s => ({ id: s.id, n: s.item, shape: s.shape, x: s.said.x, y: s.said.y, z: s.said.z, turn: around(-s.said.turn / RAD), size: s.said.size, box: s.box, locked: isLocked(s.id, s.item) });
+    async function edit(entries, title) { if (change) settle(); entries = entries.map(([id, recipe]) => [id, recipe && clean(recipe)]); if (!entries.length) return; await keep(entries, title); renew(); }
+    function transform(list, title = 'Arrange') { // put pieces at exact places: [{ id, n, x, y, z, turn (degrees clockwise), size }], leaving out what stays
+      const all = new Map(); if (change) settle();
+      for (const to of list) {
+        const s = builds.stones.find(s => s.id === to.id && s.item === to.n); if (!s || isLocked(to.id, to.n) || s.id === 'risers') continue;
+        const now = { ...pieceOf(s), ...Object.fromEntries(Object.entries(to).filter(([, v]) => Number.isFinite(v))) }, recipe = all.get(s.id) ?? all.set(s.id, clean(builds.recipes.get(s.id))).get(s.id), raw = s.raw;
+        (recipe.shift ??= {})[s.item] = { x: r(now.x - raw.x), y: r(now.y - raw.y), z: r(now.z - raw.z), turn: r(now.turn + raw.turn / RAD), size: +(now.size / raw.size).toFixed(6) };
+      }
+      return edit([...all], title);
+    }
+    const ghosts = [], GHOST = material(`attribute vec3 aSoft; varying vec3 vN; ${GROW}
+      void main() { vN = normalize(mat3(instanceMatrix) * aSoft); gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position.x, position.y + grow(instanceMatrix[3].xyz), position.z, 1.0); }`,
+      'precision highp float; varying vec3 vN; void main() { gl_FragColor = vec4(vec3(0.45, 0.78, 1.0) * (0.75 + 0.35 * vN.y), 0.5); }', { transparent: true, depthWrite: false });
+    function ghost(recipes) { // show what recipes would make, as pale shapes, before they are kept. Nothing: take them away
+      for (const mesh of ghosts.splice(0)) { scene.remove(mesh); mesh.dispose(); } const by = {}; let count = 0;
+      for (const recipe of recipes ? [recipes].flat() : []) try {
+        for (const raw of layOut({ id: 'ghost', ...recipe }, island.height)) { if (raw.shape === 'clearing' || recipe.only && !recipe.only.includes(raw.n) || count >= 600) continue; const by_ = recipe.shift?.[raw.n], k = by_?.size || 1, said = by_ ? { ...raw, x: raw.x + (by_.x || 0), y: raw.y + (by_.y || 0), z: raw.z + (by_.z || 0), turn: raw.turn - (by_.turn || 0) * RAD, size: raw.size * k, ...Object.fromEntries(['tall', 'deep', 'thick'].filter(q => raw[q]).map(q => [q, raw[q] * k])) } : raw; const s = builds.stand(said, 'ghost'); if (s) { (by[s.name] ??= []).push(s); count++; } }
+      } catch (error) { console.warn('That could not be shown:', error); }
+      for (const name in by) { const mesh = add(scene, new THREE.InstancedMesh(softened(by[name][0].geo), GHOST, by[name].length), 5); mesh.frustumCulled = false; by[name].forEach((s, k) => mesh.setMatrixAt(k, s.place)); mesh.instanceMatrix.needsUpdate = true; ghosts.push(mesh); }
+      draw(); return count;
+    }
+    const aim = () => sight(gaze || pad.id || !mouse ? null : mouse); let using = null; // the pointer an editor's tool has hold of
+
     const offer = () => { look_(false); inspector.palette(); };
     function focus() { if (!chosen) return; seat(); let wide = 5; const list = stones(); if (list.length) { const box = list[0].box.clone(); for (const s of list) box.union(s.box); wide = box.getSize(new THREE.Vector3()).length() / 2; } tree.goTo({ x: heart.x, y: heart.y, z: heart.z, wide: Math.max(wide, 3) }); }
 
     function open(want) {
       if (want === on) return; if (want && $('shape').hidden) return;
-      if (!want) { hold = pull = null; adding = false; if (change) settle(); choose(null); rim([], GOLD); }
+      if (!want) { editor.use(null); ghost(null); using = null; hold = pull = null; adding = false; if (change) settle(); choose(null); rim([], GOLD); }
       look_(false); hot = 0; on = want; note = ''; mouse = matchMedia('(pointer: fine)').matches ? mouse ?? [0, 0] : null; seen = builds.stones; over = '';
       if (want) { if ($('laser').getAttribute('aria-pressed') === 'false') $('laser').click(); markBar(false); }
       $('shaper').open = want; $('shape').setAttribute('aria-pressed', String(want)); if (want) look_(true); api.opened?.(want); heed(); if (want) bar(); else if ($('shaper').contains(document.activeElement)) document.activeElement.blur(); draw();
@@ -320,6 +345,7 @@
       if (!on || e.button) return; const byMouse = e.pointerType === 'mouse'; if (byMouse && !gaze && fine()) { e.stopImmediatePropagation(); window.focus(); look_(true); return; }
       const at = view(e); if (gaze && byMouse) { e.stopImmediatePropagation(); if (gaze === 'free' && refused < 2) look_(true); } went = 0; roam = [0, 0]; if (byMouse) { mouse = at; busy = performance.now(); }
       if (carry) { if (carry.by === 'mouse') { e.stopImmediatePropagation(); settle(); } return; }
+      if (editor.tool) { if (editor.tool.down?.(sight(at), e) !== false) { using = e.pointerId; e.stopImmediatePropagation(); window.focus(); try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } return; } if (!editor.tool) return; }
       const part = pull || press ? 0 : handleAt(at, byMouse ? 14 : 24);
       if (part) { e.stopImmediatePropagation(); window.focus(); try { canvas.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } pullOn(part, e.pointerId, at); return; }
       const met = sight(at); press = { id: e.pointerId, x: e.clientX, y: e.clientY, met, at, holds: false, more: e.shiftKey || adding };
@@ -333,6 +359,7 @@
         turnBy(x, y); if (gaze === 'free') { const u = e.clientX / innerWidth * 2 - 1, v = e.clientY / innerHeight * 2 - 1, over_ = q => Math.sign(q) * Math.max(Math.abs(q) - 0.86, 0) / 0.14; edge = over_(u) || over_(v) ? [over_(u), over_(v)] : null; }
       }
       if (e.pointerType === 'mouse') { mouse = view(e); busy = performance.now(); if (carry?.by === 'mouse') carry.at = mouse; draw(); }
+      if (using === e.pointerId) { e.stopImmediatePropagation(); editor.tool?.drag?.(sight(view(e)), e); draw(); return; }
       if (pull?.id === e.pointerId) { e.stopImmediatePropagation(); pulled(view(e), e.shiftKey); return; }
       if (!turning && e.pointerType === 'mouse' && !e.buttons) { hot = handleAt(mouse, 11); canvas.style.cursor = hot ? 'grab' : ''; }
       if (press?.id !== e.pointerId || !press.holds) return; e.stopImmediatePropagation();
@@ -342,6 +369,7 @@
       grab(press.id, press.at, press.met.mark ? 'middle' : press.met.point); if (carry) carry.at = view(e);
     }, true);
     for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
+      if (using === e.pointerId) { using = null; e.stopImmediatePropagation(); editor.tool?.up?.(sight(view(e)), e); draw(); return; }
       if (pull?.id === e.pointerId) { e.stopImmediatePropagation(); pull = null; if (type === 'pointerup') settle(); else drop(); draw(); return; }
       if (!on || press?.id !== e.pointerId) return; const p = press; press = null;
       if (carry?.by === p.id) { e.stopImmediatePropagation(); if (type === 'pointerup') settle(); else drop(); bar(); return; }
@@ -397,10 +425,11 @@
     });
     addEventListener('keyup', e => { if (KEYS[e.code]) rest(); });
     addEventListener('blur', () => { rest(); if (pull || carry && carry.by !== 'laser') { pull = null; settle(); } });
-    const back = () => { if (pull) { pull = null; drop(); } else if (carry) drop(); else if (chosen) choose(null); else open(false); };
+    const back = () => { if (editor.tool) editor.use(null); else if (pull) { pull = null; drop(); } else if (carry) drop(); else if (chosen) choose(null); else open(false); };
     const api = {
       names: NAMES, told: null, opened: null, get chosen() { return chosen; }, // for the tree
-      snap, values, set, flag, isLocked, rename, file, nameOf, target, duplicate, remove, focus, drop: dropDown, add: make, watch(f) { heeds.push(f); },
+      snap, values, set, flag, isLocked, rename, file, nameOf, target, duplicate, remove, focus, drop: dropDown, add: make, edit, transform, ghost, aim, ray: sight, undo, redo, choose, unused, kinds: KINDS, titled, pieces: () => stones().map(pieceOf), all: () => builds.stones.map(pieceOf),
+      say: tellBar, look: look_, get looking() { return gaze; }, landAt, handles, watch(f) { heeds.push(f); },
       pick(next, more) { if (carry) settle(); note = ''; choose(more && next.leads && chosen?.leads && !chosen.whole ? { leads: next.leads.every(q => chosen.keys.has(q.id + '/' + q.n)) ? chosen.leads.filter(q => !next.leads.some(o => o.id === q.id && o.n === q.n)) : [...chosen.leads, ...next.leads], whole: false } : next); },
       get on() { return on; }, toggle() { open(!on); }, close() { open(false); }, back, held, rest,
       press() { if (carry) return settle(); const met = sight(null); if (!isChosen(met)) take(met); else if (adding && chosen.leads) leave(met); else grab('laser'); },
@@ -409,8 +438,8 @@
         if (builds.stones !== seen) { if (change) { change = null; carry = null; hold = null; pull = null; } renew(); } // someone else has changed the island meanwhile
         if (gaze && edge && !pull) turnBy(edge[0] * 900 * dt, edge[1] * 600 * dt); if (gaze && !pull && !press) hot = handleAt([0, 0], 14);
         if (hold && now - hold.since > 350) step(hold.what, hold.way, dt * 10);
-        if (carry) follow();
-        if (!chosen) { // what a click would choose
+        if (carry) follow(); editor.frame(now, dt);
+        if (!chosen && !editor.tool) { // what a click would choose
           const met = sight(mouse && now - busy < 4000 && !pad.id ? mouse : null), name = met.on === 'build' && !met.mark && met.id !== 'risers' ? met.id + '/' + met.item : '';
           if (name !== over) { over = name; const refs = name ? partsOf({ id: met.id, n: met.item }, false) : []; rim(builds.stones.filter(s => refs.some(q => q.id === s.id && q.n === s.item)), PALE); }
         }

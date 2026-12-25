@@ -189,6 +189,7 @@
       if (s.shape === 'book') { s.rest = to.place.clone(); api.version++; }
       for (const mesh of made[s.name]) { mesh.setMatrixAt(s.slot, s.place); if (mesh.material.isStone) { mesh.instanceMatrix.array[s.slot * 16 + 3] = s.clean; mesh.instanceMatrix.array[s.slot * 16 + 7] = kindOf(s); } mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere?.union(s.ball); }
     };
+    api.stand = (said, id) => stand(said, id); // where a piece would stand, without building it
     function build() {
       const lists = {}; api.stones = []; api.hidden = []; let bares = 0;
       for (const [id, recipe] of recipes) {

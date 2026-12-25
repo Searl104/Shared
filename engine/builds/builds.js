@@ -135,15 +135,18 @@
     for (const name in geometry) {
       made[name] = [[scene, lookOf(name)], [casters, caster]].map(([to, look]) => { const mesh = add(to, new THREE.InstancedMesh(geometry[name], look, HOLD)); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.visible = false; return mesh; });
     }
-    // The trail's stones: basalt treads sunk where it is steep, and cobbles kicked to its edges.
-    { const luck = (a, b) => { const n = Math.sin(a * 91.7 + b * 47.3) * 43758.5453; return n - Math.floor(n); }, treads = [], cobbles = [];
+    // The trail's stones: basalt treads, each level and at its own height like a stair, its back edge flush with the hill; and cobbles kicked to the path's edges.
+    const steps = [];
+    { const luck = (a, b) => { const n = Math.sin(a * 91.7 + b * 47.3) * 43758.5453; return n - Math.floor(n); }, treads = steps, cobbles = [];
       for (const line of [TRAIL, SPUR]) for (let n = 1, since = 0, along = 0; n < line.length - 1; n++) {
         const [x, z] = line[n], [ax, az] = line[n - 1], [bx, bz] = line[n + 1], long = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / long, uz = (bz - az) / long, step = Math.hypot(x - ax, z - az);
         along += step; since += step;
         const steep = Math.abs(island.height(x + ux * 4, z + uz * 4) - island.height(x - ux * 4, z - uz * 4)) / 8, y = island.height(x, z);
         if (y > 5 && pebbled(x, z) < -1.5 && (line === TRAIL || trailOff(x, z) > 0.8) && since > (steep > 0.2 ? 3.7 : 5.2) && (line === SPUR || steep > 0.2 || Math.sin(along * 0.075) > 0.25)) {
           const side = (luck(n, 1) - 0.5) * 2.2, tx = x - uz * side, tz = z + ux * side;
-          treads.push({ x: tx, z: tz, size: 8.5 + 3.5 * luck(n, 2), turn: luck(n, 3) * 6.28, y: island.height(tx, tz) + 0.16 + 0.10 * luck(n, 4) }); since = 0;
+          const size = 8.5 + 3.5 * luck(n, 2); let top = island.height(tx, tz);
+          for (let k = 0; k < 6; k++) top = Math.max(top, island.height(tx + Math.cos(k * Math.PI / 3) * size * 0.19, tz + Math.sin(k * Math.PI / 3) * size * 0.19));
+          treads.push({ x: tx, z: tz, size, turn: luck(n, 3) * 6.28, y: top + 0.10 + 0.06 * luck(n, 4) }); since = 0;
         }
         for (const hand of [-1, 1]) if (luck(n, 6 + hand) < 0.42) {
           const out = hand * (TRACK.half - (line === SPUR ? 0.9 : 0) + (luck(n, 9 + hand) - 0.35) * 1.9), cx = x - uz * out, cz = z + ux * out, big = luck(n, 13 + hand);
@@ -162,12 +165,12 @@
         mesh.computeBoundingSphere(); mesh.frustumCulled = true; // before the marks below, which are kept in the matrices' spare corners
         list.forEach((s, k) => { if (look.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = name === 'cap2' ? 0.75 : name === 'pebble' ? 1 : 0.55; mesh.instanceMatrix.array[k * 16 + 7] = name === 'cap2' ? 1 : name === 'pebble' ? 4 : 0; } });
       } };
-      lay('cap2', treads, (s, box) => { pose.position.set(s.x, s.y - box.max.y * s.size, s.z); const lean = new THREE.Vector3((island.height(s.x - 1.5, s.z) - island.height(s.x + 1.5, s.z)) / 3, 1, (island.height(s.x, s.z - 1.5) - island.height(s.x, s.z + 1.5)) / 3).multiply(new THREE.Vector3(0.75, 1, 0.75)).normalize();
-        pose.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), lean).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.turn)); pose.scale.setScalar(s.size); });
+      lay('cap2', treads, (s, box) => { pose.position.set(s.x, s.y - box.max.y * s.size, s.z);
+        pose.rotation.set(0, s.turn, 0); pose.scale.setScalar(s.size); });
       lay('pebble', loose, s => { pose.position.set(s.x, island.height(s.x, s.z) + 0.05 * s.size, s.z); pose.rotation.set(0, s.turn, 0); pose.scale.set(s.size, s.size * 0.8, s.size); });
       lay('boulder', cobbles, s => { pose.position.set(s.x, island.height(s.x, s.z) - 0.04 * s.size, s.z); pose.rotation.set(0, s.turn, 0); pose.scale.set(s.size, s.size * 0.75, s.size * 0.85); });
     }
-    const recipes = new Map(), api = { bare, bares: { value: 0 }, dry, roofs: 0, stones: [], plots: [], version: 0, recipes, after: null };
+    const recipes = new Map(), api = { bare, steps, bares: { value: 0 }, dry, roofs: 0, stones: [], plots: [], version: 0, recipes, after: null };
     function stand(s, id) { // one stone of a layout, put in its place
       let name = s.shape === 'boulder' ? ['boulder', 'boulder2', 'boulder3'][Math.floor(s.tone * 3)] : s.shape === 'cap' ? (s.tone < 0.6 ? 'cap' : s.tone < 0.82 ? 'cap2' : 'cap3') : s.shape === 'column' && s.tall > s.size * 2 ? 'mono' + s.n % 3 : s.shape === 'seat' ? 'seat' + s.n % 2 : s.shape === 'basket' ? 'basket' + [0, 1, 2, 1, 0, 2, 0, 1][s.n % 8] : s.tall ? (s.shape === 'menhir' ? 'pillar' : s.shape) : s.shape;
       const g = geometry[name]; if (!g) return null;

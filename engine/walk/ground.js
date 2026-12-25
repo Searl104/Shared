@@ -9,6 +9,7 @@
     for (const m of island.monoliths) if (!m.of && (m.kind === 7 || m.kind === 8)) natural.push({ x: m.x, z: m.z, r: m.size * HEX, top: m.y }); // the shelves, and the stones off shore
     for (const g of island.groups) for (const { x, z, r, crown } of g.columns) natural.push({ x, z, r, top: crown.y + (crown.top - crown.y) * 0.3 + middle[crown.kind] * crown.tall * crown.size * 0.7 });
     for (const m of island.logs) { const n = Math.max(Math.ceil(m.half / 2), 2); for (let k = 0; k <= n; k++) { const t = (k / n * 2 - 1) * (1 - 2 / m.half), along = t * m.half * Math.cos(m.pitch); natural.push({ x: m.x + Math.cos(m.turn) * along, z: m.z - Math.sin(m.turn) * along, r: 3.4, top: m.y + Math.sin(m.pitch) * t * m.half + 3.6 }); } }
+    for (const s of builds.steps) natural.push({ x: s.x, z: s.z, r: s.size * HEX, top: s.y - 0.04 }); // the path's treads
     const ROUNDED = new Set(['basket', 'seat', 'boulder', 'plinth', 'stick']); // small things we go round, however low
     let cells = null, posts = [];
     function gather() { // laid out in squares, so only the few nearby are ever asked

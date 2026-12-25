@@ -1,17 +1,11 @@
-/* Stand-in voices, only good enough to hear where things are: a loop of plain noise to each volume, coloured by its kind. Stage two replaces these with sounds made from the physics of each.
+/* Playing it all: a voice to each volume, a ring of speakers for a baked field, the echoing halls, and single drops close by. What each thing sounds like is in sounds.js.
    One that reached us by a bounce goes through a second filter, set by what it bounced from.
    A volume already knows how loud it is where we stand, so distance is not counted again here. */
 import { BOUNCE, KINDS } from './listening.js';
+import { GRAINS, LOOK, TUNES, drop } from './sounds.js';
 import { dulling } from './bending.js';
 import { DIRS, FIELD } from './probes.js';
-const LOOK = { stone: ['highpass', 2600, 0.7, 260], leaves: ['bandpass', 1700, 0.8, 420], sand: ['lowpass', 900, 0.5, 900], water: ['bandpass', 1100, 1.6, 150], surf: ['lowpass', 520, 0.4, 0], roof: ['bandpass', 420, 1.2, 120], air: ['highpass', 3800, 0.5, 1200] }; // filter, its pitch, its sharpness, drops a second (0: a steady wash)
 const SEATS = 24, SOUND = 343; // metres a second
-// The sources' own stand-ins: each fills d, a loop of T seconds, by adding notes: hum(start, length, pitch at a share of the way through, loudness likewise).
-const TUNES = {
-  fire: [6, (d, rate, hum, T) => { for (let k = 0, low = 0; k < d.length; k++) { low += ((Math.random() * 2 - 1) - low) * 0.02; d[k] = low * 0.5; } for (let n = 0; n < 9 * T; n++) { let k = Math.floor(Math.random() * d.length), a = 0.1 + Math.random() ** 4; for (; a > 0.004; a *= 0.985, k++) d[k % d.length] += (Math.random() * 2 - 1) * a; } }],
-  chime: [11, (d, rate, hum, T) => { for (let n = 0; n < 13; n++) { const f = [784, 880, 1047, 1175, 1397][n * 3 % 5], t = Math.random() * T, a = 0.3 + Math.random() * 0.5; for (const [m, b] of [[1, 1], [2.76, 0.5], [5.4, 0.2]]) hum(t, 2.6 / m ** 0.5, () => f * m, s => a * b * Math.exp(-s * 6)); } }],
-  frog: [5, (d, rate, hum) => { for (const t of [0.2, 0.75, 2.9]) for (let k = 0; k < 9; k++) hum(t + k * 0.034, 0.03, s => 520 - 60 * s, s => Math.sin(s * Math.PI) * (0.4 + k * 0.07)); }],
-  bird: [7, (d, rate, hum) => { for (const [t, m] of [[0.3, 4], [2.1, 6], [4.6, 3]]) for (let k = 0; k < m; k++) hum(t + k * 0.17, 0.11, s => 2700 + 1300 * Math.sin(s * 3 + k), s => Math.sin(s * Math.PI) * 0.7); }] };
 /* Who gets a voice, as [{ v, loud }]: each source seen straight, then its two loudest ways round a corner and its loudest reflections, three in all, then the loudest of each other kind straight and round a corner, and the loudest of the rest in what is left. The rain would otherwise drown out every faint reflection by taking all the seats.
    Whatever goes without lends its loudness to the loudest of its own kind that has one, so nothing goes missing. */
 export function choose(volumes, seats = SEATS) {
@@ -46,11 +40,19 @@ export function makeVoices() {
     for (const t of tails) { let o = sends.get(t.from); if (!o) { const s = ctx.createBufferSource(), at = ctx.currentTime + 0.05; s.buffer = loops[t.from.of]; s.loop = true; s.start(at, at % s.buffer.duration); sends.set(t.from, o = { gains: halls.map(h => { const g = ctx.createGain(); g.gain.value = 0; s.connect(g).connect(h.in); return g; }) }); }
       const long = Math.min(Math.max(Math.log(t.last * Math.max(stretch, 1) / halls[0].last) / Math.log(halls[1].last / halls[0].last), 0), 1); [1 - long, long].forEach((share, k) => set(o.gains[k].gain, Math.min(Math.sqrt(t.loud * share) * 2.4, 2))); }
   }
+  /* Single drops. Each kind has a set of them made beforehand, and a few speakers take turns, as a drop is over in a few hundredths of a second. */
+  let posts = null, turn = 0; const drops = {};
+  function rainOne({ kind, at, size, loud, wait, far }) {
+    if (!api.on || !drops[kind]) return; const o = posts[turn = (turn + 1) % posts.length], set = drops[kind], s = ctx.createBufferSource(), g = ctx.createGain(), when = ctx.currentTime + 0.01 + wait + far / SOUND; s.buffer = set[Math.min(Math.floor((size - 4) / 2 * 3 + Math.random() * 0.999) * 6, set.length - 6) + Math.floor(Math.random() * 6)];
+    [o.positionX, o.positionY, o.positionZ].forEach((p, k) => p.setValueAtTime(at[k], when)); g.gain.value = Math.min(Math.sqrt(loud) * 2.4, 0.5 / s.buffer.peak); s.connect(g).connect(o); s.start(when); s.onended = () => g.disconnect(); api.fallen++;
+  }
   const seat = () => { const filter = ctx.createBiquadFilter(), dull = ctx.createBiquadFilter(), gain = ctx.createGain(), wide = ctx.createGain(), aimed = ctx.createGain(), pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; gain.gain.value = 0; dull.type = 'lowpass'; dull.Q.value = 0.3; filter.connect(dull).connect(gain); gain.connect(wide).connect(out); gain.connect(aimed).connect(pan).connect(out); return { filter, dull, gain, wide, aimed, pan, id: 0, source: null, quiet: 0 }; };
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.06);
-  const api = { get on() { return ctx?.state === 'running'; }, get playing() { return seats.filter(s => s.id).length; },
+  const api = { fallen: 0, drop: rainOne, get on() { return ctx?.state === 'running'; }, get playing() { return seats.filter(s => s.id).length; },
     async start() { // must be called from a tap
-      if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.connect(ctx.destination); for (const k in LOOK) loops[k] = loop(k); for (const k in TUNES) loops[k] = tune(k); seats = Array.from({ length: SEATS }, seat); build().catch(e => console.warn('No probes to hear.', e)); }
+      if (!ctx) { try { navigator.audioSession.type = 'playback'; } catch { /* only some phones have it: heard even when set to silent */ } ctx = new (window.AudioContext ?? window.webkitAudioContext)(); out = ctx.createDynamicsCompressor(); out.connect(ctx.destination); for (const k in LOOK) loops[k] = loop(k); for (const k in TUNES) loops[k] = tune(k); seats = Array.from({ length: SEATS }, seat);
+        const beside = ctx.createGain(); beside.gain.value = 1.1; beside.connect(ctx.destination); // past the limiter, or every tick would make the rain duck
+        posts = Array.from({ length: 14 }, () => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; p.connect(beside); return p; }); for (const k of GRAINS) drops[k] = Array.from({ length: 18 }, (_, n) => { const d = drop(k, 4.2 + Math.floor(n / 6) * 0.7, ctx.sampleRate), b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.getChannelData(0).set(d); b.peak = d.reduce((m, v) => Math.max(m, Math.abs(v)), 0); return b; }); build().catch(e => console.warn('No probes to hear.', e)); }
       await ctx.resume();
     }, stop: () => ctx?.suspend(),
     /* A source's reflections come later than its straight sound by as much farther as they have come; stretch: how many times over, to make a small room sound large (0 for no delay).

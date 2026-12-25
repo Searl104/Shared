@@ -40,7 +40,8 @@ label{display:block;margin-top:12px}output{float:right;color:var(--soft);font-va
     <section id="tune">
       <h2>Shape the sound</h2>
       <label for="rain">Rain, mm an hour <output id="rainsays"></output><input id="rain" type="range" min="1" max="50" step="1" value="10"></label>
-      <label for="bright">Spray and hiss <output id="brightsays"></output><input id="bright" type="range" min="0" max="2" step="0.1" value="1"></label>
+      <label for="sharp">Sharpness of the landing <output id="sharpsays"></output><input id="sharp" type="range" min="0.3" max="3" step="0.1" value="1"></label>
+      <label for="spray">Spray <output id="spraysays"></output><input id="spray" type="range" min="0" max="3" step="0.1" value="1"></label>
       <label for="ring">Ring <output id="ringsays"></output><input id="ring" type="range" min="0" max="2" step="0.1" value="1"></label>
       <div id="single"><h2>One drop</h2>
       <label for="size">Drop, mm across <output id="sizesays"></output><input id="size" type="range" min="1" max="6" step="0.2" value="4.4"></label>
@@ -50,12 +51,12 @@ label{display:block;margin-top:12px}output{float:right;color:var(--soft);font-va
   </div>
 </main>
 <script type="module">
-import { GRAINS, RAIN, drop, standIn, wash } from './sounds.js';
+import { GRAINS, RAIN, drop, level, standIn, wash } from './sounds.js';
 {
-const $ = id => document.getElementById(id), START = { rain: 10, bright: 1, ring: 1, size: 4.4 }, now = { of: 'stone', ...START }, NS = 'http://www.w3.org/2000/svg';
-const ALL = { stone: ['Rain on stone', 'A hard tick and a burst of spray to every drop.'], leaves: ['Rain on leaves', 'A soft slap that hardly rings. I found no measurements of this one, so your ear decides.'], sand: ['Rain on sand', 'Short dull thuds.'], water: ['Rain on water', 'Drops trap bubbles, and the bubbles ring.'], roof: ['Under the roof', 'The slab’s own low notes, heard from beneath.'], air: ['Far rain', 'Everything beyond the nearby surfaces, mixed together.'], surf: ['Surf', ''], fire: ['Fire', ''], chime: ['Chimes', ''], frog: ['Frog', ''], bird: ['Bird', ''] };
+const $ = id => document.getElementById(id), START = { rain: 10, sharp: 1, spray: 1, ring: 1, size: 4.4 }, now = { of: 'stone', ...START }, NS = 'http://www.w3.org/2000/svg';
+const ALL = { stone: ['Rain on stone', 'A hard tick to every drop, and a few droplets thrown up.'], leaves: ['Rain on leaves', 'A soft slap that hardly rings. Strongest near 1 kHz, like recordings under trees.'], sand: ['Rain on sand', 'Short dull thuds.'], water: ['Rain on water', 'Drops trap bubbles, and the bubbles ring.'], roof: ['Under the roof', 'The slab’s own low notes, heard from beneath.'], air: ['Far rain', 'Everything beyond the nearby surfaces, mixed together.'], surf: ['Surf', ''], fire: ['Fire', ''], chime: ['Chimes', ''], frog: ['Frog', ''], bird: ['Bird', ''] };
 const RATE = 48000, BANDS = Array.from({ length: 49 }, (_, k) => 50 * 2 ** (k / 6)).filter(f => f < 16500), olds = {}; let ctx = null, playing = null, on = null, curves = {}, sounds = {}, redo = 0, turn = 0;
-const settings = () => ({ rain: now.rain, bright: now.bright, ring: now.ring });
+const settings = () => ({ rain: now.rain, sharp: now.sharp, spray: now.spray, ring: now.ring });
 
 /* How loud a loop is at each pitch, a sixth of an octave at a time, in decibels */
 function spectrum(d) {
@@ -69,8 +70,8 @@ function spectrum(d) {
 }
 async function plain(kind) { // the old noise, through its filter, brought back to the same loudness
   if (olds[kind]) return olds[kind]; let { data, filter } = standIn(kind, RATE);
-  if (filter) { const off = new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(1, data.length * 2, RATE), s = off.createBufferSource(), f = off.createBiquadFilter(), b = off.createBuffer(1, data.length, RATE); b.getChannelData(0).set(data); f.type = filter[0]; f.frequency.value = filter[1]; f.Q.value = filter[2]; s.buffer = b; s.loop = true; s.connect(f).connect(off.destination); s.start(); data = (await off.startRendering()).getChannelData(0).slice(data.length); let sum = 0; for (const v of data) sum += v * v; const by = 0.12 / Math.sqrt(sum / data.length); data = data.map(v => v * by); }
-  return olds[kind] = data;
+  if (filter) { const off = new (window.OfflineAudioContext ?? window.webkitOfflineAudioContext)(1, data.length * 2, RATE), s = off.createBufferSource(), f = off.createBiquadFilter(), b = off.createBuffer(1, data.length, RATE); b.getChannelData(0).set(data); f.type = filter[0]; f.frequency.value = filter[1]; f.Q.value = filter[2]; s.buffer = b; s.loop = true; s.connect(f).connect(off.destination); s.start(); data = (await off.startRendering()).getChannelData(0).slice(data.length); }
+  return olds[kind] = level(data, 0.12, RATE); // as loud to the ear as the new one
 }
 
 /* ---- playing: the two trade places without a gap, so only the sound itself differs ---- */
@@ -109,12 +110,12 @@ async function choose(of) {
   now.of = of; const rain = RAIN.includes(of); for (const b of $('kinds').children) b.setAttribute('aria-pressed', b.dataset.of === of);
   $('what').textContent = ALL[of][0]; $('note').textContent = rain ? ALL[of][1] : 'Still the stand-in. Its turn comes later.'; $('made').hidden = $('tune').hidden = $('key').hidden = !rain; $('single').hidden = !GRAINS.includes(of); if (!on) $('old').textContent = rain ? 'Play old' : 'Play stand-in'; await make();
 }
-function says() { $('rainsays').textContent = now.rain; for (const k of ['bright', 'ring']) $(k + 'says').textContent = now[k].toFixed(1) + '×'; $('sizesays').textContent = now.size.toFixed(1); }
+function says() { $('rainsays').textContent = now.rain; for (const k of ['sharp', 'spray', 'ring']) $(k + 'says').textContent = now[k].toFixed(1) + '×'; $('sizesays').textContent = now.size.toFixed(1); }
 for (const of in ALL) { const b = document.createElement('button'); b.textContent = ALL[of][0]; b.dataset.of = of; b.onclick = () => choose(of); $('kinds').append(b); }
 for (const k in START) $(k).oninput = e => { now[k] = +e.target.value; says(); if (k !== 'size') { clearTimeout(redo); redo = setTimeout(make, 120); } };
 for (const k of ['made', 'old']) $(k).onclick = async () => { await wake(); play(on === k ? null : k); };
 $('one').onclick = async () => { await wake(); const d = drop(now.of, now.size, RATE, settings()), b = ctx.createBuffer(1, d.length, RATE), s = ctx.createBufferSource(), g = ctx.createGain(); b.getChannelData(0).set(d); g.gain.value = 0.7 / d.reduce((m, v) => Math.max(m, Math.abs(v)), 0); s.buffer = b; s.connect(g).connect(ctx.destination); s.start(); };
-$('copy').onclick = async () => { const t = `${ALL[now.of][0]}: rain ${now.rain} mm an hour, spray ${now.bright.toFixed(1)}, ring ${now.ring.toFixed(1)}`; try { await navigator.clipboard.writeText(t); $('say').textContent = 'Copied: ' + t; } catch { $('say').textContent = t; } };
+$('copy').onclick = async () => { const t = `${ALL[now.of][0]}: rain ${now.rain} mm an hour, sharpness ${now.sharp.toFixed(1)}, spray ${now.spray.toFixed(1)}, ring ${now.ring.toFixed(1)}`; try { await navigator.clipboard.writeText(t); $('say').textContent = 'Copied: ' + t; } catch { $('say').textContent = t; } };
 $('back').onclick = () => { Object.assign(now, START); for (const k in START) $(k).value = START[k]; says(); make(); };
 const size = new ResizeObserver(() => curves.old && draw()); size.observe($('plot')); says(); choose('stone');
 }

@@ -12,13 +12,28 @@ What each sound is made of, the numbers to build from, and the order to build in
 - Together, at 10 mm an hour: over a thousand drops a second on each square metre are wider than 1 mm, but only about one is wider than 4 mm. *Worked out from the two above.*
 - So rain is two things: a dense wash of small drops, and a few big ones heard singly. The wash is baked. The big ones are `drops.js`.
 
-**One drop** is a knock, then sometimes a ringing bubble. *Found* [2] The knock lasts about as long as the drop takes to fall through its own width, half a millisecond for a big one. *Judged.*
+**One drop** is a knock, then sometimes a ringing bubble. *Found* [2] 
+
+**The knock**
+- Count time in the drop's width over its speed: half a millisecond for a big drop, a quarter for a 1 mm one. The force rises as the square root of time, peaks at 0.2, and has died away by about 2. *Found* [7]
+- What travels to the ear follows how fast the force changes. *Found for drops on water, where the far sound comes out as a dipole* [8]; *carried over to solid ground.*
+- A soft or wet surface rounds off the start, which sets the highest pitch: hardest on stone, then water, leaves and sand. *Judged; it is the Sharpness slider.*
+- Beneath a roof the slab moves with the force itself, so the sound is duller. *Judged.*
+- Spray is real droplets landing again, not hiss.
+
+**Where each should be loudest**
+- Rain over forest leaves is strongest at 600 to 1200 Hz in one study; others put rain at 1.6 to 2.7 kHz, 4.4 to 5.6 kHz or 6 to 8 kHz, depending on the site. *Found* [9]
+- Octave each version is loudest in: roof 125 to 500 Hz, leaves and sand 1 kHz, water 2 kHz, stone 2 to 4 kHz.
+- The air takes 0.8 dB in 100 m at 2 kHz, 7.6 at 8 kHz and 27 at 16 kHz (ISO 9613-1's formulas, 15 degrees and damp). Far drops are dulled by that much.
+- Sounds are matched by how loud the ear finds them (A-weighting), not by plain power.
+
+The first version got this wrong: its splash was filtered white noise, so stone was loudest at 16 kHz and leaves at 250 Hz.
 
 | Landing on | What to build | State |
 |---|---|---|
-| Wet basalt | Hard tick, a spray of hiss above 2 kHz, now and then a tiny bubble | Made; tune by ear |
+| Wet basalt | Hard tick, a few droplets landing again, now and then a small bubble | Made; tune by ear |
 | Puddles and sea | Soft tick, then the plink of a bubble | Made; tune by ear |
-| Leaves and grass | Soft slap, low and quickly damped. No measured spectrum in air found, so tune by ear or from a recording | Made, judged; tune by ear |
+| Leaves and grass | Soft slap, and a blade that dies within a wave or two | Made, judged; tune by ear |
 | Sand | Dull thud under 1 kHz | Made, judged; tune by ear |
 | Roof, from beneath | The slab's own low notes | Made, judged; tune by ear |
 
@@ -61,7 +76,7 @@ What each sound is made of, the numbers to build from, and the order to build in
 4. **Fire and chimes**, then the creatures.
 5. **Roof drips**: big drops at the eaves, where the island already draws them.
 
-A sound is done when it passes by ear on headphones and on the phone's own speaker, its loop can't be noticed, and its level matches the one it replaces (every loop at 0.12), so the bake and the balance still hold.
+A sound is done when it passes by ear on headphones and on the phone's own speaker, its loop can't be noticed, and its level matches the one it replaces (every loop at 0.12, as the ear hears it), so the bake and the balance still hold.
 
 ## Sources
 
@@ -71,5 +86,8 @@ A sound is done when it passes by ear on headphones and on the phone's own speak
 4. [The sound produced by a dripping tap](https://pmc.ncbi.nlm.nih.gov/articles/PMC6014985), Phillips, Agarwal and Jordan, 2018
 5. [Loewen and Melville, 1994](https://airsea.ucsd.edu/wp-content/uploads/sites/10/2019/06/1994_LOEWEN_MELVILLE-JOURNAL_OF_THE_ACOUSTICAL_SOCIETY_OF_AMERICA_vol_95.pdf); [Deane, Bubbles and the sound of breaking surf](https://www.ioa.org.uk/system/files/proceedings/gb_deane_bubbles_and_the_sound_of_breaking_surf.pdf)
 6. [Animating Fire with Sound](https://www.cs.cornell.edu/projects/Sound/fire/), Chadwick and James, 2011; [Fire bandwidth extension](https://dougjam.github.io/demos/fire-bandwidth-extension/)
+7. [Dynamics of drop impact on solid surfaces](https://arxiv.org/pdf/1706.07541), Gordillo, Sun and Cheng
+8. [On the impact noise of a drop falling on water](https://ui.adsabs.harvard.edu/abs/2011JSV...330..625H/abstract)
+9. [Ecoacoustics in the rain](https://zslpublications.onlinelibrary.wiley.com/doi/10.1002/rse2.162); [Automatic identification of rainfall in acoustic recordings](https://www.sciencedirect.com/science/article/abs/pii/S1470160X16307117); [Measuring Amazon rainfall intensity with sound recorders](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2024GL108210); [Automatic rain and cicada chorus filtering](https://www.researchgate.net/publication/324558658_Automatic_Rain_and_Cicada_Chorus_Filtering_of_Bird_Acoustic_Data)
 
 These were read as search summaries, not in full. Open the paper before relying on a number for anything fine.

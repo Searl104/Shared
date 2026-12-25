@@ -1,37 +1,55 @@
 /* What everything sounds like. The physics behind it, and what is still a stand-in, is in SOUNDS.md. No browser parts in here, only numbers, so each sound can be checked by itself. */
-/* One raindrop, `mm` across, falling at full speed on a surface: samples at `rate`, all brought to the same energy, that of a second of steady sound at 0.12.
-   A drop makes a knock as it lands, about as long as it takes to fall through its own width, and a hiss of splash. In water it often leaves a bubble, which rings, and that is the plink. */
+/* One raindrop, `mm` across, falling at full speed on a surface: samples at `rate`, all brought to sound as loud as a second of steady sound at 0.12.
+   A drop knocks as it lands and throws up droplets. In water it often leaves a bubble, which rings, and that is the plink. */
 export const GRAINS = ['stone', 'leaves', 'sand', 'water', 'roof'], RAIN = [...GRAINS, 'air'];
 export const speed = mm => 9.65 - 10.3 * Math.exp(-0.6 * mm); // metres a second
 export const vigour = mm => (mm / 4.4) ** 3 * (speed(mm) / speed(4.4)) ** 5; // the energy of its sound beside that of a 4.4 mm drop, from how hard and how suddenly it lands
 const any = (a, b) => a + Math.random() * (b - a), SLAB = [172, 231, 305, 388, 471, 610, 790]; // the roof's own notes: every drop rings the same slab, only at another spot
-/* bright: how much spray and hiss; ring: how much bubble, blade or slab. Both 1 as built. */
-export function drop(kind, mm, rate, { bright = 1, ring: rings = 1 } = {}) {
-  const d = new Float32Array(Math.ceil(rate * 0.12)), touch = mm / 1000 / speed(mm), small = Math.sqrt(4.4 / mm); // a smaller drop is quicker and higher
-  const knock = (long, loud) => { const n = Math.max(Math.round(long * rate), 2); for (let k = 0; k < n; k++) d[k] += loud * Math.sin(k / n * 2 * Math.PI) * (1 - k / n); };
-  const hiss = (long, loud, low, high, wait = 0) => { let a = 0, b = 0; loud *= bright; long /= small; const x = 1 - Math.exp(-2 * Math.PI * Math.min(high * small, 16000) / rate), y = 1 - Math.exp(-2 * Math.PI * low * small / rate), from = Math.round(wait * rate); for (let k = 0; from + k < d.length && k < long * 8 * rate; k++) { a += (any(-1, 1) - a) * x; b += (a - b) * y; d[from + k] += (a - b) * loud * Math.exp(-k / rate / long) * Math.min(k / rate / 0.0002, 1); } };
+/* The landing is made from its force: that rises as the square root of time to a peak a fifth of the way through `touch` (the drop's width over its speed), then dies away, as measured on real drops. What travels to the ear follows how fast the force changes, and a soft or wet surface rounds off its start, which sets the highest pitch.
+   sharp: how hard the surface is; spray: how many droplets are thrown up to land again; ring: how much bubble, blade or slab. All 1 as built. */
+const SOFT = { stone: 0.065, water: 0.15, leaves: 0.22, sand: 0.4, roof: 0.15 }; // how much of `touch` the start is rounded over: judged
+export function drop(kind, mm, rate, { sharp = 1, spray = 1, ring: rings = 1 } = {}) {
+  const d = new Float32Array(Math.ceil(rate * 0.12)), touch = mm / 1000 / speed(mm);
+  const land = (long, soft, loud, wait = 0, felt = false) => { // felt: heard through the surface, which moves with the force itself
+    const FINE = 4, n = Math.ceil(long * 6 * rate) * FINE, step = 1 / rate / FINE, x = 1 - Math.exp(-step / (long * soft / sharp)), y = 1 - Math.exp(-step * 2 * Math.PI * 18000), out = new Float32Array(n / FINE); let a = 0, b = 0, c = 0, was = 0, top = 0;
+    for (let k = 0; k < n; k++) { const t = k * step / long, f = t < 0.2 ? Math.sqrt(t / 0.2) : Math.exp(-(t - 0.2) / 0.5); a += (f - a) * x; b += (a - b) * x; c += ((felt ? b : (b - was) / step) - c) * y; was = b; if (k % FINE === 0) { out[k / FINE] = c; top = Math.max(top, Math.abs(c)); } }
+    const from = Math.round(wait * rate); for (let k = 0; k < out.length && from + k < d.length; k++) d[from + k] += out[k] / top * loud;
+  };
   const ring = (pitch, fall, loud, wait = 0, rise = 0) => { let turn = 0; const from = Math.round(wait * rate); if (pitch < rate * 0.45) for (let k = 0; from + k < d.length && k < 7 / fall * rate; k++) { const t = k / rate; turn += pitch * (1 + rise * fall * t) / rate; d[from + k] += Math.sin(turn * 2 * Math.PI) * loud * rings * Math.exp(-fall * t); } };
   const bubble = (radius, loud, wait) => ring(3.26 / radius, 0.13 / radius + 0.0072 * radius ** -1.5, loud, wait, 0.1); // Minnaert's pitch for a bubble this many metres in radius, how soon it dies, and the slight rise as it nears the surface
-  if (kind === 'stone') { knock(touch, 0.5); hiss(any(0.002, 0.004), 1.2, 1800, 9000); hiss(any(0.006, 0.012), 0.25, 3000, 11000, 0.002); if (Math.random() < 0.35) bubble(any(0.0004, 0.0008), 0.18, any(0.004, 0.012)); } // wet stone: a hard tick, a crown of spray, now and then a tiny bubble in the film
+  const scatter = (many, loud) => { for (let n = Math.round(many * spray * Math.min(mm / 4.4, 1) ** 2 * any(0.6, 1.4)); n > 0; n--) land(any(0.0002, 0.0005), SOFT[kind] * 1.5, loud * Math.random() ** 2, any(0.002, 0.03)); }; // droplets half a millimetre wide, falling back at a metre or two a second
+  land(touch, SOFT[kind], 1, 0, kind === 'roof');
+  if (kind === 'stone') { scatter(14, 0.22); if (Math.random() < 0.35) bubble(any(0.0005, 0.0012), 0.15, any(0.004, 0.012)); } // wet stone: a hard tick, a few droplets, now and then a small bubble in the film
   else if (kind === 'water') { // the smallest drops always trap a tiny bubble, the middling ones hardly ever, the big ones often, and a large one
-    knock(touch, 0.25); hiss(0.004, 0.3, 1200, 7000); if (mm < 1.2) bubble(any(0.0002, 0.0003), 0.7, 0.002); else if (mm > 2.2) { if (Math.random() < 0.7) bubble(any(0.0006, 0.0022), 0.9, any(0.006, 0.02)); if (Math.random() < 0.4) bubble(any(0.0004, 0.001), 0.4, any(0.015, 0.04)); } }
-  else if (kind === 'leaves') { const f = any(180, 520); knock(touch * 2, 0.5); ring(f, f * 1.3, 0.55); ring(f * any(2.2, 3), f * 3, 0.3); hiss(any(0.004, 0.008), 0.9, 500, 3200); } // a limp blade: a soft slap that hardly rings
-  else if (kind === 'sand') { knock(touch * 3, 0.9); hiss(0.004, 0.8, 150, 1100); }
-  else { knock(touch, 0.2); SLAB.forEach((f, k) => ring(f * any(0.995, 1.005), 45 + f * 0.13, any(0.1, 1) * 0.6 / (1 + k * 0.45))); hiss(0.004, 0.25, 300, 1600); } // the roof from beneath: the slab's own dull notes
-  let sum = 0; for (const v of d) sum += v * v; const even = 0.12 * Math.sqrt(rate / sum); for (let k = 0; k < d.length; k++) d[k] *= even; return d;
+    scatter(6, 0.12); if (mm < 1.2) bubble(any(0.0002, 0.0003), 0.35, 0.002); else if (mm > 2.2) { if (Math.random() < 0.7) bubble(any(0.0006, 0.0022), 0.8, any(0.006, 0.02)); if (Math.random() < 0.4) bubble(any(0.0005, 0.0012), 0.35, any(0.015, 0.04)); } }
+  else if (kind === 'leaves') { const f = any(550, 1250); ring(f, f * 2.2, 1.3); ring(f * any(2, 3), f * 5, 0.5); scatter(5, 0.15); } // a limp blade, dead within a wave or two; recordings under trees are strongest at 600 to 1200 Hz
+  else if (kind === 'roof') SLAB.forEach((f, k) => ring(f * any(0.995, 1.005), 70 + f * 0.2, any(0.1, 1) * 0.14)); // the slab moves with the push, and rings a little
+  return level(d, 0.12, rate, rate);
+}
+/* How much louder or quieter than its plain power the ear finds each pitch: the usual A-weighting, near enough, sample by sample. */
+export function heard(d, rate) {
+  const by = f => 1 - Math.exp(-2 * Math.PI * f / rate), low = [20.6, 20.6, 107.7, 737.9].map(by), lows = [0, 0, 0, 0], high = by(12194); let a = 0, b = 0, sum = 0;
+  for (let v of d) { for (let k = 0; k < 4; k++) { lows[k] += (v - lows[k]) * low[k]; v -= lows[k]; } a += (v - a) * high; b += (a - b) * high; sum += b * b; } return sum * 1.585;
+}
+/* What the air takes, in decibels a metre, from ISO 9613-1's formulas, for a damp 15 degrees. */
+export function air(f, celsius = 15, damp = 90) {
+  const T = celsius + 273.15, t = T / 293.15, h = damp * 10 ** (-6.8346 * (273.16 / T) ** 1.261 + 4.6151), o = 24 + 40400 * h * (0.02 + h) / (0.391 + h), n = t ** -0.5 * (9 + 280 * h * Math.exp(-4.17 * (t ** (-1 / 3) - 1)));
+  return 8.686 * f * f * (1.84e-11 * t ** 0.5 + t ** -2.5 * (0.01275 * Math.exp(-2239.1 / T) / (o + f * f / o) + 0.1068 * Math.exp(-3352 / T) / (n + f * f / n)));
 }
 /* Steady rain on one kind of surface: a loop of `seconds`, whose end meets its beginning. Every drop is one of drop()'s, its size drawn from Marshall and Palmer's law for `rain` mm an hour, landing at its own distance. Biggest near ones are left to the close-up drops, as one that stands out would give the loop away. */
-export function wash(kind, rate, { seconds = 9, rain = 10, bright = 1, ring = 1 } = {}) {
-  const d = new Float32Array(Math.round(rate * seconds)), sizes = [1, 1.4, 1.8, 2.3, 2.8, 3.3, 3.9, 4.6], made = {}, thin = 4.1 * rain ** -0.21, mix = kind === 'air' ? ['stone', 'leaves', 'water'] : [kind];
-  for (const of of mix) made[of] = sizes.map(mm => Array.from({ length: 7 }, () => { const x = drop(of, mm, rate, { bright, ring }); let all = 0, run = 0, n = 0; for (const v of x) all += v * v; while (run < 0.998 * all) run += x[n] * x[n++]; return x.subarray(0, n); }));
+export function wash(kind, rate, { seconds = 9, rain = 10, sharp = 1, spray = 1, ring = 1 } = {}) {
+  const near = kind === 'air' ? 4 : 1.7, far = kind === 'air' ? 40 : 16, RINGS = 3, layers = Array.from({ length: RINGS }, () => new Float32Array(Math.round(rate * seconds))), d = new Float32Array(layers[0].length), sizes = [1, 1.4, 1.8, 2.3, 2.8, 3.3, 3.9, 4.6], made = {}, thin = 4.1 * rain ** -0.21, mix = kind === 'air' ? ['stone', 'leaves', 'water'] : [kind];
+  for (const of of mix) made[of] = sizes.map(mm => Array.from({ length: 7 }, () => { const x = drop(of, mm, rate, { sharp, spray, ring }); let all = 0, run = 0, n = 0; for (const v of x) all += v * v; while (run < 0.998 * all) run += x[n] * x[n++]; return x.subarray(0, n); }));
   const share = sizes.map((mm, k) => { const low = k ? (mm + sizes[k - 1]) / 2 : 0.8, high = sizes[k + 1] ? (mm + sizes[k + 1]) / 2 : 6; return speed(mm) * (Math.exp(-thin * low) - Math.exp(-thin * high)); }), total = share.reduce((a, b) => a + b); // how many of each size land
   // The small are so many that they only make an even hiss. So each size gets the root of its numbers, and each of its drops stands for the rest.
   const picks = share.map(v => Math.sqrt(v / total)), sum = picks.reduce((a, b) => a + b), many = Math.min(3800 * Math.sqrt(rain / 10), 7000) * seconds;
-  sizes.forEach((mm, k) => { const n = Math.round(many * picks[k] / sum), stands = Math.sqrt(vigour(mm) * share[k] / total * many / n), near = mm > 3 || kind === 'air' ? 4 : 1.7, far = kind === 'air' ? 40 : 16;
-    for (let q = 0; q < n; q++) { const set = made[mix[q % mix.length]][k], x = set[Math.floor(Math.random() * 7)], away = Math.sqrt(near ** 2 + Math.random() * (far ** 2 - near ** 2)), loud = stands / away * (Math.random() < 0.5 ? -1 : 1); let at = Math.floor(Math.random() * d.length); for (let j = 0; j < x.length; j++) { d[at] += x[j] * loud; if (++at === d.length) at = 0; } } });
-  return level(d, 0.12);
+  sizes.forEach((mm, k) => { const n = Math.round(many * picks[k] / sum), stands = Math.sqrt(vigour(mm) * share[k] / total * many / n), from = Math.max(near, mm * 1.6);
+    for (let q = 0; q < n; q++) { const set = made[mix[q % mix.length]][k], x = set[Math.floor(Math.random() * 7)], away = Math.sqrt(from ** 2 + Math.random() * (far ** 2 - from ** 2)), to = layers[Math.min(Math.floor(Math.log(away / near) / Math.log(far / near) * RINGS), RINGS - 1)], loud = stands / away * (Math.random() < 0.5 ? -1 : 1); let at = Math.floor(Math.random() * d.length); for (let j = 0; j < x.length; j++) { to[at] += x[j] * loud; if (++at === d.length) at = 0; } } });
+  layers.forEach((l, k) => { const away = near * (far / near) ** ((k + 0.5) / RINGS); let f = 2000; while (f < 20000 && air(f) * away < 3) f *= 1.05; const x = 1 - Math.exp(-2 * Math.PI * f / rate); let a = 0; for (let j = -4000; j < l.length; j++) { a += (l[j < 0 ? j + l.length : j] - a) * x; if (j >= 0) d[j] += a; } }); // the farther ring by ring, the duller; the filter is run in over the end, so the loop still has no seam
+  return level(d, 0.12, rate);
 }
-export function level(d, to) { let sum = 0; for (const v of d) sum += v * v; const by = to / Math.sqrt(sum / d.length); for (let k = 0; k < d.length; k++) d[k] *= by; return d; }
+/* Brings d to a level: by plain power, or as the ear hears it if given the rate. over: how many samples' worth, if not its own length. */
+export function level(d, to, rate = 0, over = d.length) { if (rate) { const by = to / Math.sqrt(heard(d, rate) / over); for (let k = 0; k < d.length; k++) d[k] *= by; return d; } let sum = 0; for (const v of d) sum += v * v; const by = to / Math.sqrt(sum / d.length); for (let k = 0; k < d.length; k++) d[k] *= by; return d; }
 
 /* ---- stand-ins, for stage two to replace. The rain's are kept only for the bench to compare with ---- */
 export const LOOK = { stone: ['highpass', 2600, 0.7, 260], leaves: ['bandpass', 1700, 0.8, 420], sand: ['lowpass', 900, 0.5, 900], water: ['bandpass', 1100, 1.6, 150], surf: ['lowpass', 520, 0.4, 0], roof: ['bandpass', 420, 1.2, 120], air: ['highpass', 3800, 0.5, 1200] }; // filter, its pitch, its sharpness, drops a second (0: a steady wash)

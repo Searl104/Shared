@@ -13,10 +13,10 @@
 import { detours } from './bending.js';
 // pitch: about where each sound mostly lies; low ones bend round corners best
 export const KINDS = {
-  stone: { name: 'Rain on stone', color: 0x9db4f2, pitch: 2500, loud: 1 }, leaves: { name: 'Rain on leaves', color: 0x86d06a, pitch: 1700, loud: 0.7 }, sand: { name: 'Rain on sand', color: 0xf0c987, pitch: 700, loud: 0.35 },
-  water: { name: 'Rain on water', color: 0x4cc3df, pitch: 1100, loud: 0.8 }, surf: { name: 'Surf', color: 0xffffff, pitch: 300, loud: 2.2 }, roof: { name: 'Rain on the roof', color: 0xd59bf0, pitch: 420, loud: 0.45 },
+  stone: { name: 'Rain on stone', color: 0x9db4f2, pitch: 2500, loud: 1 }, leaves: { name: 'Rain on leaves', color: 0x86d06a, pitch: 1100, loud: 0.7 }, sand: { name: 'Rain on sand', color: 0xf0c987, pitch: 1000, loud: 0.35 },
+  water: { name: 'Rain on water', color: 0x4cc3df, pitch: 2200, loud: 0.8 }, surf: { name: 'Surf', color: 0xffffff, pitch: 300, loud: 2.2 }, roof: { name: 'Rain on the roof', color: 0xd59bf0, pitch: 420, loud: 0.45 },
   fire: { name: 'Fire', color: 0xff8a4c, pitch: 600 }, chime: { name: 'Chimes', color: 0xffe9a0, pitch: 1000 }, frog: { name: 'Frog', color: 0x2fe0a0, pitch: 500 }, bird: { name: 'Bird', color: 0xff9ecb, pitch: 3000 },
-  air: { name: 'Rain in the air', color: 0x9fb4bb, pitch: 5000 } }; // these four are sources: how loud each is stands with it, as its power
+  air: { name: 'Rain in the air', color: 0x9fb4bb, pitch: 2200 } }; // these four are sources: how loud each is stands with it, as its power
 // What a bounce does: the share of loudness it keeps, the pitch above which it swallows the rest, and how much it scatters (0 a mirror, 1 every way).
 export const BOUNCE = { stone: { name: 'stone', keeps: 0.8, above: 6000, rough: 0.12 }, water: { name: 'water', keeps: 0.95, above: 12000, rough: 0.04 }, sand: { name: 'sand', keeps: 0.35, above: 1500, rough: 0.5 }, leaves: { name: 'leaves', keeps: 0.18, above: 900, rough: 0.9 } };
 const SHALLOW = 0.45, CELL = 0.8, MEMORY = 1.4, MOST = 24, ECHOES = 22, BENDS = 10; // metres deep; metres; seconds; volumes heard straight, by a bounce, and round a corner

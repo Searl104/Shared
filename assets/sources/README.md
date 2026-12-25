@@ -38,3 +38,7 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 ## The shelter
 
 `shelter/shelter.glb` is the shelter the island page builds in code, unwrapped, with base colour, normal and occlusion maps baked from the page's own stone shader. In metres, origin on the platform. `shelter/bake.js` rebuilds it from `island/index.html`; `shelter.png` shows it.
+
+## The tower
+
+`tower/tower.glb` is a raised hilltop built from the stones in `stones/parts`, carrying `shelter/shelter.glb`, with a stair down to the head of the island's trail. Metres; `scenes[0].extras.island_origin` says where it stands. `node tower/survey.js` reads the ground, trail and small stone sites off the island page, `python3 tower/build.py` builds the model and checks the sites are in sight from its floor (terrain only), and `tower/tower.png` shows it.

@@ -1,0 +1,76 @@
+partdown 3
+part "Cradle" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#8a6a3c"
+  made by cast then machine
+
+  // The plate on the lectern's back carries both great wheels, and reaches down to guide the bar.
+  sketch back_plan on xz(-368 mm) {
+    rail = rect(986 mm, 60 mm, center: [0, -30 mm], corner: 4 mm)
+    seats = repeat(circle(r: 58 mm), at: [[-240 mm, 20 mm], [240 mm, 20 mm]])
+    tail = polygon([[-120 mm, -55 mm], [120 mm, -55 mm], [76 mm, -150 mm], [-76 mm, -150 mm]])
+    outline = rail + seats + tail
+  }
+  back = extrude(back_plan, 9 mm, down: true)
+
+  // Axles of the great wheels.
+  sketch axle_plan on xz(-376 mm) { axles = repeat(circle(d: 36 mm), at: [[-240 mm, 20 mm], [240 mm, 20 mm]]) }
+  axles = extrude(axle_plan, 52 mm, down: true)
+  sketch cap_plan on xz(-426 mm) { caps = repeat(ngon(6, across: 58 mm), at: [[-240 mm, 20 mm], [240 mm, 20 mm]]) }
+  caps = extrude(cap_plan, 12 mm, down: true)
+
+  // Keeps the toothed bar upright as it sinks.
+  sketch cheek_plan on xz(-376 mm) { cheeks = rect(18 mm, 40 mm, center: [-64 mm, -128 mm]) + rect(18 mm, 40 mm, center: [64 mm, -128 mm]) }
+  cheeks = extrude(cheek_plan, 46 mm, down: true)
+  sketch strap_plan on xz(-420.5 mm) { strap = rect(146 mm, 40 mm, center: [0, -128 mm], corner: 4 mm) }
+  strap = extrude(strap_plan, 9 mm, down: true)
+
+  // Rails along the sides, with three bearings each for the hinge shafts.
+  sketch side_plan on yz(486 mm) { rail = rect(738 mm, 50 mm, center: [5 mm, -35 mm]) }
+  side_rail = extrude(side_plan, 7 mm)
+  sketch side_b_plan on yz(-486 mm) { rail = rect(738 mm, 50 mm, center: [5 mm, -35 mm]) }
+  side_rail_b = extrude(side_b_plan, 7 mm, down: true)
+  sketch bearing0_plan on xz(362 mm) {
+    eye = circle(d: 48 mm, center: [520 mm, 20 mm])
+    foot = polygon([[486 mm, -40 mm], [494 mm, -40 mm], [538 mm, 2 mm], [520 mm, 20 mm], [486 mm, 10 mm]])
+    outline = eye + foot - circle(d: 26.8 mm, center: [520 mm, 20 mm])
+  }
+  bearing0 = extrude(bearing0_plan, 40 mm, down: true)
+  sketch bearing1_plan on xz(20 mm) {
+    eye = circle(d: 48 mm, center: [520 mm, 20 mm])
+    foot = polygon([[486 mm, -40 mm], [494 mm, -40 mm], [538 mm, 2 mm], [520 mm, 20 mm], [486 mm, 10 mm]])
+    outline = eye + foot - circle(d: 26.8 mm, center: [520 mm, 20 mm])
+  }
+  bearing1 = extrude(bearing1_plan, 40 mm, down: true)
+  sketch bearing2_plan on xz(-306 mm) {
+    eye = circle(d: 48 mm, center: [520 mm, 20 mm])
+    foot = polygon([[486 mm, -40 mm], [494 mm, -40 mm], [538 mm, 2 mm], [520 mm, 20 mm], [486 mm, 10 mm]])
+    outline = eye + foot - circle(d: 26.8 mm, center: [520 mm, 20 mm])
+  }
+  bearing2 = extrude(bearing2_plan, 40 mm, down: true)
+  sketch bearing3_plan on xz(362 mm) {
+    eye = circle(d: 48 mm, center: [-520 mm, 20 mm])
+    foot = polygon([[-486 mm, -40 mm], [-494 mm, -40 mm], [-538 mm, 2 mm], [-520 mm, 20 mm], [-486 mm, 10 mm]])
+    outline = eye + foot - circle(d: 26.8 mm, center: [-520 mm, 20 mm])
+  }
+  bearing3 = extrude(bearing3_plan, 40 mm, down: true)
+  sketch bearing4_plan on xz(20 mm) {
+    eye = circle(d: 48 mm, center: [-520 mm, 20 mm])
+    foot = polygon([[-486 mm, -40 mm], [-494 mm, -40 mm], [-538 mm, 2 mm], [-520 mm, 20 mm], [-486 mm, 10 mm]])
+    outline = eye + foot - circle(d: 26.8 mm, center: [-520 mm, 20 mm])
+  }
+  bearing4 = extrude(bearing4_plan, 40 mm, down: true)
+  sketch bearing5_plan on xz(-306 mm) {
+    eye = circle(d: 48 mm, center: [-520 mm, 20 mm])
+    foot = polygon([[-486 mm, -40 mm], [-494 mm, -40 mm], [-538 mm, 2 mm], [-520 mm, 20 mm], [-486 mm, 10 mm]])
+    outline = eye + foot - circle(d: 26.8 mm, center: [-520 mm, 20 mm])
+  }
+  bearing5 = extrude(bearing5_plan, 40 mm, down: true)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame slide = place(origin: [0, 404 mm, 20 mm], z: [0, 0, -1], x: [1, 0, 0])
+  frame axle_left = place(origin: [-240 mm, 404 mm, 20 mm], z: [0, 1, 0], x: [1, 0, 0])
+  frame axle_right = place(origin: [240 mm, 404 mm, 20 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame hinge_left = place(origin: [-520 mm, 0, 20 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame hinge_right = place(origin: [520 mm, 0, 20 mm], z: [0, 1, 0], x: [1, 0, 0])
+}

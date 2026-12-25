@@ -79,7 +79,9 @@
         return { at: compass(sx, sz), wide: clamp(Math.sqrt(-2 * Math.log(clamp(Math.hypot(sx, sz) / all, 0.3, 0.999))), 0.22, 1.2), far: off / all, fills: all, p: beat(edge[(a + b) >> 1]) % 1, lasts: LOOP / 16 };
       }) : [];
       said.rocks = closest(rocks, 3, 34).map(({ m, at, far, edge }) => ({ who: m.who, at, far, edge })); said.gaps = closest(nooks, 4, 38).map(({ m, at, far, edge }) => ({ who: m.who, at, far, edge, deep: m.deep, wide: m.wide }));
-      said.columns = builds.stones.filter(s => s.id === 'risers' && s.deep).map(s => { const up = s.up * s.deep / METER, fast = Math.abs(up - (s.wasUp ?? up)) / dt; s.wasUp = up; s.fast = (s.fast ?? 0) + (fast - (s.fast ?? 0)) * 0.25; return { who: s.m.x + ' ' + s.m.z, at: compass(s.m.x - x, s.m.z - z), far: Math.hypot(s.m.x - x, s.m.z - z, s.m.y - y) / METER, fast: s.fast > 5e-4 ? s.fast : 0, tall: clamp(s.deep / METER, 2.5, 8) }; }).filter(c => c.fast && c.far < 80).sort((a, b) => a.far - b.far).slice(0, 2);
+      const lid = builds.casing, book = lid?.t !== null && builds.stones.find(s => s.id === 'book'), lids = []; // the casing round the book grinds as it opens, higher than a whole column
+      if (book) { lid.fast = (lid.fast ?? 0) + (Math.abs(lid.down - (lid.was ?? lid.down)) * 2 / dt - (lid.fast ?? 0)) * 0.4; lid.was = lid.down; lids.push({ who: 'casing', at: compass(book.m.x - x, book.m.z - z), far: Math.hypot(book.m.x - x, book.m.z - z, book.m.y - y) / METER, fast: lid.fast > 5e-4 ? lid.fast : 0, tall: 2 }); }
+      said.columns = lids.concat(builds.stones.filter(s => s.id === 'risers' && s.deep).map(s => { const up = s.up * s.deep / METER, fast = Math.abs(up - (s.wasUp ?? up)) / dt; s.wasUp = up; s.fast = (s.fast ?? 0) + (fast - (s.fast ?? 0)) * 0.25; return { who: s.m.x + ' ' + s.m.z, at: compass(s.m.x - x, s.m.z - z), far: Math.hypot(s.m.x - x, s.m.z - z, s.m.y - y) / METER, fast: s.fast > 5e-4 ? s.fast : 0, tall: clamp(s.deep / METER, 2.5, 8) }; })).filter(c => c.fast && c.far < 80).sort((a, b) => a.far - b.far).slice(0, 2);
       if ((greenAt -= dt) < 0) { greenAt = 0.2; green = greenery(); } said.plants = green;
       return said;
     }

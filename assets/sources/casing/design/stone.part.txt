@@ -1,0 +1,13 @@
+partdown 3
+part "Hanging stone" {
+  material "Basalt" (density: 2900 kg/m3)
+  color "#565a66"
+  made by carve
+  param across = 146 mm in 110..160 mm "Across the flats"
+
+  // A slice of basalt column that pulls the bar down.
+  sketch stone_plan on xz(-376 mm) { slab = turn(ngon(6, across: across), 30 deg) }
+  stone = extrude(stone_plan, 96 mm, down: true)
+  worn = chamfer(edges(stone.start + stone.end, stone.sides), 6 mm)
+  frame top = place(origin: [0, 424 mm, 84.5 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

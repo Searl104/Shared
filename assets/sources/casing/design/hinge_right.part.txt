@@ -1,0 +1,39 @@
+partdown 3
+part "Hinge, right" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#9a7440"
+  made by cast then machine
+  param pinion_teeth: count = 16 in 12..24 "Teeth on the pinion"
+
+  // The shaft runs along the lectern's side and carries the pinion at the back.
+  sketch shaft_plan on xz(372 mm) { shaft = circle(d: 26 mm, center: [520 mm, 20 mm]) }
+  shaft = extrude(shaft_plan, 808 mm, down: true)
+  shaft_ends = chamfer(edges(shaft.start + shaft.end, shaft.sides), 4 mm)
+
+  // Meshes with the great wheel; a gap between two teeth faces it.
+  sketch pinion_plan on xz(-386 mm) { teeth = move(gear(pinion_teeth, module: 10 mm, turn: 11.25 deg, backlash: 0.4 mm, pressure_angle: 25 deg), by: [520 mm, 20 mm]) }
+  pinion = extrude(pinion_plan, 36 mm, down: true)
+
+  // Straps that hold the stone, wrapped round the shaft.
+  sketch strap_plan on xz(230 mm) {
+    leaf = rect(12 mm, 132 mm, center: [497 mm, 86 mm], corner: 3 mm)
+    knuckle = circle(d: 46 mm, center: [520 mm, 20 mm])
+    web = polygon([[491 mm, 20 mm], [520 mm, 20 mm], [520 mm, 43 mm], [503 mm, 62 mm], [491 mm, 62 mm]])
+    outline = leaf + knuckle + web
+  }
+  strap = extrude(strap_plan, 140 mm, down: true)
+  sketch strap_b_plan on xz(-90 mm) {
+    leaf = rect(12 mm, 132 mm, center: [497 mm, 86 mm], corner: 3 mm)
+    knuckle = circle(d: 46 mm, center: [520 mm, 20 mm])
+    web = polygon([[491 mm, 20 mm], [520 mm, 20 mm], [520 mm, 43 mm], [503 mm, 62 mm], [491 mm, 62 mm]])
+    outline = leaf + knuckle + web
+  }
+  strap_b = extrude(strap_b_plan, 140 mm, down: true)
+
+  // Rivets through the straps into the stone.
+  sketch rivet_plan on yz(501 mm) { rivets = repeat(circle(d: 20 mm), at: [[-200 mm, 122 mm], [-120 mm, 122 mm], [120 mm, 122 mm], [200 mm, 122 mm]]) }
+  rivets = extrude(rivet_plan, 8 mm)
+  rivet_rims = chamfer(edges(rivets.end), 3 mm)
+
+  frame hinge = place(origin: [520 mm, 0, 20 mm], z: [0, 1, 0], x: [1, 0, 0])
+}

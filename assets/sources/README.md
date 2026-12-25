@@ -53,3 +53,11 @@ The packing adds what a model can't hold: how leaves fold with distance, the pla
 ## The collection
 
 `collection/render.js` renders every stone together under one world-space basalt shader made from hypbr maps: `collection.png` and `close.png`. `collection/gallery.js` assembles each of the 7 column bases with each of the 10 caps under the same shader: `gallery.png` and `gallery-back.png`.
+
+## The casing round the book
+
+`casing/casing.glb`: two halves of a basalt bed that lie shut over the book by night, and the works that open them at sunrise. A hanging stone sinks 167.5 mm; the toothed bar it hangs from turns two bronze wheels, they turn the hinges, and the halves swing up and out through 120 degrees. The file holds nine pieces, each standing on its own pivot, and the whole opening as an animation, "Wake" (8 seconds). It is in metres, Y up, with its origin where the book lies.
+
+It was designed as real parts in 3D Builds, with every joint and tooth true and no collisions through its travel. `design/` has those part files, and `design.py FOLDER` writes them. To change the shape: edit `design.py`, run it, run `light.py design FOLDER` (plain-cut teeth, fewer sides to a round), export each part from there as STL, then `make.py FOLDER` and `pack.py`, and move `casing.js` to `assets/data/`.
+
+In the page, `encase` in `engine/builds/builds.js` moves it, from the same few sizes.

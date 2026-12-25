@@ -1,0 +1,31 @@
+partdown 3
+part "Toothed bar and moon" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#9a7440"
+  made by cast then machine
+
+  // Teeth on both sides turn both great wheels at once.
+  sketch bar_plan on xz(-388 mm) {
+    bar = rect(55 mm, 572 mm, center: [0, 19 mm])
+    tooth = polygon([[-50 mm, -3 mm], [-50 mm, 3 mm], [-27 mm, 13.7 mm], [27 mm, 13.7 mm], [50 mm, 3 mm], [50 mm, -3 mm], [27 mm, -13.7 mm], [-27 mm, -13.7 mm]])
+    teeth = repeat(tooth, at: [[0, -27.124 mm], [0, 4.292 mm], [0, 35.708 mm], [0, 67.124 mm], [0, 98.540 mm], [0, 129.956 mm], [0, 161.372 mm], [0, 192.788 mm], [0, 224.204 mm], [0, 255.620 mm]])
+    outline = bar + teeth
+  }
+  bar = extrude(bar_plan, 30 mm, down: true)
+
+  // A small moon on top: it stands over the closed stone by night, and sets as the casing opens.
+  sketch moon_plan on xz(-394 mm) {
+    disc = circle(r: 46 mm, center: [0, 346 mm])
+    bite = circle(r: 38 mm, center: [15 mm, 357 mm])
+    stem = polygon([[-20 mm, 295 mm], [20 mm, 295 mm], [8 mm, 312 mm], [-8 mm, 312 mm]])
+    outline = disc - bite + stem
+  }
+  moon = extrude(moon_plan, 18 mm, down: true)
+
+  // Jaws that hold the hanging stone.
+  sketch jaw_plan on xz(-380 mm) { jaw = rect(96 mm, 46 mm, center: [0, -262 mm], corner: 6 mm) }
+  jaw = extrude(jaw_plan, 88 mm, down: true)
+
+  frame slide = place(origin: [0, 404 mm, 20 mm], z: [0, 0, -1], x: [1, 0, 0])
+  frame stone = place(origin: [0, 424 mm, -285.5 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

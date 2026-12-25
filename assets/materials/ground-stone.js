@@ -179,10 +179,16 @@ const stoneVertex = /* glsl */`
   varying float vClean; // 1 where no moss grows: under a roof, or freshly laid
   varying vec3 vCap; // where on a column's top, and whether it wears the weathered texture
   varying float vSunk; // how far a rising column still has to climb: its rock moves with it
+  #ifdef TURNS
+    varying vec3 vRest, vAcross, vAlong; // where on the stone itself, and which way the stone is turned
+  #endif
   ${GROW}
   void main() {
     vec4 w = vec4((instanceMatrix * vec4(position.x, position.y + grow(instanceMatrix[3].xyz), position.z, 1.0)).xyz, 1.0);
     vRoot = instanceMatrix[3].xyz; vSunk = instanceMatrix[2].w; vClean = instanceMatrix[0].w; vCap = vec3(instanceMatrix[1].w > 1.5 ? aWrap : position.xz / 0.205, instanceMatrix[1].w);
+    #ifdef TURNS
+      vRest = position * length(instanceMatrix[0].xyz) + 40.0; vAcross = normalize(instanceMatrix[0].xyz); vAlong = normalize(instanceMatrix[1].xyz);
+    #endif
     vWorld = w.xyz;
     mat3 M = mat3(instanceMatrix); // a stretched stone's faces turn the other way from its corners, so divide by the stretch
     vN = normalize(M * (normal / vec3(dot(M[0], M[0]), dot(M[1], M[1]), dot(M[2], M[2]))));
@@ -191,7 +197,7 @@ const stoneVertex = /* glsl */`
   }
 `;
 // One stone, four ways, so that plain rock does not carry the book's tooling with it. PLAIN: rock and nothing else. CAPPED: with a worn top that holds rain.
-// SIGNED: with the calendar's signs. BAKED: a model with its own colours, the cover over the lectern. None of these: everything carved, woven or bound.
+// TURNS: painted by its own places, not the world's, for stone that swings. SIGNED: with the calendar's signs. BAKED: a model with its own colours, the cover over the lectern. None of these: everything carved, woven or bound.
 const stoneFragment = /* glsl */`
   precision highp float;
   uniform sampler2D uPaint, uShade, uDetail, uGrain, uCaps, uWrap, uBump;
@@ -202,6 +208,9 @@ const stoneFragment = /* glsl */`
   varying float vClean; // 1 where no moss grows: under a roof, or freshly laid
   varying vec3 vCap; // where on a column's top, and whether it wears the weathered texture
   varying float vSunk;
+  #ifdef TURNS
+    varying vec3 vRest, vAcross, vAlong;
+  #endif
   #if defined(PLAIN) || defined(CAPPED) || defined(SIGNED)
     #define ROCK
   #endif
@@ -285,7 +294,12 @@ const stoneFragment = /* glsl */`
     vec3 seen = cross(dFdx(vWorld), dFdy(vWorld));
     if (dot(seen, eye - vWorld) * dot(seen, N) < 0.0) N = -N;
     float up = vWorld.y - land(vWorld.xz).r;
-    vec3 spot = vWorld - vRoot; lay(vWorld + vec3(0.0, vSunk, 0.0), N);
+    vec3 spot = vWorld - vRoot;
+    #ifdef TURNS
+      mat3 turnedBy = mat3(vAcross, vAlong, cross(vAcross, vAlong)); lay(vRest, N * turnedBy); // a stone that swings carries its grain with it
+    #else
+      lay(vWorld + vec3(0.0, vSunk, 0.0), N);
+    #endif
     float grain = rock(uDetail, 9.0).g, tone = bed, pool = 0.0, rained = 0.0, gloss = 1.0, film = 0.0, mossy = 1.0, sky_ = 1.0, cover = 0.0, away = length(vWorld - cameraPosition);
     #ifdef BAKED
       // Its colours are painted on: stone, honed panels, moss and damp. From close by, the live grain of the rock is laid over them, finer than any picture could hold.
@@ -302,7 +316,7 @@ const stoneFragment = /* glsl */`
     c *= 1.0 + (broken(uGrain, 8.0).b - 0.5) * 1.5; // chipped, pitted faces
     #ifndef ROCK
     if (WHAT > 5.5) { // a book: tooled leather, paper, brass
-      float part = floor(vStone.y + 0.5), moved = step(9.5, part), h = 0.0, near_ = 1.0 - smoothstep(18.0, 70.0, length(vWorld - cameraPosition));
+      float part = floor(vStone.y + 0.5), aged = step(19.5, part); part -= aged * 10.0; float moved = step(9.5, part), h = 0.0, near_ = 1.0 - smoothstep(18.0, 70.0, length(vWorld - cameraPosition));
       part -= moved * 10.0; vec2 p = vCap.xy; float fine = max(fwidth(p.x), fwidth(p.y)) + 0.002;
       float hide = texture2D(uDetail, p * 1.9 + 0.3).g, pores = texture2D(uGrain, p * 1.35 + part * 0.37).b, worn = texture2D(uDetail, p * 0.33 + 0.6).b;
       if (part < 1.5 || (part > 3.5 && part < 4.5)) {
@@ -328,6 +342,7 @@ const stoneFragment = /* glsl */`
         c = mix(vec3(0.270, 0.190, 0.115), vec3(0.520, 0.450, 0.335), rim * 0.75 + 0.25 * leaves) * (0.74 + 0.26 * leaves + 0.26 * thin); c *= mix(0.55, 1.0, rim); h = (thin - 0.5) * 0.006; gloss = 0.05;
       } else if (part < 3.5) { // old brass, darker in its dips
         c = mix(vec3(0.120, 0.085, 0.035), vec3(0.560, 0.370, 0.120), smoothstep(0.25, 0.8, worn * 0.5 + pores * 0.55)); h = (pores - 0.5) * 0.004; gloss = 2.4;
+        if (aged > 0.5) { c = mix(c * vec3(0.50, 0.50, 0.62), vec3(0.060, 0.115, 0.100), smoothstep(0.50, 0.72, hide * 0.55 + worn * 0.45) * 0.75); gloss = 1.5; } // bronze that has stood in sea air: brown, with green where the damp sits
       } else if (part < 5.5) { c = vec3(0.045, 0.105, 0.150) * (0.75 + 0.5 * hide) * (1.0 - 0.3 * smoothstep(0.7, 0.9, abs(p.x))); gloss = 0.5; } // a blue silk ribbon
       else if (part > 7.5) { // the lining: marbled paper, combed blue, ochre and rust
         vec2 q = p * 1.1 + 0.35 * vec2(texture2D(uDetail, p * 0.16).b, texture2D(uDetail, p.yx * 0.16 + 0.4).b); float comb = abs(fract(p.x * 3.2) - 0.5), wave = q.y * 3.2 + comb * 1.3 + 1.6 * texture2D(uDetail, p * 0.22 + 0.7).g, vein = fract(wave), hue = fract(floor(wave) * 0.381);
@@ -427,6 +442,9 @@ const stoneFragment = /* glsl */`
       if (feel > 0.01) {
         vec2 t = broken(uBump, 8.0).rg * 2.0 - 1.0; vec3 lean = mix(sideA, sideB, turned_) * t.x + mix(upA, upB, turned_) * t.y; float close = 1.0 - smoothstep(12.0, 48.0, away);
         if (close > 0.0) { t = rock(uBump, 2.7).rg * 2.0 - 1.0; lean += (sideA * t.x + upA * t.y) * 0.7 * close; } // finer, for when we stand before it
+        #ifdef TURNS
+          lean = turnedBy * lean;
+        #endif
         N = normalize(N + (lean - N * dot(lean, N)) * feel * 0.8);
       }
     #endif

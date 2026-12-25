@@ -61,7 +61,7 @@
     };
   }
   const stoneLook = (...defines) => Object.assign(material(stoneVertex, stoneFragment, { defines: Object.fromEntries(defines.map(d => [d, 1])) }), { isStone: true });
-  const plainStone = stoneLook('PLAIN'), cappedStone = stoneLook('CAPPED'), signedStone = stoneLook('SIGNED'), bakedStone = stoneLook('BAKED'), stoneMaterial = stoneLook();
+  const plainStone = stoneLook('PLAIN'), cappedStone = stoneLook('CAPPED'), signedStone = stoneLook('SIGNED'), bakedStone = stoneLook('BAKED'), turningStone = stoneLook('PLAIN', 'TURNS'), stoneMaterial = stoneLook();
   const cullStones = standStones(scene, plainStone), cullReflected = standStones(reflected, material(stoneVertex, stoneFragment, { defines: { MIRROR: 1, PLAIN: 1 } }));
   // A stone's reflection lies on the water between it and us. If that spot is dry land, nobody can see it.
   const reflects = plot => plot.stones.some(({ x, z, top }) => {

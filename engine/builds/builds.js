@@ -127,10 +127,11 @@
       return { book, bookcover: cover_, bookstraps: done() };
     })());
     geometry.shelter = unpackModel(THREE, SHELTER); // the cover over the lectern, from assets/sources/shelter/shelter.glb
+    Object.assign(geometry, unpackCasing(THREE)); // the stone casing round the book, from assets/sources/casing/casing.glb
     COLUMNS.forEach((name, kind) => { geometry[name] = shapes[kind]; });
     const wrap = new Uint16Array(Uint8Array.from(atob(WRAP_AT), c => c.charCodeAt(0)).buffer);
     geometry.plinth.setAttribute('aWrap', new THREE.BufferAttribute(wrap, 2, true));
-    const lookOf = name => name === 'shelter' ? bakedStone : /^cap/.test(name) ? cappedStone : /^(boulder|seat)/.test(name) || COLUMNS.includes(name) ? plainStone : /^(mono|pillar|slab)/.test(name) ? signedStone : stoneMaterial;
+    const lookOf = name => name === 'shelter' ? bakedStone : /^casing/.test(name) ? CASING.shapes[name.slice(6)][2] ? stoneMaterial : turningStone : /^cap/.test(name) ? cappedStone : /^(boulder|seat)/.test(name) || COLUMNS.includes(name) ? plainStone : /^(mono|pillar|slab)/.test(name) ? signedStone : stoneMaterial;
     for (const name in geometry) {
       made[name] = [[scene, lookOf(name)], [casters, caster]].map(([to, look]) => { const mesh = add(to, new THREE.InstancedMesh(geometry[name], look, HOLD)); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.visible = false; return mesh; });
     }
@@ -217,11 +218,26 @@
     const BOOK = { near: 14, far: 19, hinge: [0.285, 0.55], over: 196.5 * Math.PI / 180, slide: -0.32, edge: [1.878, 0.555], free: 58 * Math.PI / 180, seconds: 2.3, wide: 3.9 }, opened = new Map(), hingeOn = new THREE.Matrix4(), swung = new THREE.Matrix4(), told = new THREE.Vector3();
     const about = (m, [x, y], angle) => m.multiply(hingeOn.makeTranslation(x / BOOK.wide, y / BOOK.wide, 0)).multiply(hingeOn.makeRotationZ(angle)).multiply(hingeOn.makeTranslation(-x / BOOK.wide, -y / BOOK.wide, 0));
     const smooth = (a, b, t) => { t = Math.min(Math.max((t - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+    /* Before the book, the casing. By night two halves of a basalt bed lie shut over it. As the sun clears the sea the hanging stone slips, catches, and sinks; the toothed bar it hangs from turns the great wheels,
+       they turn the hinges, and the halves swing up and out. At sunset the book shuts first, then the stone. When time is hurried, so is this. */
+    const CASE = { sink: 0.1675, pinion: 0.08, wheel: 0.2, seconds: 8, t: null, down: 0, on: new THREE.Matrix4(), one: new THREE.Matrix4(), drawn: '' }; api.casing = CASE;
+    function encase(dt, still) {
+      const s = api.stones.find(s => s.id === 'book'), sun = uniforms.uSunNow.value.y; CASE.day = sun > (CASE.day ? -0.01 : 0.01); if (!s) return false;
+      const goal = CASE.day || opened.get(s.id + '/' + s.item)?.t > 0 ? 1 : 0; if (CASE.t === null || still) CASE.t = goal; else if (CASE.t !== goal) CASE.t = Math.min(Math.max(CASE.t + Math.sign(goal - CASE.t) * dt / (heaven.fast ? 1.6 : CASE.seconds), 0), 1);
+      const mark = CASE.t + '/' + api.version; if (mark === CASE.drawn) return false; CASE.drawn = mark;
+      const t = CASE.t, down = CASE.down = CASE.sink * (0.03 * smooth(0, 0.09, t) + 0.97 * smooth(0.2, 1, t)), used = {}; CASE.on.makeRotationY(s.m.turn).scale(v.setScalar(METER * s.m.wide)).setPosition(s.m.x, s.m.y, s.m.z);
+      for (const [name, shape, x, y, z] of CASING.pieces) {
+        const left = name.endsWith('left') ? 1 : -1, turn = /^Wheel/.test(name) ? -left * down / CASE.wheel : /^(Hinge|Casing)/.test(name) ? left * down / CASE.pinion : 0, k = used[shape] = (used[shape] ?? -1) + 1;
+        CASE.one.copy(CASE.on).multiply(hingeOn.makeTranslation(x, y - (/^(Bar|Stone)/.test(name) ? down : 0), z)).multiply(hingeOn.makeRotationZ(turn));
+        for (const mesh of made['casing' + shape]) { mesh.setMatrixAt(k, CASE.one); if (mesh.material.isStone) { mesh.instanceMatrix.array[k * 16 + 3] = 1; mesh.instanceMatrix.array[k * 16 + 7] = CASING.shapes[shape][2] ? 6 : 0; } mesh.count = k + 1; mesh.visible = true; mesh.instanceMatrix.needsUpdate = true; (mesh.boundingSphere ??= new THREE.Sphere()).set(v.set(s.m.x, s.m.y, s.m.z), METER * 1.3); }
+      }
+      return true;
+    }
     api.leaf = (dt, eye, still) => { // true while a cover is moving
-      const books = api.stones.filter(s => s.shape === 'book'); let moving = false;
+      const books = api.stones.filter(s => s.shape === 'book'); let moving = encase(dt, still);
       books.forEach((s, k) => {
         const key = s.id + '/' + s.item, state = opened.get(key) ?? opened.set(key, { t: 0, wants: false, drawn: '' }).get(key); s.rest ??= s.place.clone();
-        const off = told.set(s.m.x, s.m.y, s.m.z).distanceTo(eye); state.wants = off < (state.wants ? BOOK.far : BOOK.near) * s.m.wide;
+        const off = told.set(s.m.x, s.m.y, s.m.z).distanceTo(eye); state.wants = off < (state.wants ? BOOK.far : BOOK.near) * s.m.wide && (s.id !== 'book' || CASE.day && CASE.t > 0.92);
         const goal = state.wants ? 1 : 0; if (state.t !== goal) state.t = still ? goal : Math.min(Math.max(state.t + Math.sign(goal - state.t) * dt / BOOK.seconds, 0), 1);
         const mark = state.t + '/' + k + '/' + api.version; if (mark === state.drawn) return;
         state.drawn = mark; moving = true;

@@ -1,0 +1,32 @@
+partdown 3
+assembly "Stone casing for the book" {
+  use lectern = part("lectern.part")
+  use book = part("book.part")
+  use cradle = part("cradle.part")
+  use bar = part("weight.part")
+  use stone = part("stone.part")
+  use wheel_left = part("wheel.part")
+  use wheel_right = part("wheel.part")
+  use hinge_left = part("hinge_left.part")
+  use hinge_right = part("hinge_right.part")
+  use casing_left = part("casing_left.part")
+  use casing_right = part("casing_right.part")
+
+  joint book_seat = fixed(lectern.seat, book.seat, same_way: true)
+  joint cradle_seat = fixed(lectern.seat, cradle.seat, same_way: true)
+
+  // The stone sinks 167.5 mm, and everything else follows it through the teeth.
+  joint sink = prismatic(cradle.slide, bar.slide, same_way: true, limit: 0..167.5 mm, at: 0 mm)
+  joint stone_hold = fixed(bar.stone, stone.top, same_way: true)
+  joint turn_left = revolute(cradle.axle_left, wheel_left.axle, same_way: true, follows: sink, per_turn: 1256.637 mm)
+  joint turn_right = revolute(cradle.axle_right, wheel_right.axle, follows: sink, per_turn: 1256.637 mm)
+  joint swing_left = revolute(cradle.hinge_left, hinge_left.hinge, same_way: true, follows: sink, per_turn: 502.655 mm)
+  joint swing_right = revolute(cradle.hinge_right, hinge_right.hinge, same_way: true, follows: sink, per_turn: 502.655 mm)
+  joint hold_left = fixed(hinge_left.hinge, casing_left.hinge, same_way: true)
+  joint hold_right = fixed(hinge_right.hinge, casing_right.hinge, same_way: true)
+
+  pose asleep = [sink: 0 mm]
+  pose waking = [sink: 60 mm]
+  pose awake = [sink: 167.5 mm]
+  check no_collisions()
+}

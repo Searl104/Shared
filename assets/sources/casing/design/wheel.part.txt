@@ -1,0 +1,31 @@
+partdown 3
+part "Great wheel" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#a57c43"
+  made by cast then machine
+  param teeth: count = 40 in 30..50 "Teeth"
+  param thick = 34 mm in 20..36 mm "Thickness"
+
+  // Rim, six spokes and hub in one casting.
+  sketch wheel_plan on xz {
+    blank = gear(teeth, module: 10 mm, backlash: 0.4 mm, pressure_angle: 25 deg)
+    window = circle(r: 156 mm) - circle(r: 50 mm)
+    spoke = polygon([[0, -17 mm], [175 mm, -9 mm], [175 mm, 9 mm], [0, 17 mm]])
+    spokes = spin(spoke, count: 6)
+    bore = circle(d: 36.6 mm)
+    outline = blank - (window - spokes) - bore
+  }
+  wheel = extrude(wheel_plan, thick, both: true)
+
+  // A raised hub, front and back.
+  sketch hub_plan on xz { ring = circle(r: 38 mm) - circle(d: 36.6 mm) }
+  hub = extrude(hub_plan, 40 mm, both: true)
+
+  // A shallow ring turned into the rim, so that it catches the light.
+  sketch groove_plan on wheel.front { groove = circle(r: 176 mm) - circle(r: 167 mm) }
+  groove = cut(groove_plan, depth: 3 mm)
+  sketch groove_b_plan on wheel.back { groove = circle(r: 176 mm) - circle(r: 167 mm) }
+  groove_b = cut(groove_b_plan, depth: 3 mm)
+
+  frame axle = place(origin: [0, 0, 0], z: [0, 1, 0], x: [1, 0, 0])
+}

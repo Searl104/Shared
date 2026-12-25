@@ -5,6 +5,18 @@ function unpackModel(THREE, { corners, data }) { // corners: place, then place o
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.computeVertexNormals(); g.setAttribute('aWrap', new THREE.BufferAttribute(wrap, 2, true));
   for (const name of ['aStone', 'aColumn']) g.setAttribute(name, new THREE.BufferAttribute(new Uint8Array(order.length * 4), 4)); g.userData.columns = []; return g;
 }
+// The casing round the book: nine pieces cut from eight shapes, each about its own pivot, in metres. Bronze wears its picture by the side it shows.
+function unpackCasing(THREE) {
+  const all = new Int16Array(Uint8Array.from(atob(CASING.data), c => c.charCodeAt(0)).buffer), orders = new Uint16Array(all.buffer), out = {}; let v = 0, i = CASING.shapes.reduce((n, s) => n + s[0], 0) * 4;
+  CASING.shapes.forEach(([corners, long, bronze], n) => {
+    const at = new Float32Array(long * 3), stone = new Float32Array(long * 2), wrap = new Float32Array(long * 2);
+    for (let k = 0; k < long; k++) { const c = (v + orders[i + k]) * 4; for (let q = 0; q < 3; q++) at[k * 3 + q] = all[c + q] / 25000; stone[k * 2] = all[c + 3] / 255; stone[k * 2 + 1] = bronze ? 23 : 0; }
+    v += corners; i += long; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.computeVertexNormals(); const face = g.attributes.normal;
+    for (let k = 0; k < long; k++) { const x = Math.abs(face.getX(k)), y = Math.abs(face.getY(k)), z = Math.abs(face.getZ(k)), [a, b] = x > y && x > z ? [2, 1] : y > z ? [0, 2] : [0, 1]; wrap[k * 2] = at[k * 3 + a] * 5; wrap[k * 2 + 1] = at[k * 3 + b] * 5; }
+    g.setAttribute('aStone', new THREE.BufferAttribute(stone, 2)); g.setAttribute('aWrap', new THREE.BufferAttribute(wrap, 2)); g.setAttribute('aColumn', new THREE.BufferAttribute(new Uint8Array(long * 4), 4)); g.userData.columns = []; out['casing' + n] = g;
+  });
+  return out;
+}
 // Five clusters of three to five whole columns, two fallen lengths and two step columns, sculpted in Sculta and packed small. Each keeps flat, chiselled faces.
 function unpackRocks(THREE, table = ROCKS, packed = ROCK_DATA, first = 0) {
   const bytes = Uint8Array.from(atob(packed), c => c.charCodeAt(0)).buffer;

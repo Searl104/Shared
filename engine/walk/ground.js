@@ -15,7 +15,7 @@
       cells = new Map(); posts = natural.slice();
       for (const s of builds.stones) {
         const { box, m, shape } = s, wide = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2;
-        if (shape === 'book') continue;
+        if (shape === 'book') { if (s.id === 'book') for (const i of [-3.6, 3.6]) for (const k of [-1, 1]) posts.push({ x: m.x + Math.cos(m.turn) * i + Math.sin(m.turn) * k, z: m.z - Math.sin(m.turn) * i + Math.cos(m.turn) * k, r: 1.1, top: m.y + 2.4, solid: true }); continue; } // the halves of its casing, where they swing
         if (shape === 'shelter') { // six pillars, and a roof to come down on
           for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * (k + 0.5) - m.turn; posts.push({ x: m.x + Math.cos(a) * m.size * 0.63, z: m.z + Math.sin(a) * m.size * 0.63, r: m.size * 0.09, top: m.y + m.tall * 0.95 }); }
           posts.push({ x: m.x, z: m.z, r: m.size * 0.9, top: box.max.y, eaves: m.y + m.tall * 0.95 }); continue;

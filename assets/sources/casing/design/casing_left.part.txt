@@ -1,0 +1,145 @@
+partdown 3
+part "Casing, left half" {
+  material "Basalt" (density: 2900 kg/m3)
+  color "#4a4d57"
+  made by carve
+  param ceiling = 165 mm in 150..180 mm "Height of the hollow"
+  param seam_gap = 3 mm in 1..8 mm "Gap along the seam"
+
+  // One bed of stone, its inner edge running along the joints between the columns.
+  sketch bed_plan on xy(20 mm) {
+    c0 = polygon([[-45.50 mm, -184.58 mm], [45.80 mm, -237.29 mm], [45.80 mm, -342.71 mm], [-45.50 mm, -395.42 mm], [-136.80 mm, -342.71 mm], [-136.80 mm, -237.29 mm]])
+    c1 = polygon([[-227.50 mm, -184.58 mm], [-136.20 mm, -237.29 mm], [-136.20 mm, -342.71 mm], [-227.50 mm, -395.42 mm], [-318.80 mm, -342.71 mm], [-318.80 mm, -237.29 mm]])
+    c2 = polygon([[-409.50 mm, -184.58 mm], [-318.20 mm, -237.29 mm], [-318.20 mm, -342.71 mm], [-409.50 mm, -395.42 mm], [-500.80 mm, -342.71 mm], [-500.80 mm, -237.29 mm]])
+    c3 = polygon([[-136.50 mm, -26.96 mm], [-45.20 mm, -79.67 mm], [-45.20 mm, -185.09 mm], [-136.50 mm, -237.80 mm], [-227.80 mm, -185.09 mm], [-227.80 mm, -79.67 mm]])
+    c4 = polygon([[-318.50 mm, -26.96 mm], [-227.20 mm, -79.67 mm], [-227.20 mm, -185.09 mm], [-318.50 mm, -237.80 mm], [-409.80 mm, -185.09 mm], [-409.80 mm, -79.67 mm]])
+    c5 = polygon([[-500.50 mm, -26.96 mm], [-409.20 mm, -79.67 mm], [-409.20 mm, -185.09 mm], [-500.50 mm, -237.80 mm], [-591.80 mm, -185.09 mm], [-591.80 mm, -79.67 mm]])
+    c6 = polygon([[-45.50 mm, 130.66 mm], [45.80 mm, 77.95 mm], [45.80 mm, -27.47 mm], [-45.50 mm, -80.18 mm], [-136.80 mm, -27.47 mm], [-136.80 mm, 77.95 mm]])
+    c7 = polygon([[-227.50 mm, 130.66 mm], [-136.20 mm, 77.95 mm], [-136.20 mm, -27.47 mm], [-227.50 mm, -80.18 mm], [-318.80 mm, -27.47 mm], [-318.80 mm, 77.95 mm]])
+    c8 = polygon([[-409.50 mm, 130.66 mm], [-318.20 mm, 77.95 mm], [-318.20 mm, -27.47 mm], [-409.50 mm, -80.18 mm], [-500.80 mm, -27.47 mm], [-500.80 mm, 77.95 mm]])
+    c9 = polygon([[-136.50 mm, 288.28 mm], [-45.20 mm, 235.57 mm], [-45.20 mm, 130.15 mm], [-136.50 mm, 77.44 mm], [-227.80 mm, 130.15 mm], [-227.80 mm, 235.57 mm]])
+    c10 = polygon([[-318.50 mm, 288.28 mm], [-227.20 mm, 235.57 mm], [-227.20 mm, 130.15 mm], [-318.50 mm, 77.44 mm], [-409.80 mm, 130.15 mm], [-409.80 mm, 235.57 mm]])
+    c11 = polygon([[-500.50 mm, 288.28 mm], [-409.20 mm, 235.57 mm], [-409.20 mm, 130.15 mm], [-500.50 mm, 77.44 mm], [-591.80 mm, 130.15 mm], [-591.80 mm, 235.57 mm]])
+    c12 = polygon([[-45.50 mm, 445.90 mm], [45.80 mm, 393.19 mm], [45.80 mm, 287.77 mm], [-45.50 mm, 235.06 mm], [-136.80 mm, 287.77 mm], [-136.80 mm, 393.19 mm]])
+    c13 = polygon([[-227.50 mm, 445.90 mm], [-136.20 mm, 393.19 mm], [-136.20 mm, 287.77 mm], [-227.50 mm, 235.06 mm], [-318.80 mm, 287.77 mm], [-318.80 mm, 393.19 mm]])
+    c14 = polygon([[-409.50 mm, 445.90 mm], [-318.20 mm, 393.19 mm], [-318.20 mm, 287.77 mm], [-409.50 mm, 235.06 mm], [-500.80 mm, 287.77 mm], [-500.80 mm, 393.19 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = offset(c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10 + c11 + c12 + c13 + c14, -0.3 mm - seam_gap / 2) & block
+  }
+  bed = extrude(bed_plan, 166 mm)
+
+  // The heads of the columns, each broken off at a height of its own.
+  sketch head0_plan on xy(180 mm) {
+    c = polygon([[-45.50 mm, -188.96 mm], [42.00 mm, -239.48 mm], [42.00 mm, -340.52 mm], [-45.50 mm, -391.04 mm], [-133.00 mm, -340.52 mm], [-133.00 mm, -239.48 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head0 = extrude(head0_plan, 28 mm)
+  worn0 = chamfer(edges(head0.end, head0.sides), 7 mm)
+  sketch head1_plan on xy(180 mm) {
+    c = polygon([[-227.50 mm, -188.96 mm], [-140.00 mm, -239.48 mm], [-140.00 mm, -340.52 mm], [-227.50 mm, -391.04 mm], [-315.00 mm, -340.52 mm], [-315.00 mm, -239.48 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head1 = extrude(head1_plan, 35 mm)
+  worn1 = chamfer(edges(head1.end, head1.sides), 7 mm)
+  sketch head2_plan on xy(180 mm) {
+    c = polygon([[-409.50 mm, -188.96 mm], [-322.00 mm, -239.48 mm], [-322.00 mm, -340.52 mm], [-409.50 mm, -391.04 mm], [-497.00 mm, -340.52 mm], [-497.00 mm, -239.48 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head2 = extrude(head2_plan, 30 mm)
+  worn2 = chamfer(edges(head2.end, head2.sides), 7 mm)
+  sketch head3_plan on xy(180 mm) {
+    c = polygon([[-136.50 mm, -31.34 mm], [-49.00 mm, -81.86 mm], [-49.00 mm, -182.90 mm], [-136.50 mm, -233.42 mm], [-224.00 mm, -182.90 mm], [-224.00 mm, -81.86 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head3 = extrude(head3_plan, 69 mm)
+  worn3 = chamfer(edges(head3.end, head3.sides), 7 mm)
+  sketch head4_plan on xy(180 mm) {
+    c = polygon([[-318.50 mm, -31.34 mm], [-231.00 mm, -81.86 mm], [-231.00 mm, -182.90 mm], [-318.50 mm, -233.42 mm], [-406.00 mm, -182.90 mm], [-406.00 mm, -81.86 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head4 = extrude(head4_plan, 54 mm)
+  worn4 = chamfer(edges(head4.end, head4.sides), 7 mm)
+  sketch head5_plan on xy(180 mm) {
+    c = polygon([[-500.50 mm, -31.34 mm], [-413.00 mm, -81.86 mm], [-413.00 mm, -182.90 mm], [-500.50 mm, -233.42 mm], [-588.00 mm, -182.90 mm], [-588.00 mm, -81.86 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head5 = extrude(head5_plan, 41 mm)
+  worn5 = chamfer(edges(head5.end, head5.sides), 7 mm)
+  sketch head6_plan on xy(180 mm) {
+    c = polygon([[-45.50 mm, 126.28 mm], [42.00 mm, 75.76 mm], [42.00 mm, -25.28 mm], [-45.50 mm, -75.80 mm], [-133.00 mm, -25.28 mm], [-133.00 mm, 75.76 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head6 = extrude(head6_plan, 117 mm)
+  worn6 = chamfer(edges(head6.end, head6.sides), 7 mm)
+  sketch head7_plan on xy(180 mm) {
+    c = polygon([[-227.50 mm, 126.28 mm], [-140.00 mm, 75.76 mm], [-140.00 mm, -25.28 mm], [-227.50 mm, -75.80 mm], [-315.00 mm, -25.28 mm], [-315.00 mm, 75.76 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head7 = extrude(head7_plan, 76 mm)
+  worn7 = chamfer(edges(head7.end, head7.sides), 7 mm)
+  sketch head8_plan on xy(180 mm) {
+    c = polygon([[-409.50 mm, 126.28 mm], [-322.00 mm, 75.76 mm], [-322.00 mm, -25.28 mm], [-409.50 mm, -75.80 mm], [-497.00 mm, -25.28 mm], [-497.00 mm, 75.76 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head8 = extrude(head8_plan, 45 mm)
+  worn8 = chamfer(edges(head8.end, head8.sides), 7 mm)
+  sketch head9_plan on xy(180 mm) {
+    c = polygon([[-136.50 mm, 283.90 mm], [-49.00 mm, 233.38 mm], [-49.00 mm, 132.34 mm], [-136.50 mm, 81.82 mm], [-224.00 mm, 132.34 mm], [-224.00 mm, 233.38 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head9 = extrude(head9_plan, 75 mm)
+  worn9 = chamfer(edges(head9.end, head9.sides), 7 mm)
+  sketch head10_plan on xy(180 mm) {
+    c = polygon([[-318.50 mm, 283.90 mm], [-231.00 mm, 233.38 mm], [-231.00 mm, 132.34 mm], [-318.50 mm, 81.82 mm], [-406.00 mm, 132.34 mm], [-406.00 mm, 233.38 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head10 = extrude(head10_plan, 64 mm)
+  worn10 = chamfer(edges(head10.end, head10.sides), 7 mm)
+  sketch head11_plan on xy(180 mm) {
+    c = polygon([[-500.50 mm, 283.90 mm], [-413.00 mm, 233.38 mm], [-413.00 mm, 132.34 mm], [-500.50 mm, 81.82 mm], [-588.00 mm, 132.34 mm], [-588.00 mm, 233.38 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head11 = extrude(head11_plan, 26 mm)
+  worn11 = chamfer(edges(head11.end, head11.sides), 7 mm)
+  sketch head12_plan on xy(180 mm) {
+    c = polygon([[-45.50 mm, 441.52 mm], [42.00 mm, 391.00 mm], [42.00 mm, 289.96 mm], [-45.50 mm, 239.44 mm], [-133.00 mm, 289.96 mm], [-133.00 mm, 391.00 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head12 = extrude(head12_plan, 82 mm)
+  worn12 = chamfer(edges(head12.end, head12.sides), 7 mm)
+  sketch head13_plan on xy(180 mm) {
+    c = polygon([[-227.50 mm, 441.52 mm], [-140.00 mm, 391.00 mm], [-140.00 mm, 289.96 mm], [-227.50 mm, 239.44 mm], [-315.00 mm, 289.96 mm], [-315.00 mm, 391.00 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head13 = extrude(head13_plan, 62 mm)
+  worn13 = chamfer(edges(head13.end, head13.sides), 7 mm)
+  sketch head14_plan on xy(180 mm) {
+    c = polygon([[-409.50 mm, 441.52 mm], [-322.00 mm, 391.00 mm], [-322.00 mm, 289.96 mm], [-409.50 mm, 239.44 mm], [-497.00 mm, 289.96 mm], [-497.00 mm, 391.00 mm]])
+    block = rect(600 mm, 762 mm, center: [-190 mm, -15 mm])
+    outline = c & block
+  }
+  head14 = extrude(head14_plan, 27 mm)
+  worn14 = chamfer(edges(head14.end, head14.sides), 7 mm)
+
+  // The hollow that the book lies in, open toward the other half.
+  sketch hollow_plan on xy(20 mm) {
+    hollow = rect(560 mm, 640 mm, center: [-160 mm, 0], corner: 14 mm)
+  }
+  hollow = cut(hollow_plan, depth: ceiling - 20 mm, from: 20 mm - ceiling)
+
+  frame hinge = place(origin: [-520 mm, 0, 20 mm], z: [0, -1, 0], x: [1, 0, 0])
+}

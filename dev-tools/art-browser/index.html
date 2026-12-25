@@ -98,7 +98,7 @@ function stone(tone) {
 }
 const loader = new GLTFLoader(), kept = new Map();
 const load = m => { if (!kept.has(m.id)) kept.set(m.id, loader.loadAsync(UP + m.file).then(({ scene: s }) => {
-  s.traverse(o => { if (!o.isMesh) return; const own = o.material, tone = own.color.clone().convertLinearToSRGB().r; o.userData = { own: !!own.map, stone: own.map ? own : stone(tone), tones: new THREE.MeshStandardMaterial({ color: own.color, roughness: .85 }), wire: new THREE.MeshBasicMaterial({ color: '#2a2230', wireframe: true }) }; });
+  s.traverse(o => { if (!o.isMesh) return; const own = o.material, tone = own.color.clone().convertLinearToSRGB().r; o.userData = { own: !!own.map, stone: own.map || own.metalness > 0.5 ? own : stone(tone), tones: new THREE.MeshStandardMaterial({ color: own.color, roughness: .85 }), wire: new THREE.MeshBasicMaterial({ color: '#2a2230', wireframe: true }) }; });
   if (m.spread) s.traverse(o => { if (!o.isMesh) return; const g = o.geometry; g.computeBoundingBox(); g.translate(-6 * Math.round((g.boundingBox.min.x + g.boundingBox.max.x) / 12), 0, 0); }); // saved with its columns 6 apart
   const box = new THREE.Box3().setFromObject(s); return { s, box, size: box.getSize(new THREE.Vector3()) };
 }).catch(e => { kept.delete(m.id); throw e; })); return kept.get(m.id); };

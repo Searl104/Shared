@@ -4,9 +4,9 @@ Name scripts to check only those: check.py pack-dais.py grain.py"""
 import pathlib, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 here = pathlib.Path(__file__).resolve().parent
-page = ''.join((here.parent / 'data' / n).read_text() for n in ('packed-art.js', 'column-parts.js', 'bump.js', 'skins.js', 'plant-models.js', 'seats.js'))
+page = ''.join((here.parent / 'data' / n).read_text() for n in ('packed-art.js', 'column-parts.js', 'bump.js', 'skins.js', 'plant-models.js', 'seats.js', 'shelter.js'))
 jobs = (('stones', 'pack-whole.py', 'rocks-whole.js'), ('stones', 'pack-parts.py', 'parts.js'), ('stones', 'pack-mono.py', 'mono.js'), ('stones', 'pack-seat.py', 'seat.js'),
-        ('stones', 'pack-dais.py', 'dais.js'), ('stones', 'wrap.py', 'wrap.js'), ('textures', 'grain.py', 'grain.js'), ('textures', 'bump.py', 'bump.js'), ('plants', 'pack-skins.py', 'skins.js'), ('plants', 'pack-plants.js', 'plant-models.js'))
+        ('stones', 'pack-dais.py', 'dais.js'), ('stones/shelter', 'pack.js', 'shelter.js'), ('stones', 'wrap.py', 'wrap.js'), ('textures', 'grain.py', 'grain.js'), ('textures', 'bump.py', 'bump.js'), ('plants', 'pack-skins.py', 'skins.js'), ('plants', 'pack-plants.js', 'plant-models.js'))
 jobs = [j for j in jobs if not sys.argv[1:] or j[1] in sys.argv[1:]]
 with tempfile.TemporaryDirectory() as t:
     t = pathlib.Path(t) / 'assets/sources'; shutil.copytree(here, t)

@@ -18,14 +18,14 @@ Everything is worked out live from physics. There are no recordings, no loops, a
 Things too many to count, such as distant rain and foam, are noise in the shape of their notes. That is what the sum of countless rings becomes.
 
 ## Reaching the ears
-Sounds come from twelve compass directions that stay put while the head turns. Each reaches the two ears a little apart, with the far ear in the head's shadow (Brown and Duda's sphere, 8.75 cm). Moist air takes the high notes with distance. A shore fades slowly, being a line and not a point. The stone roof gives back a short echo.
+Sounds come from ninety compass directions, four degrees apart, that stay put while the head turns. A source that moves glides between them, and a voice falls silent before it is lent to another source, so nothing leaps. Each reaches the two ears a little apart, with the far ear in the head's shadow (Brown and Duda's sphere, 8.75 cm). Moist air takes the high notes with distance. A shore fades slowly, being a line and not a point. The stone roof gives back a short echo.
 
 ## Kept in step with the picture
 The surf follows the foam's own beat, the wind follows the gust that bends the grass, and every drip is one that is drawn.
 
 ## Changing it
 - **Balance:** each source has one plain number for loudness in `physics.js`. Outdoor levels guided them: surf at the water's edge about 20 dB over gentle rain, and rain, wind and grass near one another.
-- **Hearing one source alone:** send `{ mix: { surf: 0, rain: 1, ... } }` to the sound node.
+- **In the island:** Controls, then Balance the sounds (`engine/sound/balance.js`). A slider and an Only button for each source, and a ring that shows where each is heard. The owner's setting is kept in `laser/mix`. A slider at 50% is a quarter of the loudness number, at 200% four times.
 - **Cost:** about a tenth of one processor core on the machine it was written on. If the audio thread falls behind, it lets fewer things ring at once.
 - **Check:** `node dev-tools/checks/island-sound.js`.
 

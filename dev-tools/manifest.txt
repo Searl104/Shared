@@ -14,6 +14,7 @@ engine/builds/commands.js
 assets/world/recipes.js
 engine/builds/layout.js
 assets/data/seats.js
+assets/data/shelter.js
 assets/world/land.js
 assets/materials/pebbles.js
 assets/materials/ground-stone.js
@@ -47,6 +48,7 @@ engine/input/sticks-keys.js
 dev-tools/in-page/collision-view.js
 engine/sound/physics.js
 engine/sound/sound.js
+engine/sound/balance.js
 engine/core/render.js
 assets/world/calendar-ring.js
 engine/laser/laser.js

@@ -2,7 +2,7 @@
 import json,struct,base64,math,io
 import numpy as np
 from PIL import Image,ImageFilter
-names=["cap1","cap2","cap3","plinth","shelter"]; counts=[]; V=b''; I=b''
+names=["cap1","cap2","cap3","plinth"]; counts=[]; V=b''; I=b''
 for name in names:
     b=open(f'dais/{name}.glb','rb').read(); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); B=b[28+n:]; cap=name.startswith('cap')
     def acc(k):

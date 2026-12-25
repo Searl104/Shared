@@ -3,8 +3,10 @@
      Browsers allow no sound before a tap, so it waits for the Sound button, and on later visits for the first touch. */
   const sound = (() => {
     const KIND = { stone: 0, leaves: 1, sand: 2, water: 3 }, LOUD = [1, 0.7, 0.35, 0.8], compass = (x, z) => Math.atan2(x, -z);
-    const spots = [1.5, 3.5, 8, 18, 40].flatMap((r, i) => Array.from({ length: 10 }, (_, k) => { const a = (k + i * 0.38) / 10 * Math.PI * 2; return { x: Math.sin(a), z: -Math.cos(a), way: Math.round(a / Math.PI * 6) % 12, r, of: 'stone', high: 1.6 }; })); // metres about the head
-    const eye = new THREE.Vector3(), was = new THREE.Vector3(), head = [0, 0, 0], api = { get on() { return on; }, get ctx() { return ctx; }, get ready() { return ready; }, said: null, load: null };
+    const spots = [1.5, 3.5, 8, 18, 40].flatMap((r, i) => Array.from({ length: 18 }, (_, k) => { const way = k * 5 + i, a = way / 45 * Math.PI; return { x: Math.sin(a), z: -Math.cos(a), way, r, of: 'stone', high: 1.6 }; })); // ninety, metres about the head, one to each way that the physics hears along
+    const KINDS = [[0.0045, 0.0016, 0.5], [0.003, 0.0012, 0.8], [0.0050, 0.0021, 0.4], [0.0024, 0.0013, 0.9], [0.0018, 0.0009, 1]]; // widths of its stems and its leaves, and how freely it stands: bush, fern, reed, rush, dune grass
+    const eye = new THREE.Vector3(), was = new THREE.Vector3(), head = [0, 0, 0], api = { get on() { return on; }, get ctx() { return ctx; }, get ready() { return ready; }, said: null, load: null, mix: {}, shown: null, facing: () => facing(),
+      blend(mix) { Object.assign(api.mix, mix); if (ready) tell_({ mix }); }, watch(show) { api.shown = show; if (ready) tell_({ watch: !!show }); } }; // for the balance tool
     let ctx = null, out = null, tell_ = null, ready = false, starting = null, edge = null, rocks = null, nooks = null, turn = 0, owed = 0, on = false, loud = 1, air = 0, green = [], greenAt = 0, steps = 0, aloft = false, sinkFast = 0, beats = time, fresh = true;
 
     // The water's edge all the way round, in metres, a point every two or so.
@@ -12,8 +14,8 @@
     const beat = ([x, z]) => time / LOOP * 16 + (1.3 + x * METER * 0.013 - z * METER * 0.017) / (Math.PI * 2) + 0.2; // the shore's own breath, as in waterFragment
     function survey() {
       edge = shoreline(); const luck = m => { const n = Math.sin(m.x * 12.99 + m.z * 78.23) * 43758.55; return n - Math.floor(n); };
-      rocks = island.monoliths.filter(m => m.sea && island.height(m.x, m.z) < -0.5).map(m => ({ x: m.x / METER, z: m.z / METER }));
-      nooks = [...island.groups.filter(g => !g.sea), ...builds.stones.filter(s => s.shape === 'shelter').map(s => s.m)].map(m => { const deep = 0.28 + 0.5 * luck(m); return { x: m.x / METER, z: m.z / METER, deep, wide: 0.42 * (2.6 + 2.4 * luck({ x: m.z, z: m.x })) / (343 / 4 / (deep + 0.02)) }; }); // cracks between columns, each with the wind that makes it speak
+      rocks = island.monoliths.filter(m => m.sea && island.height(m.x, m.z) < -0.5).map((m, i) => ({ who: 'r' + i, x: m.x / METER, z: m.z / METER }));
+      nooks = [...island.groups.filter(g => !g.sea), ...builds.stones.filter(s => s.shape === 'shelter').map(s => s.m)].map((m, i) => { const deep = 0.28 + 0.5 * luck(m); return { x: m.x / METER, z: m.z / METER, who: 'n' + i, deep, wide: 0.42 * (2.6 + 2.4 * luck({ x: m.z, z: m.x })) / (343 / 4 / (deep + 0.02)) }; }); // cracks between columns, each with the wind that makes it speak
     }
 
     async function start() {
@@ -30,24 +32,24 @@
         // It watches how long its own work takes, and on a slow machine lets fewer things ring at once.
         const url = URL.createObjectURL(new Blob([`const make = ${islandPhysics}; registerProcessor('island', class extends AudioWorkletProcessor {
           constructor() { super(); this.sea = make(sampleRate); this.took = 0; this.done = 0; this.port.onmessage = e => this.sea.hear(e.data); }
-          process(_, [o]) { const t = Date.now(); this.sea.run(o[0], o[1] ?? o[0]); this.took += Date.now() - t; this.done += o[0].length;
+          process(_, [o]) { const t = Date.now(); this.sea.run(o[0], o[1] ?? o[0]); const heat = this.sea.heard(); if (heat) this.port.postMessage({ heat }); this.took += Date.now() - t; this.done += o[0].length;
             if (this.done > sampleRate * 2) { const load = this.took / this.done * sampleRate / 1000; this.sea.most = this.sea.most * (load > 0.45 ? 0.7 : load < 0.25 ? 1.15 : 1); this.port.postMessage({ load, live: this.sea.live, most: this.sea.most }); this.took = this.done = 0; }
             return true; } });`], { type: 'text/javascript' }));
         await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-        node = new AudioWorkletNode(ctx, 'island', { numberOfInputs: 0, outputChannelCount: [2] }); node.port.onmessage = e => { api.load = e.data; }; tell_ = m => node.port.postMessage(m);
+        node = new AudioWorkletNode(ctx, 'island', { numberOfInputs: 0, outputChannelCount: [2] }); node.port.onmessage = e => { if (e.data.heat) api.shown?.(e.data.heat); else api.load = e.data; }; tell_ = m => node.port.postMessage(m);
       } catch (e) { // The page around us may not allow the audio thread. Then the same physics runs in a worker, an eighth of a second ahead, and never holds up the picture.
         // Each slice is booked on the audio clock the moment it is made, so a slow frame can't break it.
         console.info('The sound runs in a worker here.', e?.message); const many = 2048, long = many / ctx.sampleRate; let next = 0, asked = 0, lead = 0.14; node = ctx.createGain();
-        const worker = new Worker(URL.createObjectURL(new Blob([`const sea = (${islandPhysics})(${ctx.sampleRate}); onmessage = e => { if (e.data !== 1) return sea.hear(e.data); const t = Date.now(), L = new Float32Array(${many}), R = new Float32Array(${many}); sea.run(L, R); const load = (Date.now() - t) / ${many} * ${ctx.sampleRate} / 1000; sea.most = load > 0.5 ? sea.most * 0.8 : sea.most + 2; postMessage([L, R, load], [L.buffer, R.buffer]); };`], { type: 'text/javascript' })));
+        const worker = new Worker(URL.createObjectURL(new Blob([`const sea = (${islandPhysics})(${ctx.sampleRate}); onmessage = e => { if (e.data !== 1) return sea.hear(e.data); const t = Date.now(), L = new Float32Array(${many}), R = new Float32Array(${many}); sea.run(L, R); const load = (Date.now() - t) / ${many} * ${ctx.sampleRate} / 1000; sea.most = load > 0.5 ? sea.most * 0.8 : sea.most + 2; postMessage([L, R, load, sea.heard()], [L.buffer, R.buffer]); };`], { type: 'text/javascript' })));
         const fill = () => { while (Math.max(next - ctx.currentTime, 0) + asked * long < lead) { asked++; worker.postMessage(1); } };
         worker.onmessage = ({ data }) => {
-          asked--; api.load = { load: data[2] }; const now = ctx.currentTime, slice = ctx.createBuffer(2, many, ctx.sampleRate), play = ctx.createBufferSource(); slice.copyToChannel(data[0], 0); slice.copyToChannel(data[1], 1);
+          asked--; api.load = { load: data[2] }; if (data[3]) api.shown?.(data[3]); const now = ctx.currentTime, slice = ctx.createBuffer(2, many, ctx.sampleRate), play = ctx.createBufferSource(); slice.copyToChannel(data[0], 0); slice.copyToChannel(data[1], 1);
           if (next < now) { if (next) { api.gaps = (api.gaps ?? 0) + 1; lead = Math.min(lead * 1.3, 0.9); } next = now + 0.02; } // it ran dry: keep further ahead from now on
           play.buffer = slice; play.connect(node); play.onended = () => { play.disconnect(); fill(); }; play.start(next); next += long; fill();
         };
         worker.onerror = () => console.warn('No sound here.'); tell_ = m => { worker.postMessage(m); fill(); }; fill();
       }
-      node.connect(out); api.node = node; ready = true;
+      node.connect(out); api.node = node; ready = true; tell_({ mix: api.mix }); tell_({ watch: !!api.shown });
     }
     const level = () => out?.gain.setTargetAtTime(on ? 2.2 * loud ** 2 : 0, ctx.currentTime, 0.4);
     const awake = () => { if (ctx) if (on && !paused && !document.hidden) ctx.resume(); else ctx.suspend(); };
@@ -55,36 +57,40 @@
     const under = (x, z) => { const y = island.height(x, z), top = y < -0.3 ? Math.max(footing.floor(x, z, 1e9), 0) : footing.floor(x, z, 1e9); let of = 'water'; if (y > -0.3 || top > 0.3) { const t = island.turf?.(x, z) ?? 1; of = top > y + 0.5 || t < 0.25 ? 'stone' : t < 0.6 ? 'sand' : 'leaves'; } return { of, top }; };
     function look(s) { const { of, top } = under((head[0] + s.x * s.r) * METER, (head[2] + s.z * s.r) * METER); s.of = of; s.high = Math.max(head[1] - top / METER, 0.8); }
     const closest = (list, n, reach) => { const near = []; for (const m of list) { const x = m.x - head[0], z = m.z - head[2], d = Math.hypot(x, z); if (d < reach) near.push({ m, at: compass(x, z), far: Math.hypot(Math.max(d - 1.2, 0.5), Math.max(head[1] - 4, 0)) }); } return near.sort((a, b) => a.far - b.far).slice(0, n); };
-    function greenery() { // the nearest plant in each of six ways, and how many stand with it
-      const x = head[0] * METER, z = head[2] * METER, reach = 14 * METER, ways = Array.from({ length: 6 }, () => ({ far: 1e9, n: 0 })); eye.set(x, head[1] * METER, z);
-      for (const bed of beds.values()) if (bed.box.distanceToPoint(eye) < reach) for (const p of bed.plants) { if (p.gone || p.kind === 5) continue; const d = Math.hypot(p.x - x, p.z - z, p.y + 3 - eye.y); if (d > reach) continue; const a = compass(p.x - x, p.z - z), w = ways[Math.floor(a / Math.PI * 3 + 6) % 6]; w.n++; if (d < w.far) { w.far = d; w.at = a; w.kind = p.kind; } }
-      return ways.map(w => w.n ? { at: w.at, far: Math.max(w.far / METER, 0.6), kind: w.kind, many: clamp(Math.sqrt(w.n) * 0.4, 0.4, 1.8), stands: 0.8 } : null);
+    function greenery() { // the plants in each of twelve ways, near ones counting most, so that passing one moves the sound smoothly
+      const x = head[0] * METER, z = head[2] * METER, reach = 14 * METER, ways = Array.from({ length: 12 }, (_, i) => ({ who: 'p' + i, sum: 0, x: 0, z: 0, stem: 0, leaf: 0, reeds: 0 })); eye.set(x, head[1] * METER, z);
+      for (const bed of beds.values()) if (bed.box.distanceToPoint(eye) < reach) for (const p of bed.plants) {
+        if (p.gone || p.kind === 5) continue; const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz, p.y + 3 - eye.y); if (d > reach) continue; const [stem, leaf, free] = KINDS[p.kind], m = d / METER, edge = 1 - d / reach, power = free * free / (1 + m * m / 4) * edge, a = compass(dx, dz) / Math.PI * 6 + 12, i = Math.floor(a), u = a - i;
+        for (const [k, part] of [[i % 12, 1 - u], [(i + 1) % 12, u]]) { const w = ways[k], q = power * part; w.sum += q; w.stem += q * Math.log(stem); w.leaf += q * Math.log(leaf); if (p.kind === 2) w.reeds += q; }
+      }
+      return ways.map((w, i) => w.sum > 1e-4 ? { who: w.who, at: i / 6 * Math.PI, far: 1, many: Math.min(0.4 * Math.sqrt(w.sum), 1.6), stem: Math.exp(w.stem / w.sum), leaf: Math.exp(w.leaf / w.sum), reeds: w.reeds / w.sum } : null).filter(Boolean);
     }
+    const facing = () => Math.atan2(camera.matrixWorld.elements[2], camera.matrixWorld.elements[0]);
     function listen(dt) {
-      for (let n = 0; n < 8; n++) look(spots[turn = (turn + 1) % spots.length]);
+      for (let n = 0; n < 14; n++) look(spots[turn = (turn + 1) % spots.length]);
       const x = head[0] * METER, y = head[1] * METER, z = head[2] * METER; let cover = 0, roof = null;
       for (const s of builds.stones) if (s.shape === 'shelter') { const m = s.m, wide = m.size * 0.9, d = Math.hypot(m.x - x, m.z - z), high = m.y + m.tall; if (y > m.y - 2 && y < high) { const u = clamp((wide - d) / (METER * 0.8) + 0.5, 0, 1); if (u > cover) { cover = u; roof = { x: m.x / METER, z: m.z / METER, r: wide / METER }; } } }
-      const said = { yaw: Math.atan2(camera.matrixWorld.elements[2], camera.matrixWorld.elements[0]), high: Math.max(head[1] - Math.max(island.height(x, z), 0) / METER, 0.3), under: cover, deep: y < -1 ? 1 : 0, air,
+      const said = { yaw: facing(), high: Math.max(head[1] - Math.max(island.height(x, z), 0) / METER, 0.3), under: cover, deep: y < -1 ? 1 : 0, air,
         wind: Math.sin(time * Math.PI * 2 / LOOP * 17 + x * 0.11 + z * 0.07) * 0.5 + 0.5, // the gust that is bending the grass here
-        spots: spots.map(s => ({ kind: KIND[s.of], way: s.way, r: s.r, high: s.high, loud: 0.45 * LOUD[KIND[s.of]] * s.r / Math.hypot(s.r, s.high) * (roof && Math.hypot(head[0] + s.x * s.r - roof.x, head[2] + s.z * s.r - roof.z) < roof.r ? 1 - cover : 1) })) };
-      let best = 0, near = 1e9; edge.forEach((p, k) => { const d = Math.hypot(p[0] - head[0], p[1] - head[2]); if (d < near) { near = d; best = k; } });
-      said.shore = edge.length ? [0, -3, 3, -9, 9].map((k, n) => { const p = edge[(best + k + edge.length) % edge.length], dx = p[0] - head[0], dz = p[1] - head[2]; return { at: compass(dx, dz), far: Math.hypot(dx, dz, Math.max(head[1] - 1.6, 0)), p: beat(p) % 1, lasts: LOOP / 16, share: [1, 0.8, 0.8, 0.6, 0.6][n] }; }) : [];
-      said.rocks = closest(rocks, 3, 34).map(({ at, far }) => ({ at, far })); said.gaps = closest(nooks, 3, 38).map(({ m, at, far }) => ({ at, far, deep: m.deep, wide: m.wide }));
-      said.columns = builds.stones.filter(s => s.id === 'risers' && s.deep).map(s => { const up = s.up * s.deep / METER, fast = Math.abs(up - (s.wasUp ?? up)) / dt; s.wasUp = up; s.fast = (s.fast ?? 0) + (fast - (s.fast ?? 0)) * 0.25; return { at: compass(s.m.x - x, s.m.z - z), far: Math.hypot(s.m.x - x, s.m.z - z, s.m.y - y) / METER, fast: s.fast > 5e-4 ? s.fast : 0, tall: clamp(s.deep / METER, 2.5, 8) }; }).filter(c => c.fast && c.far < 80).sort((a, b) => a.far - b.far).slice(0, 2);
-      if ((greenAt -= dt) < 0) { greenAt = 0.4; green = greenery(); } said.plants = green;
+        spots: spots.map(s => ({ kind: KIND[s.of], way: s.way, r: s.r, high: s.high, loud: 0.335 * LOUD[KIND[s.of]] * s.r / Math.hypot(s.r, s.high) * (roof && Math.hypot(head[0] + s.x * s.r - roof.x, head[2] + s.z * s.r - roof.z) < roof.r ? 1 - cover : 1) })) };
+      let best = 0, near = 1e9; edge.forEach((p, k) => { const q = edge[(k + 1) % edge.length], ax = q[0] - p[0], az = q[1] - p[1], u = clamp(((head[0] - p[0]) * ax + (head[2] - p[1]) * az) / (ax * ax + az * az || 1), 0, 1), d = Math.hypot(p[0] + ax * u - head[0], p[1] + az * u - head[2]); if (d < near) { near = d; best = k + u; } }); // the nearest place on the edge, and not only the nearest corner of it
+      said.shore = edge.length ? [0, -3, 3, -9, 9].map((k, n) => { const f = (best + k + edge.length) % edge.length, i = Math.floor(f), u = f - i, a = edge[i % edge.length], b = edge[(i + 1) % edge.length], p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], dx = p[0] - head[0], dz = p[1] - head[2]; return { who: 's' + n, at: compass(dx, dz), far: Math.hypot(dx, dz, Math.max(head[1] - 1.6, 0)), p: beat(p) % 1, lasts: LOOP / 16, share: [1, 0.8, 0.8, 0.6, 0.6][n] }; }) : [];
+      said.rocks = closest(rocks, 3, 34).map(({ m, at, far }) => ({ who: m.who, at, far })); said.gaps = closest(nooks, 3, 38).map(({ m, at, far }) => ({ who: m.who, at, far, deep: m.deep, wide: m.wide }));
+      said.columns = builds.stones.filter(s => s.id === 'risers' && s.deep).map(s => { const up = s.up * s.deep / METER, fast = Math.abs(up - (s.wasUp ?? up)) / dt; s.wasUp = up; s.fast = (s.fast ?? 0) + (fast - (s.fast ?? 0)) * 0.25; return { who: s.m.x + ' ' + s.m.z, at: compass(s.m.x - x, s.m.z - z), far: Math.hypot(s.m.x - x, s.m.z - z, s.m.y - y) / METER, fast: s.fast > 5e-4 ? s.fast : 0, tall: clamp(s.deep / METER, 2.5, 8) }; }).filter(c => c.fast && c.far < 80).sort((a, b) => a.far - b.far).slice(0, 2);
+      if ((greenAt -= dt) < 0) { greenAt = 0.2; green = greenery(); } said.plants = green;
       return said;
     }
     function drips(from, to) { // the roof's drops, each as it is seen to land
       for (const d of builds.falls ?? []) { const x = d.x / METER - head[0], z = d.z / METER - head[2], far = Math.hypot(x, z, head[1] - d.floor / METER); if (far > 16) continue; const a = (from / LOOP * d.trips + d.start) % 1, b = (to / LOOP * d.trips + d.start) % 1; if (a <= b ? a < d.lands && b >= d.lands : a < d.lands || b >= d.lands) tell_({ of: 'drip', at: compass(x, z), far, fell: Math.max(d.fell, 0.3), pool: d.pool, on: 'stone' }); }
     }
     function feet() {
-      const now = Math.floor(foot.stride / METER * 4.4 / Math.PI), hit = hard => tell_({ of: 'step', on: walking && foot.y < -0.3 ? 'water' : under(camera.position.x, camera.position.z).of, hard, at: 0 });
+      const now = Math.floor(foot.stride / METER * 4.4 / Math.PI), hit = hard => tell_({ of: 'step', on: walking && foot.y < -0.3 ? 'water' : under(camera.position.x, camera.position.z).of, hard, left: steps & 1 });
       if (walking) { if (!foot.landed) { aloft = true; sinkFast = Math.max(sinkFast, foot.drop ? 9.8 * foot.drop.t : foot.fall / METER); } else { if (aloft) hit(clamp(sinkFast / 6, 0.35, 1.8)); else if (now !== steps) hit(0.26 + 0.34 * clamp(Math.hypot(speed.x, speed.z) / METER / 7.5, 0, 1)); aloft = false; sinkFast = 0; } } else { aloft = false; sinkFast = 0; }
       steps = now;
     }
     // Every frame, from where the head is; what is around us is told twenty times a second.
     api.frame = dt => {
-      if (!ready || !on) { fresh = true; return; } feet(); owed += dt; if (owed < 0.05) return; dt = owed; owed = 0;
+      if (!ready || !on) { fresh = true; return; } feet(); owed += dt; if (owed < 0.05) { camera.updateMatrixWorld(); tell_({ yaw: facing() }); return; } dt = owed; owed = 0;
       camera.updateMatrixWorld(); camera.getWorldPosition(eye); if (fresh) { was.copy(eye); beats = time; fresh = false; }
       const went = eye.distanceTo(was) / METER / dt; was.copy(eye); if (went < 60) air += (went - air) * Math.min(dt * 8, 1); // a leap from place to place makes no wind
       head[0] = eye.x / METER; head[1] = eye.y / METER; head[2] = eye.z / METER; tell_(api.said = listen(dt)); drips(beats, time); beats = time;

@@ -47,6 +47,7 @@ In build order (`dev-tools/manifest.txt`).
 | `engine/input/sticks-keys.js` | Thumb sticks and keyboard |
 | `dev-tools/in-page/collision-view.js` | Paints what stops you |
 | `engine/sound/physics.js` | Every sound of the island, made live from physics on the audio thread: see `sound.md` |
+| `engine/sound/balance.js` | The sound balancer |
 | `engine/sound/sound.js` | The Sound button, and what it tells the physics about the ground, shore, plants and stones around us |
 | `engine/core/render.js` | The frame loop |
 | `assets/world/calendar-ring.js` | The ring's six signs |

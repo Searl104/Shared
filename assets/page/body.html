@@ -27,7 +27,8 @@
   <label class="plantrow" for="fov"><span>Field of view</span><output id="fovsays"></output></label>
   <input class="plantslide" id="fov" type="range" min="60" max="180" step="5">
   <div id="loudrow" hidden><label class="plantrow" for="loud"><span>Volume</span><output id="loudsays"></output></label>
-  <input class="plantslide" id="loud" type="range" min="0" max="150" step="5"></div>
+  <input class="plantslide" id="loud" type="range" min="0" max="150" step="5">
+  <button id="balanceopen" aria-expanded="false" aria-controls="balance">Balance the sounds</button></div>
   <div id="sizerow" hidden><label class="plantrow" for="size"><span>Your size in the headset</span><output id="sizesays"></output></label>
   <input class="plantslide" id="size" type="range" min="30" max="120" step="5"></div>
   <label class="plantrow" for="plantmost"><span>Plant distance, at most</span><output id="plantsays"></output></label>
@@ -56,6 +57,11 @@
     </tbody>
   </table>
   <p id="padline"></p>
+</dialog>
+<dialog id="balance" aria-label="Sound balance">
+  <div class="head"><b>Sound balance</b><button id="balanceshut">Close</button></div>
+  <div class="top"><canvas id="balancering" role="img" aria-label="Where each sound comes from. The top is the way you look."></canvas><div><p>Each spoke is a sound’s direction. Up is the way you look.</p><button id="balancereset">Reset all</button></div></div>
+  <div id="balancerows"></div>
 </dialog>
 <dialog id="marker" aria-label="Mark places">
   <div id="markkeys" role="group" aria-label="Marks at the laser"></div>

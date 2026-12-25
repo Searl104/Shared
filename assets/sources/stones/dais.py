@@ -1,4 +1,4 @@
-# The platform's column tops (same cross-section as the shore's "step"), the plinth and its shelter.
+# The platform's column tops (same cross-section as the shore's "step"), the plinth, and the first cover over it (the island's own is shelter/shelter.glb).
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 S={}
@@ -23,7 +23,7 @@ for k in range(6):
     parts.append(f'_p{k} = cyl(0.072, {0.98:.2f}, segs=6, z0=-0.03) | move({x:.4f},{y:.4f},0) | mat("p{k}", color=({.36+.07*(k*4%6):.2f},0.5,0.5))')
     parts.append(f'_b{k} = cyl(0.105, 0.075, segs=6, z0=-0.03) | bevel(top_rim, 0.012) | move({x:.4f},{y:.4f},0) | mat("q{k}", color=(0.45,0.5,0.5))')
     parts.append(f'_h{k} = cone(0.074, 0.115, 0.065, segs=6) | move({x:.4f},{y:.4f},0.9225) | mat("r{k}", color=(0.55,0.5,0.5))')
-S['shelter']='\n'.join(parts)+'''
+S['first-cover']='\n'.join(parts)+'''
 _r1 = cyl(0.860, 0.080, segs=6, z0=0.950) | bevel(top_rim, 0.018) | mat("s", color=(0.48,0.5,0.5))
 _r2 = cyl(0.640, 0.070, segs=6, z0=1.020) | bevel(top_rim, 0.018) | mat("t", color=(0.62,0.5,0.5))
 _r3 = cone(0.520, 0.110, 0.170, segs=6) | move(0,0,1.165) | mat("u", color=(0.42,0.5,0.5))

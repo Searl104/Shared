@@ -1,7 +1,8 @@
 /* Writes one .sculta per plant in assets/plants/plants.js, from the same code that builds them on the island.
    Run from this folder: node make.js   (needs `npm install three@0.188.0` somewhere on NODE_PATH)
    Then: sculta eval --no-strict --scene -o thorn.glb --render thorn.png thorn.sculta
-   Sculta is Z-up and in metres: 5 island units = 1 m. Understudy leaves (rank below 0) are left out. */
+   Sculta is Z-up and in metres: 5 island units = 1 m. Understudy leaves (rank below 0) are left out.
+   Every part is unwrapped; after the export, run `node atlas.js` to pack the UVs into one atlas per plant. */
 const fs = require('fs'), path = require('path'), THREE = require('three');
 const root = path.join(__dirname, '../../..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const maker = read('engine/foliage/plant-maker.js')
@@ -38,7 +39,7 @@ for (const plant of PLANTS) {
       const radius = (c, o) => mean(ring(o).map(p => [Math.hypot(...p.map((v, k) => v - c[k]))]).map(x => x))[0];
       shape = `tube([${pt(a)},${pt(b)}], r=${n((radius(a, 0) + radius(b, 1)) / 2 * 0.2)})`;
     }
-    out.push(`${name} = ${shape} | color(${colour})`);
+    out.push(`${name} = ${shape} | unwrap() | color(${colour})`);
   }
   fs.writeFileSync(path.join(__dirname, `${plant.id}.sculta`), out.join('\n') + '\n');
   console.log(plant.id, count, 'parts');

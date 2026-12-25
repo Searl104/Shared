@@ -25,4 +25,4 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 
 ## Plants
 
-`plants/` holds a `.sculta` model, `.glb` export and preview of each of the six plants in `assets/plants/plants.js`. `plants/make.js` writes the `.sculta` files from that code. The island still grows its plants from the code; nothing in the page uses these.
+`plants/` holds a `.sculta` model, `.glb` export and preview of each of the six plants in `assets/plants/plants.js`. `plants/make.js` writes the `.sculta` files from that code, and after exporting, `plants/atlas.js` packs each `.glb`'s UVs into one atlas and draws `*-uv.svg`. The island still grows its plants from the code; nothing in the page uses these.

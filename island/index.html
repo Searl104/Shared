@@ -4002,7 +4002,7 @@ async function start(saved) {
       foot.drop = foot.landed ? null : { from: foot.y, to: y, far, t: 0, takes: Math.max(Math.sqrt(2 * far / PULL), 0.1) }; foot.daze = 1;
       gimbal.spin = 0; gimbal.toPitch = foot.drop && !calm.matches ? gimbal.pitch : 0; gimbal.toZoom = 1; gimbal.busy = true; turnRate = 0;
     }
-    walking = yes; ui.toggle('walk', yes); letLegs();
+    walking = yes; ui.toggle('walk', yes); letLegs(); bumps.follow();
     if (!yes) { facing.x = gimbal.pitch; facing.z = 0; speed.set(0, 26, 0); foot.drop = null; foot.rush = 0; center(); takeOff(); } // up and away
     $('walk').setAttribute('aria-pressed', String(yes)); $('rightsays').textContent = yes ? 'Look' : 'Height · Turn'; $('status').textContent = hint();
     draw();
@@ -4340,13 +4340,15 @@ async function start(saved) {
         fill(floor.geometry, at);
       }
     };
-    api.show = to => {
+    api.show = (to, quiet) => {
       kind = to; group.visible = Boolean(to); drawn = ''; if (!to) job = null;
       $('bumps').setAttribute('aria-pressed', String(Boolean(to))); $('bumpsays').textContent = $('bumpsays').title = { walk: 'Collisions on foot. Green: you can walk. Red: blocked. Orange: a drop you can’t climb back. Blue: water, with a fence where it gets too deep.', fly: 'Collisions in the air. Red: solid, go round or over. Orange rings: low things that lift you over. Cyan grid: the lowest you can fly.' }[to] ?? 'Collisions: off.';
+      if (quiet) return draw();
       const words = to ? $('bumpsays').textContent : 'Collision view off.';
       tell(words); setTimeout(() => { if ($('note').textContent === words) tell(''); }, to ? 7000 : 1500); draw();
     };
     api.turn = () => { const mine = walking ? 'walk' : 'fly', other = walking ? 'fly' : 'walk'; api.show(!kind ? mine : kind === mine ? other : ''); }; // what stops us now, then the other, then off
+    api.follow = () => { const mine = walking ? 'walk' : 'fly'; if (kind && kind !== mine) api.show(mine, true); }; // taken to our feet, or to the air: show what stops us now, without a word
     return api;
   })();
 

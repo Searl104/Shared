@@ -77,13 +77,15 @@
         fill(floor.geometry, at);
       }
     };
-    api.show = to => {
+    api.show = (to, quiet) => {
       kind = to; group.visible = Boolean(to); drawn = ''; if (!to) job = null;
       $('bumps').setAttribute('aria-pressed', String(Boolean(to))); $('bumpsays').textContent = $('bumpsays').title = { walk: 'Collisions on foot. Green: you can walk. Red: blocked. Orange: a drop you can’t climb back. Blue: water, with a fence where it gets too deep.', fly: 'Collisions in the air. Red: solid, go round or over. Orange rings: low things that lift you over. Cyan grid: the lowest you can fly.' }[to] ?? 'Collisions: off.';
+      if (quiet) return draw();
       const words = to ? $('bumpsays').textContent : 'Collision view off.';
       tell(words); setTimeout(() => { if ($('note').textContent === words) tell(''); }, to ? 7000 : 1500); draw();
     };
     api.turn = () => { const mine = walking ? 'walk' : 'fly', other = walking ? 'fly' : 'walk'; api.show(!kind ? mine : kind === mine ? other : ''); }; // what stops us now, then the other, then off
+    api.follow = () => { const mine = walking ? 'walk' : 'fly'; if (kind && kind !== mine) api.show(mine, true); }; // taken to our feet, or to the air: show what stops us now, without a word
     return api;
   })();
 

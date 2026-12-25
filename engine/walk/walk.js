@@ -18,7 +18,7 @@
       foot.drop = foot.landed ? null : { from: foot.y, to: y, far, t: 0, takes: Math.max(Math.sqrt(2 * far / PULL), 0.1) }; foot.daze = 1;
       gimbal.spin = 0; gimbal.toPitch = foot.drop && !calm.matches ? gimbal.pitch : 0; gimbal.toZoom = 1; gimbal.busy = true; turnRate = 0;
     }
-    walking = yes; ui.toggle('walk', yes); letLegs();
+    walking = yes; ui.toggle('walk', yes); letLegs(); bumps.follow();
     if (!yes) { facing.x = gimbal.pitch; facing.z = 0; speed.set(0, 26, 0); foot.drop = null; foot.rush = 0; center(); takeOff(); } // up and away
     $('walk').setAttribute('aria-pressed', String(yes)); $('rightsays').textContent = yes ? 'Look' : 'Height · Turn'; $('status').textContent = hint();
     draw();

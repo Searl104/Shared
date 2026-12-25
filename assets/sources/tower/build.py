@@ -4,19 +4,14 @@ import io, json, struct, pathlib, numpy as np
 from PIL import Image
 here = pathlib.Path(__file__).parent; exec((here / 'sight.py').read_text().split("if __name__")[0])
 MAPS = pathlib.Path(__import__('os').environ.get('BASALT', str(here / 'maps')))
-FLOOR, DATUM, R, RINGS = 74.0, 54.0, 1.5, 8          # island units: the floor's height, the origin's, a column's corner radius, the tower's rings
+FLOOR, DATUM, R, RINGS = 70.0, 54.0, 1.5, 11         # island units: the floor's height, the origin's, a column's corner radius, the tower's rings
 # The hill's broad top is taken away: the ground is drawn in to the tower's foot and falls from there. It only ever goes down,
 # and eases back into the island's own ground by OUTER, so the patch drops into the island without a step.
 FOOT, FALL, INNER, OUTER = 52.0, 0.18, 50.0, 140.0
 H0 = H.copy(); gx, gz = np.meshgrid(np.arange(n) * step - half - C[0], np.arange(n) * step - half - C[1]); far = np.hypot(gx, gz)
-cone = FOOT - FALL * np.maximum(far - 21, 0); cut = np.maximum(H0 - cone, 0); cut = np.where(cut < 3, cut ** 2 / 6, cut - 1.5)   # rounded where it begins
+cone = FOOT - FALL * np.maximum(far - 28, 0); cut = np.maximum(H0 - cone, 0); cut = np.where(cut < 3, cut ** 2 / 6, cut - 1.5)   # rounded where it begins
 t_ = np.clip((far - INNER) / (OUTER - INNER), 0, 1); H = H0 - cut * (1 - t_ * t_ * (3 - 2 * t_))
-# Then the whole hill is widened: from the tower's foot outward, the ground is spread WIDE times as far, easing back into
-# the island's own ground between EASE and OUTER.
-WIDE, EASE, OUTER = 1.5, 130.0, 250.0
-dist = np.maximum(far, 1e-6); back = np.where(far > 21, 21 + (far - 21) / WIDE, far) / dist
-spread = ground(C[0] + gx * back, C[1] + gz * back); f_ = np.clip((far - EASE) / (OUTER - EASE), 0, 1); f_ = f_ * f_ * (3 - 2 * f_)
-H = spread + (H0 - spread) * f_
+EDGE = 1.5 * R * RINGS / 0.95   # the sight check stands at the floor's rim
 RISE = 1.1
 K = R / 0.2; TRAIL_HEAD = np.array(S['trail'][0])
 ahead = TRAIL_HEAD - C; LONG = np.hypot(*ahead); ahead /= LONG; across = np.array([-ahead[1], ahead[0]])
@@ -34,8 +29,8 @@ MID = 3 ** .5 * R * (RINGS + 1.5) * 0.93                      # about the middle
 foot = g_at(C + ahead * MID) + 0.35; rows = int((FLOOR - foot) / STEP_UP + .5); rise = (FLOOR - foot) / rows
 def climb(angle):                                             # the stair's height this far round
     return foot + rise * min(int(angle / SWEEP * (rows + 1)), rows)
-for q in range(-14, 30):
-    for r in range(-30, 22):
+for q in range(-18, 30):
+    for r in range(-32, 28):
         ring = max(abs(q), abs(r), abs(q + r)); u, v, p = spot(q, r); angle = np.arctan2(v, u) % (2 * np.pi)
         if angle > 2 * np.pi - 0.08: angle = 0.0
         if ring <= RINGS: tops[q, r], kind[q, r] = FLOOR, 'floor'

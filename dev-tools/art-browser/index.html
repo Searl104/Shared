@@ -98,13 +98,14 @@ function stone(tone) {
 }
 const loader = new GLTFLoader(), kept = new Map();
 const load = m => { if (!kept.has(m.id)) kept.set(m.id, loader.loadAsync(UP + m.file).then(({ scene: s }) => {
-  s.traverse(o => { if (!o.isMesh) return; const own = o.material, tone = own.color.clone().convertLinearToSRGB().r; o.userData = { stone: stone(tone), tones: new THREE.MeshStandardMaterial({ color: own.color, roughness: .85 }), wire: new THREE.MeshBasicMaterial({ color: '#2a2230', wireframe: true }) }; });
+  s.traverse(o => { if (!o.isMesh) return; const own = o.material, tone = own.color.clone().convertLinearToSRGB().r; o.userData = { own: !!own.map, stone: own.map ? own : stone(tone), tones: new THREE.MeshStandardMaterial({ color: own.color, roughness: .85 }), wire: new THREE.MeshBasicMaterial({ color: '#2a2230', wireframe: true }) }; });
   if (m.spread) s.traverse(o => { if (!o.isMesh) return; const g = o.geometry; g.computeBoundingBox(); g.translate(-6 * Math.round((g.boundingBox.min.x + g.boundingBox.max.x) / 12), 0, 0); }); // saved with its columns 6 apart
   const box = new THREE.Box3().setFromObject(s); return { s, box, size: box.getSize(new THREE.Vector3()) };
 }).catch(e => { kept.delete(m.id); throw e; })); return kept.get(m.id); };
 
 let look = 'stone', shown = null, chosen = null, tile = 0, map = 0, art;
 function draw() { if (!$('view').hidden) renderer.render(scene, camera); }
+function painted() { let own = false; shown?.s.traverse(o => { own ||= o.userData.own; }); return own; } // it wears its own pictures, so there is no rock to choose
 function dress(it) { it.s.traverse(o => { if (o.isMesh) o.material = o.userData[look]; }); }
 function put(it) {
   if (shown) scene.remove(shown.s); shown = it; dress(it); scene.add(it.s);
@@ -137,7 +138,7 @@ async function open(it) {
     map = 0; tile = 0; press('tile', 0); $('maps').replaceChildren(...it.maps.map((m, k) => { const b = make('button', m.name); b.dataset.v = k; b.setAttribute('aria-pressed', k === 0); return b; })); picture(); return;
   }
   try {
-    const got = await load(it); if (chosen !== it) return; put(got); draw(); const s = got.size;
+    const got = await load(it); if (chosen !== it) return; put(got); $('rock').hidden = look !== 'stone' || !!painted(); draw(); const s = got.size;
     facts([['Triangles', it.triangles.toLocaleString()], ['File', kb(it.bytes)], ['Width × height × depth', [s.x, s.y, s.z].map(n => n.toFixed(2)).join(' × ')]], it.file);
   } catch (e) { console.error(e); $('use').textContent = "This model couldn't be loaded. Choose it again to retry."; }
 }
@@ -147,7 +148,7 @@ const go = id => { if (location.hash.slice(1) === id) route(); else location.has
 function route() { const all = [...art.models, ...art.textures]; open(all.find(a => a.id === location.hash.slice(1)) ?? all[0]); }
 
 $('kind').onclick = e => { const v = e.target.dataset.v; if (v) { tab(v); if (Boolean(chosen?.maps) !== (v === 'textures')) go(art[v][0].id); } };
-$('look').onclick = e => { const v = e.target.dataset.v; if (!v) return; look = v; press('look', v); $('rock').hidden = v !== 'stone'; if (shown) dress(shown); draw(); };
+$('look').onclick = e => { const v = e.target.dataset.v; if (!v) return; look = v; press('look', v); $('rock').hidden = v !== 'stone' || !!painted(); if (shown) dress(shown); draw(); };
 $('maps').onclick = e => { const v = e.target.dataset.v; if (v) { map = +v; press('maps', v); picture(); } };
 $('tile').onclick = e => { const v = e.target.dataset.v; if (v) { tile = +v; press('tile', v); sheet(); } };
 $('made').ontoggle = async () => { const it = chosen; if (!$('made').open || $('recipe').textContent) return; const r = await fetch(UP + it.recipe).catch(() => null); if (chosen === it) $('recipe').textContent = r?.ok ? await r.text() : "The recipe couldn't be loaded."; };

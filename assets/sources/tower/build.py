@@ -5,6 +5,13 @@ from PIL import Image
 here = pathlib.Path(__file__).parent; exec((here / 'sight.py').read_text().split("if __name__")[0])
 MAPS = pathlib.Path(__import__('os').environ.get('BASALT', str(here / 'maps')))
 FLOOR, DATUM, R, RINGS = 70.0, 54.0, 1.5, 8          # island units: the floor's height, the origin's, a column's corner radius, the tower's rings
+# The hill's broad top is taken away: the ground is drawn in to the tower's foot and falls from there. It only ever goes down,
+# and eases back into the island's own ground by OUTER, so the patch drops into the island without a step.
+FOOT, FALL, INNER, OUTER = 52.0, 0.18, 50.0, 140.0
+H0 = H.copy(); gx, gz = np.meshgrid(np.arange(n) * step - half - C[0], np.arange(n) * step - half - C[1]); far = np.hypot(gx, gz)
+cone = FOOT - FALL * np.maximum(far - 21, 0); cut = np.maximum(H0 - cone, 0); cut = np.where(cut < 3, cut ** 2 / 6, cut - 1.5)   # rounded where it begins
+t_ = np.clip((far - INNER) / (OUTER - INNER), 0, 1); H = H0 - cut * (1 - t_ * t_ * (3 - 2 * t_))
+RISE = 1.1
 K = R / 0.2; TRAIL_HEAD = np.array(S['trail'][0])
 ahead = TRAIL_HEAD - C; LONG = np.hypot(*ahead); ahead /= LONG; across = np.array([-ahead[1], ahead[0]])
 TURN = -np.arctan2(ahead[1], ahead[0]); rng = np.random.default_rng(7)
@@ -14,13 +21,20 @@ g_at = lambda p: float(ground(np.array(p[0]), np.array(p[1])))
 
 # 1. where the columns stand and how high each is
 tops, kind = {}, {}
-front = ROW * RINGS; rows = int((LONG - front) / ROW + .5); foot = g_at(C + ahead * (front + rows * ROW)) + 0.35; rise = (FLOOR - foot) / rows
-for q in range(-14, 30):
-    for r in range(-30, 22):
+front = ROW * RINGS
+line = np.array([C + ahead * front] + [p for p in S['trail'] if np.hypot(*(np.array(p) - C)) > front])
+pts = [line[0]]
+for p, q_ in zip(line[:-1], line[1:]):
+    for t in np.linspace(0, 1, max(int(np.hypot(*(q_ - p)) * 4), 1) + 1)[1:]: pts.append(p + (q_ - p) * t)
+pts = np.array(pts); along = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+rows = next(i for i in range(1, 80) if FLOOR - i * RISE <= g_at(pts[np.searchsorted(along, i * ROW)]) + 0.35)
+for q in range(-14, 60):
+    for r in range(-60, 40):
         ring = max(abs(q), abs(r), abs(q + r)); u, v, p = spot(q, r)
+        d = np.hypot(*(pts - p).T); j = int(d.argmin()); i = int(along[j] / ROW + .5)
         if ring <= RINGS: tops[q, r], kind[q, r] = FLOOR, 'floor'
-        elif q > RINGS and q <= RINGS + rows and abs(v) <= 5.3:
-            tops[q, r], kind[q, r] = max(FLOOR - (q - RINGS) * rise, g_at(p) + 0.35), 'step'
+        elif 1 <= i <= rows and d[j] <= 5.3 and u > 0:
+            tops[q, r], kind[q, r] = max(FLOOR - i * RISE, g_at(p) + 0.35), 'step'
         elif ring <= RINGS + 2 and not (u > 0 and abs(v) < 8.5) and rng.random() < (0.85 if ring == RINGS + 1 else 0.55):
             share = rng.uniform(.3, .8) if ring == RINGS + 1 else rng.uniform(.1, .45)
             tops[q, r], kind[q, r] = g_at(p) + (FLOOR - g_at(p)) * share, 'skirt'
@@ -102,12 +116,31 @@ m = sg['materials'][0]; m['pbrMetallicRoughness']['baseColorTexture']['index'] +
 meshes.append({'name': 'shelter', 'primitives': [{'attributes': attrs, 'material': len(materials) - 1}]})
 shelter = len(nodes); nodes.append({'mesh': len(meshes) - 1, 'name': 'shelter', 'translation': metres(C[0], FLOOR, C[1]), 'rotation': turned(np.pi / 6)})
 roots = [shelter]
+# the ground: rings out to where it meets the island's own, the path painted on
+radii = np.r_[0, np.arange(3, 60, 1.5), np.arange(60, OUTER + 1, 4)]; spokes = 240; a_ = np.arange(spokes) / spokes * 2 * np.pi
+xz = C + radii[:, None, None] * np.stack([np.cos(a_), np.sin(a_)], 1)[None]; y_ = ground(xz[..., 0], xz[..., 1])
+gp = np.stack([(xz[..., 0] - C[0]) / 5, (y_ - DATUM) / 5, (xz[..., 1] - C[1]) / 5], -1)
+way = np.array(S['trail']); off = np.min(np.hypot(xz[..., 0, None] - way[:, 0], xz[..., 1, None] - way[:, 1]), axis=-1)
+worn = np.clip((4.5 - off) / 1.5, 0, 1)[..., None]
+colour = np.array([0.13, 0.19, 0.055]) * (1 - worn) + np.array([0.19, 0.12, 0.065]) * worn
+colour = colour * (0.85 + 0.3 * clouds(64, 5)[(xz[..., 1] * 7).astype(int) % 1024, (xz[..., 0] * 7).astype(int) % 1024])[..., None]
+at_ = lambda i, k: i * spokes + k % spokes
+idx = np.array([t for i in range(len(radii) - 1) for k in range(spokes) for t in ((at_(i, k), at_(i + 1, k + 1), at_(i + 1, k)), (at_(i, k), at_(i, k + 1), at_(i + 1, k + 1)))])
+flatp = gp.reshape(-1, 3); fn = np.cross(flatp[idx[:, 1]] - flatp[idx[:, 0]], flatp[idx[:, 2]] - flatp[idx[:, 0]])
+if fn[:, 1].sum() < 0: idx = idx[:, ::-1]; fn = -fn
+vn = np.zeros_like(flatp)
+for c_ in range(3): np.add.at(vn, idx[:, c_], fn)
+vn[np.linalg.norm(vn, axis=1) < 1e-9] = (0, 1, 0); vn /= np.linalg.norm(vn, axis=1, keepdims=True)
+accessors.append({'bufferView': view(idx.astype('<u4').tobytes(), target=34963), 'componentType': 5125, 'count': idx.size, 'type': 'SCALAR'}); gi = len(accessors) - 1
+materials.append({'name': 'turf', 'pbrMetallicRoughness': {'metallicFactor': 0, 'roughnessFactor': 1}})
+meshes.append({'name': 'ground', 'primitives': [{'attributes': {'POSITION': attribute(flatp, 'VEC3', True), 'NORMAL': attribute(vn, 'VEC3'), 'COLOR_0': attribute(colour.reshape(-1, 3), 'VEC3')}, 'indices': gi, 'material': len(materials) - 1}]})
+roots.append(len(nodes)); nodes.append({'mesh': len(meshes) - 1, 'name': 'ground'})
 for name, children in groups.items(): roots.append(len(nodes)); nodes.append({'name': name, 'children': children})
-extras = {'island_origin': [float(C[0]), DATUM, float(C[1])], 'units_per_metre': 5, 'floor_m': (FLOOR - DATUM) / 5, 'stair_steps': rows, 'step_rise_m': rise / 5, 'step_run_m': ROW / 5}
+extras = {'island_origin': [float(C[0]), DATUM, float(C[1])], 'units_per_metre': 5, 'floor_m': (FLOOR - DATUM) / 5, 'stair_steps': rows, 'ground_radius_m': OUTER / 5, 'step_rise_m': RISE / 5, 'step_run_m': ROW / 5}
 data.extend(bytes(-len(data) % 4))
 doc = {'asset': {'version': '2.0', 'generator': 'assets/sources/tower/build.py'}, 'scene': 0, 'scenes': [{'nodes': roots, 'extras': extras}], 'nodes': nodes, 'meshes': meshes, 'materials': materials, 'images': images, 'textures': textures,
        'samplers': [{'wrapS': 10497, 'wrapT': 10497}], 'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(data)}]}
 js = json.dumps(doc, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
 (here / 'tower.glb').write_bytes(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(data)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(data), b'BIN\0') + data)
-print('tower.glb', (here / 'tower.glb').stat().st_size // 1024, 'KB;', len(placed), 'stones; steps', rows, 'rise %.2f m run %.2f m' % (rise / 5, ROW / 5), '; floor %.1f m over origin' % extras['floor_m'])
+print('tower.glb', (here / 'tower.glb').stat().st_size // 1024, 'KB;', len(placed), 'stones; steps', rows, 'rise %.2f m run %.2f m' % (RISE / 5, ROW / 5), '; floor %.1f m over origin' % extras['floor_m'])
 print('sites seen from the floor:', sum(seen(FLOOR)), 'of', len(S['sites']))

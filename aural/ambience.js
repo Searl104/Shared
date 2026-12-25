@@ -25,7 +25,7 @@ export function makeAmbience(ctx, out, takes, edge) {
       const of = k => heard.find(v => v.of === k), wet = heard.reduce((a, v) => a + (v.of === 'surf' ? 0 : v.loud), 0), gust = sway(time, 1, 21);
       for (const l of rain) { // a gust passes over the layers one after another, so the rain seems to turn about you
         const v = of(l.of), loud = l.of === 'air' ? wet * 0.12 : v?.loud ?? 0, way = v?.way ?? [0, 0, 0], sure = Math.min(Math.hypot(way[0], way[2]) * 1.6, 1), breath = 0.6 * sway(time - l.n * 1.3, 1, 21) + 0.4 * sway(time, l.n + 2, 11 + l.n * 1.7);
-        const aim = (sure > 0.03 ? Math.atan2(way[0], -way[2]) : 0) + sway(time, l.n + 9, 47 + l.n * 5) * (0.35 + 1.4 * (1 - sure)), wide = 1.75 - 1.1 * sure; api.level[l.of] = Math.min(Math.sqrt(loud / 2) * 2.4, 1.6) * 10 ** ((breath * 4.5 + gust * 3.5) / 20);
+        const aim = (sure > 0.03 ? Math.atan2(way[0], -way[2]) : 0) + sway(time, l.n + 9, 47 + l.n * 5) * (0.35 + 1.4 * (1 - sure)), wide = 1.75 - 1.1 * sure; api.level[l.of] = Math.min(Math.sqrt(loud / 2) * 1.2, 0.8) * 10 ** ((breath * 4.5 + gust * 3.5) / 20);
         l.sides.forEach((s, k) => { set(s.gain, api.level[l.of] * (1 + (k ? 0.2 : -0.2) * sway(time, l.n + 20, 17)), 0.4); set(s.tone, 6500 * 2 ** (breath * 0.7 + gust * 0.25), 0.6); face(s.at, head, aim + (k ? wide : -wide), l.of === 'roof' ? 2.5 : l.of === 'air' ? 1.5 : -0.4, 0.5); });
       }
       const loud = of('surf')?.loud ?? 0, full = Math.min(Math.sqrt(loud) * 2.4, 2); api.spots = []; if (!edge.length) return;

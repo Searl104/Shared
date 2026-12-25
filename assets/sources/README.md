@@ -22,3 +22,7 @@ What `assets/data/packed-art.js` and `assets/data/seats.js` are made from.
 
 ## Browsing
 `dev-tools/art-browser/` shows every model and texture here. After adding or changing one, run `python3 dev-tools/art-browser.py` to refresh its list; give it a folder to gather a copy that can be hosted anywhere. Names and descriptions are at the top of that script. `textures/packed/` is written by it, from the page's own packed art. `three-addons/` is from three.js 0.188.0 (MIT).
+
+## Plants
+
+`plants/` holds a `.sculta` model, `.glb` export and preview of each of the six plants in `assets/plants/plants.js`. `plants/make.js` writes the `.sculta` files from that code. The island still grows its plants from the code; nothing in the page uses these.

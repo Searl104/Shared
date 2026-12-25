@@ -6,10 +6,10 @@ const S = await (await fetch('/survey')).json(), n = S.half * 2 / S.step + 1, C 
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1800, 1800); document.body.append(r.domElement); r.setScissorTest(true); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
 const file = await new GLTFLoader().loadAsync('/glb'), s = new THREE.Scene(); s.background = new THREE.Color(0xc9d2dc); s.add(file.scene);
 file.scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(10, 30, 28); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = .03; Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 120 });
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(20, 60, 56); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = .03; Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, far: 220 });
 s.add(sun, new THREE.HemisphereLight(0xdde8ff, 0x8a7a60, 2.2));
 const d = [S.trail[0][0] - C[0], S.trail[0][1] - C[1]], L = Math.hypot(...d), f = [d[0] / L, d[1] / L], side = [-f[1], f[0]], p = (ahead, over, y) => [f[0] * ahead + side[0] * over, y, f[1] * ahead + side[1] * over];
-[[p(30, 22, 16), p(3, 0, 0.5), 38], [p(2, 46, 4), p(3, 0, 0.5), 34], [p(0.01, 0, 75), p(0, 0, 0), 34], [p(-30, -22, 7), p(0, 0, 0.5), 38]].forEach(([from, to, fov], i) => {
+[[p(30, 22, 16), p(3, 0, 0.5), 38], [p(-6, 95, 8), p(0, 0, -2), 34], [p(0.01, 0, 175), p(0, 0, 0), 34], [p(-24, 16, 12), p(0, 0, 0.8), 38]].forEach(([from, to, fov], i) => {
   const c = new THREE.PerspectiveCamera(fov, 1, .1, 300); c.position.set(...from); c.lookAt(...to); const x = (i % 2) * 900, y = (1 - Math.floor(i / 2)) * 900; r.setViewport(x, y, 900, 900); r.setScissor(x, y, 900, 900); r.render(s, c); });
 document.title = 'done';
 </script>`;

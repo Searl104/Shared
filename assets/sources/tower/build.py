@@ -4,13 +4,19 @@ import io, json, struct, pathlib, numpy as np
 from PIL import Image
 here = pathlib.Path(__file__).parent; exec((here / 'sight.py').read_text().split("if __name__")[0])
 MAPS = pathlib.Path(__import__('os').environ.get('BASALT', str(here / 'maps')))
-FLOOR, DATUM, R, RINGS = 70.0, 54.0, 1.5, 8          # island units: the floor's height, the origin's, a column's corner radius, the tower's rings
+FLOOR, DATUM, R, RINGS = 74.0, 54.0, 1.5, 8          # island units: the floor's height, the origin's, a column's corner radius, the tower's rings
 # The hill's broad top is taken away: the ground is drawn in to the tower's foot and falls from there. It only ever goes down,
 # and eases back into the island's own ground by OUTER, so the patch drops into the island without a step.
 FOOT, FALL, INNER, OUTER = 52.0, 0.18, 50.0, 140.0
 H0 = H.copy(); gx, gz = np.meshgrid(np.arange(n) * step - half - C[0], np.arange(n) * step - half - C[1]); far = np.hypot(gx, gz)
 cone = FOOT - FALL * np.maximum(far - 21, 0); cut = np.maximum(H0 - cone, 0); cut = np.where(cut < 3, cut ** 2 / 6, cut - 1.5)   # rounded where it begins
 t_ = np.clip((far - INNER) / (OUTER - INNER), 0, 1); H = H0 - cut * (1 - t_ * t_ * (3 - 2 * t_))
+# Then the whole hill is widened: from the tower's foot outward, the ground is spread WIDE times as far, easing back into
+# the island's own ground between EASE and OUTER.
+WIDE, EASE, OUTER = 1.5, 130.0, 250.0
+dist = np.maximum(far, 1e-6); back = np.where(far > 21, 21 + (far - 21) / WIDE, far) / dist
+spread = ground(C[0] + gx * back, C[1] + gz * back); f_ = np.clip((far - EASE) / (OUTER - EASE), 0, 1); f_ = f_ * f_ * (3 - 2 * f_)
+H = spread + (H0 - spread) * f_
 RISE = 1.1
 K = R / 0.2; TRAIL_HEAD = np.array(S['trail'][0])
 ahead = TRAIL_HEAD - C; LONG = np.hypot(*ahead); ahead /= LONG; across = np.array([-ahead[1], ahead[0]])
@@ -21,23 +27,27 @@ g_at = lambda p: float(ground(np.array(p[0]), np.array(p[1])))
 
 # 1. where the columns stand and how high each is
 tops, kind = {}, {}
-front = ROW * RINGS
-line = np.array([C + ahead * front] + [p for p in S['trail'] if np.hypot(*(np.array(p) - C)) > front])
-pts = [line[0]]
-for p, q_ in zip(line[:-1], line[1:]):
-    for t in np.linspace(0, 1, max(int(np.hypot(*(q_ - p)) * 4), 1) + 1)[1:]: pts.append(p + (q_ - p) * t)
-pts = np.array(pts); along = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
-rows = next(i for i in range(1, 80) if FLOOR - i * RISE <= g_at(pts[np.searchsorted(along, i * ROW)]) + 0.35)
-for q in range(-14, 60):
-    for r in range(-60, 40):
-        ring = max(abs(q), abs(r), abs(q + r)); u, v, p = spot(q, r)
-        d = np.hypot(*(pts - p).T); j = int(d.argmin()); i = int(along[j] / ROW + .5)
+# A thin path leaves the trail, crosses the grass to the tower's foot, and climbs round it: two stones wide, the next two
+# rings outside the tower, three quarters of the way round from the side that faces the trail to the floor.
+SWEEP, STEP_UP = 1.5 * np.pi, 0.9
+MID = 3 ** .5 * R * (RINGS + 1.5) * 0.93                      # about the middle of the two rings, from the centre
+foot = g_at(C + ahead * MID) + 0.35; rows = int((FLOOR - foot) / STEP_UP + .5); rise = (FLOOR - foot) / rows
+def climb(angle):                                             # the stair's height this far round
+    return foot + rise * min(int(angle / SWEEP * (rows + 1)), rows)
+for q in range(-14, 30):
+    for r in range(-30, 22):
+        ring = max(abs(q), abs(r), abs(q + r)); u, v, p = spot(q, r); angle = np.arctan2(v, u) % (2 * np.pi)
+        if angle > 2 * np.pi - 0.08: angle = 0.0
         if ring <= RINGS: tops[q, r], kind[q, r] = FLOOR, 'floor'
-        elif 1 <= i <= rows and d[j] <= 5.3 and u > 0:
-            tops[q, r], kind[q, r] = max(FLOOR - i * RISE, g_at(p) + 0.35), 'step'
-        elif ring <= RINGS + 2 and not (u > 0 and abs(v) < 8.5) and rng.random() < (0.85 if ring == RINGS + 1 else 0.55):
-            share = rng.uniform(.3, .8) if ring == RINGS + 1 else rng.uniform(.1, .45)
-            tops[q, r], kind[q, r] = g_at(p) + (FLOOR - g_at(p)) * share, 'skirt'
+        elif ring <= RINGS + 2 and angle <= SWEEP:
+            tops[q, r], kind[q, r] = max(climb(angle), g_at(p) + 0.35), 'step'
+        elif ring > RINGS + 2 and u > 0 and abs(v) < 2.4 and u <= np.hypot(*(TRAIL_HEAD - C)) + 1:
+            tops[q, r], kind[q, r] = g_at(p) + 0.35, 'step'   # across the grass to the trail
+        elif ring <= RINGS + 3 and not (u > 0 and abs(v) < 6):
+            gap = angle > SWEEP                              # the quarter the stair leaves open, filled as before
+            if (gap or ring == RINGS + 3) and rng.random() < (0.8 if gap else 0.45):
+                high = FLOOR if gap else climb(angle)
+                tops[q, r], kind[q, r] = g_at(p) + max(high - g_at(p), 0) * rng.uniform(.2, .7), 'skirt'
 
 # 2. the stones
 def read(path):
@@ -136,7 +146,7 @@ materials.append({'name': 'turf', 'pbrMetallicRoughness': {'metallicFactor': 0, 
 meshes.append({'name': 'ground', 'primitives': [{'attributes': {'POSITION': attribute(flatp, 'VEC3', True), 'NORMAL': attribute(vn, 'VEC3'), 'COLOR_0': attribute(colour.reshape(-1, 3), 'VEC3')}, 'indices': gi, 'material': len(materials) - 1}]})
 roots.append(len(nodes)); nodes.append({'mesh': len(meshes) - 1, 'name': 'ground'})
 for name, children in groups.items(): roots.append(len(nodes)); nodes.append({'name': name, 'children': children})
-extras = {'island_origin': [float(C[0]), DATUM, float(C[1])], 'units_per_metre': 5, 'floor_m': (FLOOR - DATUM) / 5, 'stair_steps': rows, 'ground_radius_m': OUTER / 5, 'step_rise_m': RISE / 5, 'step_run_m': ROW / 5}
+extras = {'island_origin': [float(C[0]), DATUM, float(C[1])], 'units_per_metre': 5, 'floor_m': (FLOOR - DATUM) / 5, 'stair_steps': rows, 'ground_radius_m': OUTER / 5, 'step_rise_m': RISE / 5, 'step_run_m': round(float(MID * SWEEP / (rows + 1)) / 5, 2), 'stair_turn_degrees': 270}
 data.extend(bytes(-len(data) % 4))
 doc = {'asset': {'version': '2.0', 'generator': 'assets/sources/tower/build.py'}, 'scene': 0, 'scenes': [{'nodes': roots, 'extras': extras}], 'nodes': nodes, 'meshes': meshes, 'materials': materials, 'images': images, 'textures': textures,
        'samplers': [{'wrapS': 10497, 'wrapT': 10497}], 'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(data)}]}

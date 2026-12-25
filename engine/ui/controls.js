@@ -44,7 +44,8 @@
   $('reset').onclick = reset;
   const pane = on => { $('controls').open = on; $('open').setAttribute('aria-expanded', String(on)); if (!on && $('controls').contains(document.activeElement)) document.activeElement.blur(); };
   $('open').onclick = () => pane(!$('controls').open);
-  $('shut').onclick = () => pane(false);
+  $('shut').onclick = () => pane(false); // and nothing else shuts it but Escape
+  $('controls').addEventListener('click', e => { if (e.detail) e.target.closest('.keys button')?.blur(); }); // so the keys go on steering, and Space does not press it again
   $('layers').onclick = () => openTrace();
   const plantLine = () => { $('plantsays').textContent = Math.round(lush.most * 100) + '%'; $('leastsays').textContent = Math.round(lush.least * 100) + '%'; $('plantnow').textContent = `Now ${Math.round(lush.now * 100)}%. ${paused ? 'Paused.' : lush.goal >= lush.most - 0.005 ? 'As far as you allow.' : tuner.slow ? 'Held at your minimum: frames are coming slowly but evenly.' : lush.settled ? 'Held here to keep the frame rate up.' : 'Reaching outward…'}`; };
   const plantSet = moved => { // the two push each other along rather than cross

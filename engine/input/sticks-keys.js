@@ -40,12 +40,13 @@
     b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); b.classList.add('live'); if (id === 'run') foot.held = true; else leap(); try { b.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, () => { b.classList.remove('live'); if (id === 'run') foot.held = false; });
   }
+  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker)'); // those two stay open while we move about
   window.addEventListener('keydown', e => {
-    if (!walking || e.target.matches?.('input') || document.querySelector('dialog[open]')) return;
+    if (!walking || e.target.matches?.('input') || e.target.closest?.('dialog') || elsewhere()) return;
     if (e.key === 'Shift') foot.shift = true;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) leap(); }
   });
-  window.addEventListener('keyup', e => { if (e.key === 'Shift') foot.shift = false; if (e.code === 'Space' && walking && !document.querySelector('dialog[open]')) e.preventDefault(); });
+  window.addEventListener('keyup', e => { if (e.key === 'Shift') foot.shift = false; if (e.code === 'Space' && walking && !e.target.closest?.('dialog') && !elsewhere()) e.preventDefault(); });
   const letGo = () => { letLegs(); keys.clear(); $('left').letGo(); $('right').letGo(); };
   window.addEventListener('blur', letGo);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); if (tilt === 'on') setTilt('off'); } });

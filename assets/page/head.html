@@ -117,6 +117,7 @@
   #marker #markline button { flex: 0 0 52px; }
   #marker #markline #markshut { flex-basis: 44px; }
   #markword { flex: 1; min-width: 0; box-sizing: border-box; height: 44px; padding: 0 12px; border: 1px solid #45506e; border-radius: 10px; background: #10141f; color: #eef1f8; font: 16px/1.2 inherit; font-family: inherit; -webkit-user-select: text; user-select: text; }
+  body:has(#marker[open]) #controls { top: calc(env(safe-area-inset-top) + 182px); max-height: calc(100vh - 194px); } /* the marking bar goes above it */
   #markword::placeholder { color: #8f9ab4; }
   #marksays { margin: 6px 4px 0; font-size: 13px; line-height: 1.35; color: #c3cbdd; }
   #marksays:empty { display: none; }

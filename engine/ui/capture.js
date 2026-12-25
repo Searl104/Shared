@@ -80,11 +80,11 @@
   }
   const captureNow = async () => tell(await capture() ? 'Captured for Claude.' : 'The capture was not saved.');
   $('capture').onclick = captureNow;
-  $('bumps').onclick = () => { bumps.turn(); pane(false); };
+  $('bumps').onclick = () => { bumps.turn(); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'x' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; bumps.turn(); });
-  $('lock').onclick = () => { if (walking) say('Lock view works while flying.'); else lockOn(); pane(false); };
+  $('lock').onclick = () => { if (walking) say('Lock view works while flying.'); else lockOn(); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'l' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; lockOn(); });
-  $('walk').onclick = () => { onFoot(!walking); pane(false); };
+  $('walk').onclick = () => { onFoot(!walking); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'f' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; onFoot(!walking); });
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'c' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input') || $('capture').hidden) return; captureNow(); });
   let pictured = null;

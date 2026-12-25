@@ -117,6 +117,7 @@
   #marker #markline button { flex: 0 0 52px; }
   #marker #markline #markshut { flex-basis: 44px; }
   #markword { flex: 1; min-width: 0; box-sizing: border-box; height: 44px; padding: 0 12px; border: 1px solid #45506e; border-radius: 10px; background: #10141f; color: #eef1f8; font: 16px/1.2 inherit; font-family: inherit; -webkit-user-select: text; user-select: text; }
+  body:has(#marker[open]) #controls { top: calc(env(safe-area-inset-top) + 182px); max-height: calc(100vh - 194px); } /* the marking bar goes above it */
   #markword::placeholder { color: #8f9ab4; }
   #marksays { margin: 6px 4px 0; font-size: 13px; line-height: 1.35; color: #c3cbdd; }
   #marksays:empty { display: none; }
@@ -4249,12 +4250,13 @@ async function start(saved) {
     b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); b.classList.add('live'); if (id === 'run') foot.held = true; else leap(); try { b.setPointerCapture(e.pointerId); } catch { /* it may already be gone */ } });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, () => { b.classList.remove('live'); if (id === 'run') foot.held = false; });
   }
+  const elsewhere = () => document.querySelector('dialog[open]:not(#controls, #marker)'); // those two stay open while we move about
   window.addEventListener('keydown', e => {
-    if (!walking || e.target.matches?.('input') || document.querySelector('dialog[open]')) return;
+    if (!walking || e.target.matches?.('input') || e.target.closest?.('dialog') || elsewhere()) return;
     if (e.key === 'Shift') foot.shift = true;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) leap(); }
   });
-  window.addEventListener('keyup', e => { if (e.key === 'Shift') foot.shift = false; if (e.code === 'Space' && walking && !document.querySelector('dialog[open]')) e.preventDefault(); });
+  window.addEventListener('keyup', e => { if (e.key === 'Shift') foot.shift = false; if (e.code === 'Space' && walking && !e.target.closest?.('dialog') && !elsewhere()) e.preventDefault(); });
   const letGo = () => { letLegs(); keys.clear(); $('left').letGo(); $('right').letGo(); };
   window.addEventListener('blur', letGo);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); if (tilt === 'on') setTilt('off'); } });
@@ -4934,7 +4936,8 @@ async function start(saved) {
   $('reset').onclick = reset;
   const pane = on => { $('controls').open = on; $('open').setAttribute('aria-expanded', String(on)); if (!on && $('controls').contains(document.activeElement)) document.activeElement.blur(); };
   $('open').onclick = () => pane(!$('controls').open);
-  $('shut').onclick = () => pane(false);
+  $('shut').onclick = () => pane(false); // and nothing else shuts it but Escape
+  $('controls').addEventListener('click', e => { if (e.detail) e.target.closest('.keys button')?.blur(); }); // so the keys go on steering, and Space does not press it again
   $('layers').onclick = () => openTrace();
   const plantLine = () => { $('plantsays').textContent = Math.round(lush.most * 100) + '%'; $('leastsays').textContent = Math.round(lush.least * 100) + '%'; $('plantnow').textContent = `Now ${Math.round(lush.now * 100)}%. ${paused ? 'Paused.' : lush.goal >= lush.most - 0.005 ? 'As far as you allow.' : tuner.slow ? 'Held at your minimum: frames are coming slowly but evenly.' : lush.settled ? 'Held here to keep the frame rate up.' : 'Reaching outward…'}`; };
   const plantSet = moved => { // the two push each other along rather than cross
@@ -4964,7 +4967,7 @@ async function start(saved) {
   function markBar(on) {
     if (on && $('laser').getAttribute('aria-pressed') === 'false') $('laser').click(); // it is what we mark with
     if (!on && marks.pending) runMark('cancel');
-    if (on) { pane(false); $('marksays').textContent = ''; markKeys(); }
+    if (on) { $('marksays').textContent = ''; markKeys(); }
     $('marker').open = on; $('marks').setAttribute('aria-expanded', String(on));
     if (!on && $('marker').contains(document.activeElement)) document.activeElement.blur();
   }
@@ -5058,11 +5061,11 @@ async function start(saved) {
   }
   const captureNow = async () => tell(await capture() ? 'Captured for Claude.' : 'The capture was not saved.');
   $('capture').onclick = captureNow;
-  $('bumps').onclick = () => { bumps.turn(); pane(false); };
+  $('bumps').onclick = () => { bumps.turn(); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'x' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; bumps.turn(); });
-  $('lock').onclick = () => { if (walking) say('Lock view works while flying.'); else lockOn(); pane(false); };
+  $('lock').onclick = () => { if (walking) say('Lock view works while flying.'); else lockOn(); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'l' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; lockOn(); });
-  $('walk').onclick = () => { onFoot(!walking); pane(false); };
+  $('walk').onclick = () => { onFoot(!walking); };
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'f' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return; onFoot(!walking); });
   addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'c' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input') || $('capture').hidden) return; captureNow(); });
   let pictured = null;
